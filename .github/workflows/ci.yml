@@ -26,8 +26,7 @@ jobs:
 
   deploy:
     needs: check
-    # Set the DEPLOY_ENABLED repository variable to "true" once Fly is set up.
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency: deploy
@@ -38,6 +37,8 @@ jobs:
       # Pinned to a commit because this job holds the deploy token.
       - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
       - run: flyctl deploy --remote-only --ha=false
+      # Rooms live in one process, so a second machine would split players up.
+      - run: flyctl scale count 1 --yes
       - name: Verify exactly one machine is running
         run: |
           count=$(flyctl machine list --json | jq length)

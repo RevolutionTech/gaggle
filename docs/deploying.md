@@ -1,7 +1,7 @@
 # Deploying
 
 Gaggle runs on Fly.io as one always-on 256 MB machine. CI deploys each push to
-`main` once the setup below is done.
+`main` that passes its checks.
 
 ## First-time setup
 
@@ -28,9 +28,10 @@ Install [flyctl](https://fly.io/docs/flyctl/install/), then:
 
 **Spend alert:** in the Fly dashboard's billing settings, set an alert at $5.
 
-**Automatic deploys:** run `fly tokens create deploy`, which makes a token limited
-to this app. In the GitHub repository's Actions settings, save it as the secret
-`FLY_API_TOKEN` and add the variable `DEPLOY_ENABLED` with the value `true`.
+**Automatic deploys:** create a deploy token, which is limited to this app, with
+`fly tokens create deploy` or on the app's Tokens page in the Fly dashboard. Save it
+as the secret `FLY_API_TOKEN` in the GitHub repository's Actions settings. Each deploy
+also scales the app back to one machine.
 
 ## Cost
 
