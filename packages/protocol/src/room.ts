@@ -31,6 +31,19 @@ export const playerNameSchema = z
   .refine((name) => /[\p{L}\p{N}\p{P}\p{S}]/u.test(name), "Name has no visible characters")
   .refine((name) => name.length <= MAX_NAME_LENGTH, "Name is too long");
 
+export const matchViewSchema = z.object({
+  /** New for every match, so a rematch cannot receive a move from the last one. */
+  id: z.string(),
+  gameId: z.string(),
+  /** Names are kept from the start, so that players who leave still have one. */
+  players: z.array(z.object({ id: playerIdSchema, name: z.string() })),
+  phaseKey: z.string(),
+  isOver: z.boolean(),
+  /** The game's own view for this viewer. Its shape depends on the game. */
+  view: z.unknown(),
+});
+export type MatchView = z.infer<typeof matchViewSchema>;
+
 export const roomViewSchema = z.object({
   code: roomCodeSchema,
   /** The viewer's own seat, or null if they have not joined. */
@@ -42,6 +55,8 @@ export const roomViewSchema = z.object({
   pendingClaim: playerIdSchema.nullable(),
   /** Requests waiting for a decision. Always empty for anyone but the host. */
   claims: z.array(z.object({ id: z.string(), playerId: playerIdSchema })),
+  /** The current or just-finished match. Always null for viewers without a seat. */
+  match: matchViewSchema.nullable(),
 });
 export type RoomView = z.infer<typeof roomViewSchema>;
 

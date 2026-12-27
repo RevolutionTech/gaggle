@@ -1,3 +1,4 @@
+import { defineGame } from "@gaggle/game-kit";
 import {
   MAX_PLAYERS,
   type NoticeReason,
@@ -5,6 +6,7 @@ import {
   type ServerMessage,
 } from "@gaggle/protocol";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { z } from "zod";
 import { HOST_AWAY_MS, Room } from "./room.ts";
 import { EMPTY_ROOM_TTL_MS, RoomRegistry } from "./rooms.ts";
 
@@ -27,6 +29,34 @@ class Phone {
     return this.received.flatMap((m) => (m.type === "notice" ? [m.reason] : []));
   }
 }
+
+/** Each player types a secret, and the game ends when everyone still playing has. */
+const secretsGame = defineGame<
+  { waiting: string[]; secrets: Record<string, string> },
+  { secret: string },
+  { yours: string | null; done: number }
+>({
+  meta: { id: "secrets", name: "Secrets", description: "", minPlayers: 2, maxPlayers: 3 },
+  actionSchema: z.object({ secret: z.string() }),
+  setup: (players) => ({ waiting: [...players], secrets: {} }),
+  act: (state, { secret }, player) =>
+    state.waiting.includes(player)
+      ? {
+          waiting: state.waiting.filter((id) => id !== player),
+          secrets: { ...state.secrets, [player]: secret },
+        }
+      : null,
+  view: ({ secrets }, viewer) => ({
+    yours: (viewer && secrets[viewer]) ?? null,
+    done: Object.keys(secrets).length,
+  }),
+  phaseKey: () => "writing",
+  removePlayer: (state, player) => ({
+    ...state,
+    waiting: state.waiting.filter((id) => id !== player),
+  }),
+  isOver: (state) => state.waiting.length === 0,
+});
 
 let room: Room;
 
@@ -52,7 +82,7 @@ const names = (phone: Phone) => phone.view.players.map((p) => p.name);
 
 beforeEach(() => {
   vi.useFakeTimers();
-  room = new Room("BCDF");
+  room = new Room("BCDF", [secretsGame]);
 });
 afterEach(() => vi.useRealTimers());
 
@@ -223,7 +253,7 @@ test("nobody is ever sent a seat token", () => {
 });
 
 test("a room expires only after nobody has been connected for a while", () => {
-  const rooms = new RoomRegistry();
+  const rooms = new RoomRegistry([]);
   const code = rooms.create()?.code ?? "";
   const ann = new Phone("ann");
 
@@ -236,4 +266,96 @@ test("a room expires only after nobody has been connected for a while", () => {
   rooms.exit(rooms.enter(code, ann, ann.token) ?? entered, ann);
   vi.advanceTimersByTime(EMPTY_ROOM_TTL_MS);
   expect(rooms.enter(code, ann, ann.token)).toBeNull();
+});
+
+function start(host: Phone, players: Phone[]) {
+  room.handle(host, { type: "startGame", gameId: "secrets", playerIds: players.map(idOf) });
+}
+
+function act(phone: Phone, secret: string, matchId = phone.view.match?.id ?? "") {
+  room.handle(phone, { type: "act", matchId, phaseKey: "writing", action: { secret } });
+}
+
+test("chosen players play while everyone else with a seat watches", () => {
+  const [ann, bob, cat] = [join("Ann"), join("Bob"), join("Cat")];
+  const visitor = visit("someone");
+  start(ann, [bob, cat]);
+  expect(ann.view.match).toMatchObject({ gameId: "secrets", isOver: false });
+  expect(ann.view.match?.players.map((p) => p.name)).toEqual(["Bob", "Cat"]);
+  expect(visitor.view.match).toBeNull();
+
+  act(ann, "from a spectator");
+  expect(ann.view.match?.view).toEqual({ yours: null, done: 0 });
+  const late = join("Late");
+  expect(late.view.match?.view).toEqual({ yours: null, done: 0 });
+});
+
+test("a player's secret reaches nobody else", () => {
+  const [ann, bob, cat] = [join("Ann"), join("Bob"), join("Cat")];
+  start(ann, [ann, bob]);
+  act(bob, "swordfish");
+  expect(bob.view.match?.view).toEqual({ yours: "swordfish", done: 1 });
+  expect(JSON.stringify([ann.received, cat.received])).not.toContain("swordfish");
+});
+
+test("only the host starts a game, and only with enough connected players", () => {
+  const [ann, bob, cat, dan] = [join("Ann"), join("Bob"), join("Cat"), join("Dan")];
+  start(bob, [ann, bob]);
+  start(ann, [ann]);
+  start(ann, [ann, ann]);
+  start(ann, [ann, bob, cat, dan]);
+  room.handle(ann, { type: "startGame", gameId: "nope", playerIds: [idOf(ann), idOf(bob)] });
+  room.exit(bob);
+  room.handle(ann, {
+    type: "startGame",
+    gameId: "secrets",
+    playerIds: ann.view.players.slice(0, 2).map((p) => p.id),
+  });
+  expect(ann.view.match).toBeNull();
+});
+
+test("a rematch starts only once the match is over, and ignores moves from the last one", () => {
+  const [ann, bob] = [join("Ann"), join("Bob")];
+  start(ann, [ann, bob]);
+  const first = ann.view.match?.id;
+  start(ann, [ann, bob]);
+  expect(ann.view.match?.id).toBe(first);
+
+  act(ann, "one");
+  act(bob, "two");
+  expect(ann.view.match?.isOver).toBe(true);
+  start(ann, [ann, bob]);
+  expect(ann.view.match).toMatchObject({ isOver: false, view: { yours: null, done: 0 } });
+  expect(ann.view.match?.id).not.toBe(first);
+  act(ann, "late", first);
+  expect(ann.view.match?.view).toEqual({ yours: null, done: 0 });
+});
+
+test("a player who disconnects keeps their place in the match", () => {
+  const [ann, bob] = [join("Ann"), join("Bob")];
+  start(ann, [ann, bob]);
+  act(bob, "swordfish");
+  room.exit(bob);
+  expect(ann.view.match?.isOver).toBe(false);
+  expect(visit(bob.token).view.match?.view).toEqual({ yours: "swordfish", done: 1 });
+});
+
+test("a player who leaves or is removed drops out, but keeps their name", () => {
+  const [ann, bob, cat] = [join("Ann"), join("Bob"), join("Cat")];
+  start(ann, [ann, bob, cat]);
+  act(ann, "one");
+  room.handle(bob, { type: "leave" });
+  expect(ann.view.match?.isOver).toBe(false);
+  room.handle(ann, { type: "remove", playerId: idOf(cat) });
+  expect(ann.view.match?.isOver).toBe(true);
+  expect(ann.view.match?.players.map((p) => p.name)).toEqual(["Ann", "Bob", "Cat"]);
+});
+
+test("only the host can end a game", () => {
+  const [ann, bob] = [join("Ann"), join("Bob")];
+  start(ann, [ann, bob]);
+  room.handle(bob, { type: "endGame" });
+  expect(ann.view.match).not.toBeNull();
+  room.handle(ann, { type: "endGame" });
+  expect(bob.view.match).toBeNull();
 });

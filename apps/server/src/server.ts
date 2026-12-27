@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { games } from "@gaggle/games/server";
 import { getRequestListener } from "@hono/node-server";
 import { createApp } from "./app.ts";
 import { RoomRegistry } from "./rooms.ts";
@@ -18,7 +19,7 @@ export interface RunningServer {
 }
 
 export async function startServer({ port, webRoot }: ServerOptions): Promise<RunningServer> {
-  const rooms = new RoomRegistry();
+  const rooms = new RoomRegistry(games);
   const http = createServer(getRequestListener(createApp(webRoot, rooms).fetch));
   const sockets = attachSockets(http, rooms);
 

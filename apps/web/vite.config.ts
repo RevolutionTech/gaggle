@@ -1,10 +1,21 @@
 import { ROOMS_PATH, SOCKET_PATH } from "@gaggle/protocol";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+
+/** Game logic can hold answers and word lists, so it must never reach a browser. */
+const keepGameLogicOnServer: Plugin = {
+  name: "keep-game-logic-on-server",
+  enforce: "pre",
+  load(id) {
+    if (/\/packages\/games\/src\/(server|.+\/logic)\.ts$/.test(id.split("?")[0] ?? "")) {
+      this.error(`${id} is server only, but the web app imports it`);
+    }
+  },
+};
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [keepGameLogicOnServer, react(), tailwindcss()],
   server: {
     // Lets phones on the same network open the dev server.
     host: true,

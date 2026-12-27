@@ -4,6 +4,8 @@ RUN npm install --global pnpm@12.31.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
+COPY packages/game-kit/package.json packages/game-kit/
+COPY packages/games/package.json packages/games/
 COPY packages/protocol/package.json packages/protocol/
 RUN pnpm install --frozen-lockfile
 COPY . .

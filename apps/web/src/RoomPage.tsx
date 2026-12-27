@@ -2,7 +2,7 @@ import type { NoticeReason } from "@gaggle/protocol";
 import { Link } from "wouter";
 import type { ConnectionStatus } from "./connection.ts";
 import { JoinRoom } from "./JoinRoom.tsx";
-import { Lobby } from "./Lobby.tsx";
+import { RoomScreen } from "./RoomScreen.tsx";
 import { Screen } from "./ui.tsx";
 import { useRoom } from "./useRoom.ts";
 
@@ -38,7 +38,7 @@ export function RoomPage({ code }: { code: string }) {
       )}
       {view &&
         (view.you ? (
-          <Lobby view={view} you={view.you} online={online} send={send} />
+          <RoomScreen view={view} you={view.you} online={online} send={send} />
         ) : (
           <JoinRoom view={view} online={online} send={send} />
         ))}

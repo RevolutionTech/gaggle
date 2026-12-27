@@ -9,6 +9,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@gaggle/game-kit": "workspace:*",
+    "@gaggle/games": "workspace:*",
     "@gaggle/protocol": "workspace:*",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",

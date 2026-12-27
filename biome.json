@@ -2,5 +2,28 @@
   "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },
+  "overrides": [
+    {
+      "includes": ["packages/games/src/**/logic.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "Date": "Game logic must be pure.",
+                  "crypto": "Use ctx.random.",
+                  "setTimeout": "Game logic must be pure.",
+                  "setInterval": "Game logic must be pure.",
+                  "fetch": "Game logic must be pure."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "css": { "parser": { "tailwindDirectives": true } }
 }

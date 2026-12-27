@@ -1,52 +1,34 @@
-import { MAX_PLAYERS, type RoomMessage, type RoomView } from "@gaggle/protocol";
+import { MAX_PLAYERS } from "@gaggle/protocol";
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { GamePicker } from "./GamePicker.tsx";
 import { QrCode } from "./QrCode.tsx";
+import type { SeatedProps } from "./RoomScreen.tsx";
 import { Button } from "./ui.tsx";
 
-interface Props {
-  view: RoomView;
-  you: string;
-  online: boolean;
-  send(message: RoomMessage): void;
+interface Props extends SeatedProps {
+  onReturnToGame(): void;
 }
 
-export function Lobby({ view, you, online, send }: Props) {
+export function Lobby({ onReturnToGame, ...props }: Props) {
+  const { view, you, online, send } = props;
   const [, navigate] = useLocation();
   const [managing, setManaging] = useState<string | null>(null);
   const isHost = you === view.hostId;
+  const hostName = view.players.find((p) => p.id === view.hostId)?.name;
 
   return (
     <>
-      {view.claims.map((claim) => {
-        const name = view.players.find((p) => p.id === claim.playerId)?.name;
-        return (
-          <section
-            key={claim.id}
-            aria-label={`Request from ${name}`}
-            className="flex flex-col gap-3 rounded-xl border-2 border-beak bg-white p-4"
-          >
-            <p className="text-lg">
-              Someone on another device says they're <strong>{name}</strong>. Is that right?
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                variant="secondary"
-                disabled={!online}
-                onClick={() => send({ type: "resolveClaim", claimId: claim.id, approve: false })}
-              >
-                No
-              </Button>
-              <Button
-                disabled={!online}
-                onClick={() => send({ type: "resolveClaim", claimId: claim.id, approve: true })}
-              >
-                Let them in
-              </Button>
-            </div>
-          </section>
-        );
-      })}
+      {view.match && (
+        <div className="flex flex-col gap-2">
+          <Button onClick={onReturnToGame}>Back to the game</Button>
+          {isHost && (
+            <Button variant="danger" disabled={!online} onClick={() => send({ type: "endGame" })}>
+              End the game
+            </Button>
+          )}
+        </div>
+      )}
 
       <Invite code={view.code} />
 
@@ -105,7 +87,12 @@ export function Lobby({ view, you, online, send }: Props) {
         </ul>
       </section>
 
-      <p className="text-center">Games are coming soon.</p>
+      {!view.match &&
+        (isHost ? (
+          <GamePicker {...props} />
+        ) : (
+          <p className="text-center">Waiting for {hostName ?? "the host"} to pick a game.</p>
+        ))}
 
       <Button
         variant="secondary"

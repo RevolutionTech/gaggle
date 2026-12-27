@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import type { Game } from "@gaggle/game-kit";
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from "@gaggle/protocol";
 import { type Peer, Room } from "./room.ts";
 
@@ -8,8 +9,13 @@ export const EMPTY_ROOM_TTL_MS = 30 * 60_000;
 export const MAX_ROOMS = 2_000;
 
 export class RoomRegistry {
+  readonly #games: readonly Game[];
   readonly #rooms = new Map<string, Room>();
   readonly #expiry = new Map<Room, NodeJS.Timeout>();
+
+  constructor(games: readonly Game[]) {
+    this.#games = games;
+  }
 
   /** Returns null when the server is full. */
   create(): Room | null {
@@ -17,7 +23,7 @@ export class RoomRegistry {
     let code: string;
     do code = randomCode();
     while (this.#rooms.has(code));
-    const room = new Room(code);
+    const room = new Room(code, this.#games);
     this.#rooms.set(code, room);
     this.#expireLater(room);
     return room;

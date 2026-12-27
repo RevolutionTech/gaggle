@@ -203,6 +203,12 @@ importers:
 
   apps/server:
     dependencies:
+      '@gaggle/game-kit':
+        specifier: workspace:*
+        version: link:../../packages/game-kit
+      '@gaggle/games':
+        specifier: workspace:*
+        version: link:../../packages/games
       '@gaggle/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
@@ -222,9 +228,18 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   apps/web:
     dependencies:
+      '@gaggle/game-kit':
+        specifier: workspace:*
+        version: link:../../packages/game-kit
+      '@gaggle/games':
+        specifier: workspace:*
+        version: link:../../packages/games
       '@gaggle/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
@@ -262,6 +277,35 @@ importers:
       vite:
         specifier: ^8.4.6
         version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)
+
+  packages/game-kit:
+    dependencies:
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.4
+        version: 19.3.4
+
+  packages/games:
+    dependencies:
+      '@gaggle/game-kit':
+        specifier: workspace:*
+        version: link:../game-kit
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.4
+        version: 19.3.4
 
   packages/protocol:
     dependencies:

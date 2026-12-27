@@ -52,6 +52,26 @@ most 2,000 rooms.
 `room.ts` holds the rules for one room and knows nothing about sockets. `rooms.ts`
 finds and expires rooms. `sockets.ts` connects them to the network.
 
+## Games
+
+The host picks a game and, if there are more people than it allows, who plays. Everyone
+else with a seat watches. People who have not joined the room see nothing of the game.
+
+- `packages/game-kit` defines what a game is. `defineGame` turns a game's rules into a
+  `Game`, and starting one gives a `Match`, which is all the room deals with.
+- `packages/games` holds the games, with separate lists for the server and the web app.
+
+**A move** arrives as `act` with the match ID and the phase it was made in. The match
+drops it if either is out of date, so double taps and late messages are harmless.
+
+**Players who disconnect** keep their place and see the current state on return. Those
+who leave or are removed drop out for good, and the game decides what that means.
+
+**When a game ends**, the result stays until the host starts another or closes it. A new
+game cannot start while one is in progress.
+
+See [Adding a game](adding-a-game.md).
+
 ## Builds
 
 - `apps/web` builds to static files. Hashed assets are cached forever; the HTML

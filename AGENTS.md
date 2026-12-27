@@ -19,6 +19,8 @@ Read `docs/roadmap.md` to see what exists and what comes next.
 
 - `apps/server`: HTTP and WebSocket server
 - `apps/web`: React single-page app
+- `packages/game-kit`: what a game is, and helpers for writing one
+- `packages/games`: the games themselves
 - `packages/protocol`: every message between the two, as Zod schemas
 - `e2e`: Playwright tests
 - `docs`: architecture, deploying, roadmap and decision records
@@ -34,6 +36,16 @@ Create a new package only when there is code to put in it.
 4. Assume any phone can disconnect at any moment, without a close event.
 5. Never log player names, text, drawings or secrets.
 6. Production runs exactly one machine. Never add autoscaling or a second machine.
+
+## Games
+
+Follow `docs/adding-a-game.md`. In short:
+
+- Rules are pure functions over plain JSON. Use `ctx.random`; never the clock or I/O.
+- State leaves the server only through `view`. A game with secrets needs a test that
+  changing one player's secret changes nobody else's view.
+- Nothing the web app imports may import a game's `logic.ts`. The web build enforces it.
+- Keep game-specific code out of `apps/server` and `apps/web`.
 
 ## Style
 

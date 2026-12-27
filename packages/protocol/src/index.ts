@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  MAX_PLAYERS,
   noticeReasonSchema,
   playerIdSchema,
   playerNameSchema,
@@ -11,7 +12,7 @@ import {
 export * from "./room.ts";
 
 /** Bump whenever an older client could no longer talk to the server correctly. */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 export const SOCKET_PATH = "/ws";
 
@@ -41,7 +42,20 @@ const roomMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("leave") }),
   /** Asks the host for an existing seat, for a player whose device lost its token. */
   z.object({ type: z.literal("claim"), playerId: playerIdSchema.nullable() }),
+  /** A move in the current match. The game itself checks `action`. */
+  z.object({
+    type: z.literal("act"),
+    matchId: z.string().max(64),
+    phaseKey: z.string().max(200),
+    action: z.unknown(),
+  }),
   // Host only:
+  z.object({
+    type: z.literal("startGame"),
+    gameId: z.string().max(64),
+    playerIds: z.array(playerIdSchema).max(MAX_PLAYERS),
+  }),
+  z.object({ type: z.literal("endGame") }),
   z.object({ type: z.literal("resolveClaim"), claimId: z.string().max(64), approve: z.boolean() }),
   z.object({ type: z.literal("remove"), playerId: playerIdSchema }),
   z.object({ type: z.literal("makeHost"), playerId: playerIdSchema }),

@@ -1,6 +1,8 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
+import { createRandom, type Game, type Match, type PlayerId } from "@gaggle/game-kit";
 import {
   MAX_PLAYERS,
+  type MatchView,
   type NoticeReason,
   type RoomMessage,
   type RoomView,
@@ -24,6 +26,16 @@ interface Player {
   awaySince: number | null;
 }
 
+interface CurrentMatch {
+  readonly id: string;
+  readonly gameId: string;
+  readonly players: readonly { id: PlayerId; name: string }[];
+  readonly match: Match;
+}
+
+const RANDOM_RANGE = 2 ** 32;
+const random = createRandom(() => randomInt(RANDOM_RANGE) / RANDOM_RANGE);
+
 interface PeerState {
   readonly token: string;
   claim: { id: string; playerId: string } | null;
@@ -36,9 +48,13 @@ export class Room {
   #players: Player[] = [];
   #hostId: string | null = null;
   #hostTimer: NodeJS.Timeout | undefined;
+  readonly #games: readonly Game[];
+  /** Kept after it ends, so everyone can see the result until the host moves on. */
+  #current: CurrentMatch | null = null;
 
-  constructor(code: string) {
+  constructor(code: string, games: readonly Game[]) {
     this.code = code;
+    this.#games = games;
   }
 
   get isEmpty(): boolean {
@@ -74,6 +90,11 @@ export class Room {
       case "claim":
         if (!player) this.#claim(state, message.playerId);
         break;
+      case "act":
+        if (player && message.matchId === this.#current?.id) {
+          this.#current.match.act(player.id, message.phaseKey, message.action);
+        }
+        break;
       default:
         if (player && player.id === this.#hostId) this.#handleHost(player, message);
     }
@@ -82,10 +103,18 @@ export class Room {
 
   #handleHost(
     host: Player,
-    message: Extract<RoomMessage, { type: "resolveClaim" | "remove" | "makeHost" }>,
+    message: Exclude<RoomMessage, { type: "join" | "leave" | "claim" | "act" }>,
   ): void {
     if (message.type === "resolveClaim") {
       this.#resolveClaim(message.claimId, message.approve);
+      return;
+    }
+    if (message.type === "startGame") {
+      this.#startGame(message.gameId, message.playerIds);
+      return;
+    }
+    if (message.type === "endGame") {
+      this.#current = null;
       return;
     }
     const target = this.#players.find((p) => p.id === message.playerId);
@@ -96,6 +125,28 @@ export class Room {
       this.#notify(target.token, "removed");
       this.#removePlayer(target);
     }
+  }
+
+  #startGame(gameId: string, playerIds: readonly PlayerId[]): void {
+    // A second tap on "Play again" must not restart the match it just started.
+    if (this.#current && !this.#current.match.isOver) return;
+    const game = this.#games.find((g) => g.meta.id === gameId);
+    if (!game) return;
+
+    const players = this.#players.filter((p) => playerIds.includes(p.id) && this.#isConnected(p));
+    // Someone chosen may have just dropped off. The host can see that and choose again.
+    if (players.length !== playerIds.length) return;
+    if (players.length < game.meta.minPlayers || players.length > game.meta.maxPlayers) return;
+
+    this.#current = {
+      id: randomUUID(),
+      gameId,
+      players: players.map(({ id, name }) => ({ id, name })),
+      match: game.start(
+        players.map((p) => p.id),
+        random,
+      ),
+    };
   }
 
   #join(peer: Peer, token: string, name: string): void {
@@ -144,6 +195,7 @@ export class Room {
   #removePlayer(player: Player): void {
     this.#players = this.#players.filter((p) => p !== player);
     this.#dropClaims((claim) => claim.playerId === player.id);
+    this.#current?.match.removePlayer(player.id);
   }
 
   #dropClaims(
@@ -195,6 +247,20 @@ export class Room {
       })),
       pendingClaim: state.claim?.playerId ?? null,
       claims: isHost ? [...this.#peers.values()].flatMap((s) => (s.claim ? [s.claim] : [])) : [],
+      match: this.#matchViewFor(you),
+    };
+  }
+
+  #matchViewFor(viewer: PlayerId | null): MatchView | null {
+    if (!this.#current || viewer === null) return null;
+    const { id, gameId, players, match } = this.#current;
+    return {
+      id,
+      gameId,
+      players: [...players],
+      phaseKey: match.phaseKey,
+      isOver: match.isOver,
+      view: match.view(viewer),
     };
   }
 
