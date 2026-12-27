@@ -1,29 +1,33 @@
-# Gaggle must run on exactly one machine: rooms live in that process's memory,
-# and it keeps the bill inside Fly's monthly allowance. See docs/deploying.md.
-app = "gaggle"
-primary_region = "sjc"
-kill_signal = "SIGTERM"
-kill_timeout = "10s"
+# fly.toml app configuration file generated for gaggle on 2026-12-27T21:53:51Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
 
+app = 'gaggle'
+primary_region = 'sjc'
+kill_signal = 'SIGTERM'
+kill_timeout = '10s'
+
+[build]
 [http_service]
   internal_port = 8080
   force_https = true
-  auto_stop_machines = "off"
+  auto_stop_machines = 'off'
   auto_start_machines = true
   min_machines_running = 1
 
   [http_service.concurrency]
-    type = "connections"
-    soft_limit = 800
+    type = 'connections'
     hard_limit = 1000
+    soft_limit = 800
 
   [[http_service.checks]]
-    method = "GET"
-    path = "/healthz"
-    interval = "30s"
-    timeout = "5s"
-    grace_period = "10s"
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '10s'
+    method = 'GET'
+    path = '/healthz'
 
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "256mb"
+  size = 'shared-cpu-1x'
+  memory = '256mb'
