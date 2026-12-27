@@ -1,6 +1,6 @@
 # Gaggle must run on exactly one machine: rooms live in that process's memory,
 # and it keeps the bill inside Fly's monthly allowance. See docs/deploying.md.
-app = "gaggle-cc"
+app = "gaggle"
 primary_region = "sjc"
 kill_signal = "SIGTERM"
 kill_timeout = "10s"

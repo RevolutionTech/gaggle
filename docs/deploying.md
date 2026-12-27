@@ -8,7 +8,7 @@ Gaggle runs on Fly.io as one always-on 256 MB machine. CI deploys each push to
 Install [flyctl](https://fly.io/docs/flyctl/install/), then:
 
 1. Sign in with `fly auth login`. Turn on two-factor authentication.
-2. Create the app with `fly apps create gaggle-cc`. If the name is taken, choose
+2. Create the app with `fly apps create gaggle`. If the name is taken, choose
    another and change `app` in `fly.toml`.
 3. Check that `primary_region` in `fly.toml` is near your players.
 4. Run `fly deploy --ha=false`. Without that flag, Fly may create two machines.
