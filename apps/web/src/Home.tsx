@@ -25,8 +25,14 @@ export function Home() {
 
   return (
     <Screen>
-      <header className="flex flex-col items-center gap-3 pt-8 text-center">
-        <img src="/icon.svg" alt="" className="size-20" />
+      <header className="flex flex-col items-center gap-3 text-center">
+        <img
+          src="/logo.webp"
+          alt="Three laughing geese at a party"
+          width={576}
+          height={602}
+          className="h-auto w-56"
+        />
         <h1 className="font-extrabold text-5xl tracking-tight">Gaggle</h1>
         <p className="text-balance text-lg">Party games for people in the same room.</p>
       </header>
@@ -36,14 +42,14 @@ export function Home() {
           {creating ? "Starting…" : "Start a room"}
         </Button>
         {failed && (
-          <p role="alert" className="text-center font-medium text-red-700">
+          <p role="alert" className="text-center font-medium text-coral-deep">
             Couldn't start a room. Check your connection and try again.
           </p>
         )}
       </div>
 
       <form
-        className="flex flex-col gap-3 border-pine/20 border-t-2 pt-6"
+        className="flex flex-col gap-3 border-navy/20 border-t-2 pt-6"
         onSubmit={(event) => {
           event.preventDefault();
           if (code.length === ROOM_CODE_LENGTH) navigate(`/${code}`);

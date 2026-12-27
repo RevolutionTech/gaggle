@@ -65,7 +65,7 @@ export function JoinRoom({ view, online, send }: Props) {
       </form>
 
       {claimable.length > 0 && (
-        <details className="border-pine/20 border-t-2 pt-4">
+        <details className="border-navy/20 border-t-2 pt-4">
           <summary className="min-h-12 py-2 font-bold text-lg">Already in this room?</summary>
           <p className="mb-3">Pick your name, and the host can give you your place back.</p>
           <ul className="flex flex-col gap-2">

@@ -33,12 +33,12 @@ export function GameScreen({ view, match, you, online, send, onOpenLobby }: Prop
       </header>
 
       {!isPlaying && (
-        <p className="rounded-xl bg-pine/10 px-4 py-2 text-center">
+        <p className="rounded-xl bg-teal/25 px-4 py-2 text-center">
           You're watching. You can play in the next game.
         </p>
       )}
       {!match.isOver && away.length > 0 && (
-        <p className="rounded-xl bg-white px-4 py-2 text-center">
+        <p className="rounded-xl bg-yellow/40 px-4 py-2 text-center">
           Waiting for {away.map((p) => p.name).join(" and ")} to come back…
         </p>
       )}

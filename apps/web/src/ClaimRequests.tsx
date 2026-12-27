@@ -11,7 +11,7 @@ export function ClaimRequests({ view, online, send }: SeatedProps) {
       <section
         key={claim.id}
         aria-label={`Request from ${name}`}
-        className="flex flex-col gap-3 rounded-xl border-2 border-beak bg-white p-4"
+        className="flex flex-col gap-3 rounded-xl border-2 border-teal bg-teal/20 p-4"
       >
         <p className="text-lg">
           Someone on another device says they're <strong>{name}</strong>. Is that right?

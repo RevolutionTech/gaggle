@@ -19,7 +19,7 @@ export function TicTacToe({ view, you, players, online, act }: GameUiProps<View,
         {MARKS.map((mark) => (
           <li
             key={mark}
-            className={`flex min-w-0 items-center gap-2 rounded-xl border-2 bg-white px-3 py-2 ${view.turn === mark ? "border-pine" : "border-transparent"}`}
+            className={`flex min-w-0 items-center gap-2 rounded-xl border-2 px-3 py-2 ${view.turn === mark ? "border-navy" : "border-transparent"}`}
           >
             <span className={`font-extrabold text-2xl ${colour(mark)}`}>{mark}</span>
             <span className="truncate">{nameOf(view.marks[mark])}</span>
@@ -38,7 +38,7 @@ export function TicTacToe({ view, you, players, online, act }: GameUiProps<View,
               aria-label={`${place}, ${mark ?? "empty"}`}
               disabled={!yourTurn || !online || mark !== null}
               onClick={() => act({ cell })}
-              className={`flex min-h-0 items-center justify-center rounded-xl bg-white font-extrabold text-7xl ${winningCells.includes(cell) ? "ring-4 ring-pine" : ""} ${mark ? colour(mark) : ""} ${yourTurn && !mark ? "active:bg-pine/10" : ""}`}
+              className={`flex min-h-0 items-center justify-center rounded-xl border-2 border-navy font-extrabold text-7xl ${winningCells.includes(cell) ? "bg-yellow" : ""} ${mark ? colour(mark) : ""} ${yourTurn && !mark ? "active:bg-teal/25" : ""}`}
             >
               {mark}
             </button>
@@ -62,4 +62,4 @@ export function TicTacToe({ view, you, players, online, act }: GameUiProps<View,
   }
 }
 
-const colour = (mark: Mark) => (mark === "X" ? "text-pine" : "text-orange-700");
+const colour = (mark: Mark) => (mark === "X" ? "text-teal-deep" : "text-coral-deep");

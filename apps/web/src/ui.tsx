@@ -1,9 +1,9 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 
 const VARIANTS = {
-  primary: "bg-pine text-cream",
-  secondary: "border-2 border-pine",
-  danger: "border-2 border-red-700 text-red-700",
+  primary: "bg-yellow",
+  secondary: "bg-white",
+  danger: "bg-coral",
 };
 
 export function Button({
@@ -14,7 +14,7 @@ export function Button({
   return (
     <button
       type="button"
-      className={`min-h-12 rounded-xl px-5 py-2 font-bold text-lg active:scale-98 disabled:opacity-40 ${VARIANTS[variant]} ${className}`}
+      className={`min-h-12 rounded-xl border-2 border-navy px-5 py-2 font-bold text-lg active:scale-98 disabled:opacity-40 ${VARIANTS[variant]} ${className}`}
       {...props}
     />
   );
@@ -31,7 +31,7 @@ export function TextField({
       <input
         autoComplete="off"
         spellCheck={false}
-        className={`min-h-12 w-full rounded-xl border-2 border-pine bg-white px-4 text-xl ${className}`}
+        className={`min-h-12 w-full rounded-xl border-2 border-navy bg-white px-4 text-xl ${className}`}
         {...props}
       />
     </label>

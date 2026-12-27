@@ -1,12 +1,16 @@
 @import "tailwindcss";
 @source "../../../packages/games/src";
 
+/* Taken from the logo. The deep shades are dark enough for text on white. */
 @theme {
-  --color-cream: #fff7e6;
-  --color-pine: #1f3d36;
-  --color-beak: #f08a24;
+  --color-navy: #18304a;
+  --color-yellow: #ffc152;
+  --color-coral: #ed6977;
+  --color-coral-deep: #c0344a;
+  --color-teal: #4eb5c4;
+  --color-teal-deep: #1b7a8a;
 }
 
 body {
-  @apply bg-cream text-pine wrap-anywhere;
+  @apply bg-white text-navy wrap-anywhere;
 }

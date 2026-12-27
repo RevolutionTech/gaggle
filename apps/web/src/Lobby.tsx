@@ -43,7 +43,7 @@ export function Lobby({ onReturnToGame, ...props }: Props) {
           {view.players.map((player) => {
             const canManage = isHost && player.id !== you;
             return (
-              <li key={player.id} className="rounded-xl bg-white px-4 py-2">
+              <li key={player.id} className="rounded-xl border-2 border-navy px-4 py-2">
                 <div className="flex min-h-11 items-center gap-2">
                   <span className="min-w-0 grow truncate font-bold text-lg">
                     {player.name}
@@ -111,7 +111,7 @@ export function Lobby({ onReturnToGame, ...props }: Props) {
 
 function Tag({ children }: { children: string }) {
   return (
-    <span className="shrink-0 rounded-full bg-pine/10 px-3 py-1 font-medium text-sm">
+    <span className="shrink-0 rounded-full bg-teal/25 px-3 py-1 font-medium text-sm">
       {children}
     </span>
   );

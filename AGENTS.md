@@ -51,6 +51,8 @@ Follow `docs/adding-a-game.md`. In short:
 
 - Node runs the TypeScript source directly in development: use only erasable syntax
   (no enums or parameter properties) and include `.ts` in relative imports.
+- Colours come from the logo and live in `apps/web/src/styles.css`. The page is pure white
+  (`#ffffff`), never off-white; outline cards and buttons in navy instead.
 - Mobile first: check at 360 px wide. Never convey meaning by colour alone.
 - Text is in English and written inline; there is no translation framework.
 - Ask before adding a runtime dependency.

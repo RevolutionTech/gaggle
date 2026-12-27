@@ -27,12 +27,15 @@ export function RoomPage({ code }: { code: string }) {
   return (
     <Screen>
       {status !== "connected" && (
-        <p role="status" className="rounded-xl bg-beak/25 px-4 py-2 text-center font-medium">
+        <p role="status" className="rounded-xl bg-yellow/40 px-4 py-2 text-center font-medium">
           {STATUS[status]}
         </p>
       )}
       {notice && (
-        <p role="alert" className="rounded-xl bg-white px-4 py-3 text-center font-medium">
+        <p
+          role="alert"
+          className="rounded-xl border-2 border-coral px-4 py-3 text-center font-medium"
+        >
           {NOTICES[notice]}
         </p>
       )}
@@ -58,7 +61,10 @@ export function RoomMissing({ code }: { code?: string }) {
             ? "Check the code, or the room may have ended."
             : "That link doesn't lead anywhere."}
         </p>
-        <Link href="/" className="rounded-xl bg-pine px-6 py-3 font-bold text-cream text-lg">
+        <Link
+          href="/"
+          className="rounded-xl border-2 border-navy bg-yellow px-6 py-3 font-bold text-lg"
+        >
           Back to start
         </Link>
       </div>

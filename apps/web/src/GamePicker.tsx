@@ -17,7 +17,7 @@ export function GamePicker(props: SeatedProps) {
         const missing = minPlayers - connected.length;
         const everyoneFits = connected.length <= maxPlayers;
         return (
-          <article key={id} className="flex flex-col gap-3 rounded-xl bg-white p-4">
+          <article key={id} className="flex flex-col gap-3 rounded-xl border-2 border-navy p-4">
             <div>
               <h3 className="font-bold text-lg">{name}</h3>
               <p>{description}</p>
@@ -67,11 +67,11 @@ function PlayerChooser({ view, online, send, game }: SeatedProps & { game: Clien
         return (
           <label
             key={player.id}
-            className="flex min-h-12 items-center gap-3 rounded-xl border-2 border-pine/20 px-3 text-lg has-checked:border-pine has-checked:font-bold has-disabled:opacity-40"
+            className="flex min-h-12 items-center gap-3 rounded-xl border-2 border-navy/20 px-3 text-lg has-checked:border-navy has-checked:font-bold has-disabled:opacity-40"
           >
             <input
               type="checkbox"
-              className="size-6 shrink-0 accent-pine"
+              className="size-6 shrink-0 accent-navy"
               checked={checked}
               disabled={!checked && playerIds.length >= maxPlayers}
               onChange={() =>
