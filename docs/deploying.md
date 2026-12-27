@@ -15,8 +15,16 @@ Install [flyctl](https://fly.io/docs/flyctl/install/), then:
 5. Run `fly machine list` and confirm there is exactly one.
 6. Open the app's `.fly.dev` address on a phone. Start a room and join it from another phone.
 
-**Domain:** run `fly certs add gaggle.cc` and create the DNS records it shows. Use
-the shared IPv4 address; a dedicated one costs extra.
+**Domain:** in the repo folder,
+
+1. Run `fly ips list`. Use the shared IPv4 address; a dedicated one costs extra. If
+   there is no IPv6 address, run `fly ips allocate-v6`.
+2. Run `fly certs add gaggle.cc`. It shows the DNS records Fly expects.
+3. At the DNS provider, add an `A` record for `gaggle.cc` with the IPv4 address and an
+   `AAAA` record with the IPv6 one, plus any other record step 2 showed. Remove other
+   `A` or `AAAA` records for `gaggle.cc`, such as a parking page. On Cloudflare, set
+   the records to "DNS only".
+4. Run `fly certs check gaggle.cc` until the certificate is issued.
 
 **Spend alert:** in the Fly dashboard's billing settings, set an alert at $5.
 
