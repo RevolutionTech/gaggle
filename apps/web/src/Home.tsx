@@ -30,7 +30,7 @@ export function Home() {
           src="/logo.webp"
           alt="Three laughing geese at a party"
           width={576}
-          height={602}
+          height={590}
           className="h-auto w-56"
         />
         <h1 className="font-extrabold text-5xl tracking-tight">Gaggle</h1>
