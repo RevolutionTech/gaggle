@@ -33,6 +33,7 @@ let sockets: FakeSocket[];
 let statuses: ConnectionStatus[];
 let connection: Connection;
 const onOutdated = vi.fn();
+const onMessage = vi.fn();
 
 const latest = () => {
   const socket = sockets.at(-1);
@@ -43,6 +44,7 @@ const latest = () => {
 beforeEach(() => {
   vi.useFakeTimers();
   onOutdated.mockClear();
+  onMessage.mockClear();
   sockets = [];
   statuses = [];
   connection = new Connection({
@@ -52,6 +54,7 @@ beforeEach(() => {
       return socket as unknown as WebSocket;
     },
     onStatus: (status) => statuses.push(status),
+    onMessage,
     onOutdated,
   });
   connection.start();
@@ -125,4 +128,13 @@ test("stops reconnecting once outdated", () => {
   expect(sockets).toHaveLength(1);
   expect(statuses).toEqual(["outdated"]);
   expect(onOutdated).toHaveBeenCalledOnce();
+});
+
+test("passes on room messages, and sends only while connected", () => {
+  connection.send({ type: "leave" });
+  latest().accept();
+  latest().receive({ type: "noRoom" });
+  expect(onMessage.mock.calls).toEqual([[{ type: "noRoom" }]]);
+  connection.send({ type: "leave" });
+  expect(latest().sent.map((m) => m.type)).toEqual(["hello", "leave"]);
 });

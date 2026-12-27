@@ -3,8 +3,8 @@
 Party games for people in the same room, played on everyone's own phone. No
 download, account or shared screen.
 
-**Status:** foundation only. The app loads and holds a live connection to the
-server; rooms and games come next. See the [roadmap](docs/roadmap.md).
+**Status:** players can start a room, join it by code or QR, and return to their
+seat after a disconnect. There are no games yet. See the [roadmap](docs/roadmap.md).
 
 ## Run it
 
@@ -16,7 +16,8 @@ pnpm dev
 ```
 
 Open http://localhost:5173. To use a phone on the same Wi-Fi, open the "Network"
-address that Vite prints.
+address that Vite prints. To act as several players on one computer, open tabs with
+`?as=alice`, `?as=bob` and so on.
 
 ## Test it
 

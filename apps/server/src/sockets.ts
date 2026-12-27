@@ -7,16 +7,18 @@ import {
   SOCKET_PATH,
 } from "@gaggle/protocol";
 import { type WebSocket, WebSocketServer } from "ws";
+import type { Peer, Room } from "./room.ts";
+import type { RoomRegistry } from "./rooms.ts";
 
 const HELLO_TIMEOUT_MS = 10_000;
-const HEARTBEAT_MS = 30_000;
+const HEARTBEAT_MS = 15_000;
 const SHUTDOWN_GRACE_MS = 2_000;
 
 export interface Sockets {
   close(): Promise<void>;
 }
 
-export function attachSockets(http: Server): Sockets {
+export function attachSockets(http: Server, rooms: RoomRegistry): Sockets {
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: MAX_CLIENT_MESSAGE_BYTES,
@@ -36,7 +38,7 @@ export function attachSockets(http: Server): Sockets {
     wss.handleUpgrade(request, socket, head, (ws) => wss.emit("connection", ws, request));
   });
 
-  wss.on("connection", handleConnection);
+  wss.on("connection", (ws) => handleConnection(ws, rooms));
 
   // Phones often vanish without closing the socket, so drop any that stop answering.
   const alive = new WeakSet<WebSocket>();
@@ -65,13 +67,18 @@ export function attachSockets(http: Server): Sockets {
   };
 }
 
-function handleConnection(ws: WebSocket): void {
+function handleConnection(ws: WebSocket, rooms: RoomRegistry): void {
+  const peer: Peer = { send: (message) => send(ws, message) };
   let ready = false;
+  let room: Room | null = null;
   const helloTimer = setTimeout(() => ws.close(1008, "Expected hello"), HELLO_TIMEOUT_MS);
 
   // ws closes the socket itself after an error, such as an oversized message.
   ws.on("error", () => {});
-  ws.on("close", () => clearTimeout(helloTimer));
+  ws.on("close", () => {
+    clearTimeout(helloTimer);
+    if (room) rooms.exit(room, peer);
+  });
 
   ws.on("message", (data, isBinary) => {
     // Messages already in flight still arrive after we start closing.
@@ -100,7 +107,20 @@ function handleConnection(ws: WebSocket): void {
       return;
     }
 
-    send(ws, { type: "pong", id: message.id });
+    if (message.type === "ping") {
+      send(ws, { type: "pong", id: message.id });
+      return;
+    }
+
+    if (message.type === "enter") {
+      if (room) rooms.exit(room, peer);
+      room = rooms.enter(message.code, peer, message.token);
+      if (!room) send(ws, { type: "noRoom" });
+      return;
+    }
+
+    // Without a room there is nothing to act on, for example just after it expired.
+    room?.handle(peer, message);
   });
 }
 

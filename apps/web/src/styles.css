@@ -7,5 +7,5 @@
 }
 
 body {
-  @apply bg-cream text-pine;
+  @apply bg-cream text-pine wrap-anywhere;
 }

@@ -1,10 +1,17 @@
-import { type ClientMessage, PROTOCOL_VERSION, parseServerMessage } from "@gaggle/protocol";
+import {
+  type ClientMessage,
+  PROTOCOL_VERSION,
+  parseServerMessage,
+  type ServerMessage,
+} from "@gaggle/protocol";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "outdated";
 
 export interface ConnectionOptions {
   createSocket(): WebSocket;
   onStatus(status: ConnectionStatus): void;
+  /** Receives everything except the messages this class handles itself. */
+  onMessage(message: ServerMessage): void;
   /** The server speaks a newer protocol than this page. */
   onOutdated(): void;
 }
@@ -44,6 +51,11 @@ export class Connection {
     else if (this.#status === "connected") this.#ping();
   }
 
+  /** Dropped unless connected: the server's next view shows the player where they stand. */
+  send(message: ClientMessage): void {
+    if (this.#status === "connected") this.#send(message);
+  }
+
   #open(): void {
     this.#drop();
     const socket = this.#options.createSocket();
@@ -60,8 +72,8 @@ export class Connection {
     switch (message?.type) {
       case "welcome":
         this.#attempt = 0;
-        this.#setStatus("connected");
         this.#replyReceived();
+        this.#setStatus("connected");
         break;
       case "pong":
         // An older pong says nothing about whether the socket is alive now.
@@ -72,6 +84,10 @@ export class Connection {
         this.#setStatus("outdated");
         this.#options.onOutdated();
         break;
+      case undefined:
+        break;
+      default:
+        if (message) this.#options.onMessage(message);
     }
   }
 

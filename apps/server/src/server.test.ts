@@ -6,6 +6,7 @@ import {
   MAX_CLIENT_MESSAGE_BYTES,
   PROTOCOL_VERSION,
   parseServerMessage,
+  ROOMS_PATH,
 } from "@gaggle/protocol";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { WebSocket } from "ws";
@@ -108,4 +109,28 @@ test("closes sockets with a restart code on shutdown", async () => {
   await server.close();
   expect(await code).toBe(1012);
   server = await startServer({ port: 0, webRoot });
+});
+
+test("creates a room that a client can enter and join", async () => {
+  const response = await fetch(url(ROOMS_PATH), { method: "POST" });
+  expect(response.status).toBe(201);
+  const { code } = (await response.json()) as { code: string };
+
+  const messages: ClientMessage[] = [
+    hello,
+    { type: "enter", code, token: "a".repeat(32) },
+    { type: "join", name: "Ann" },
+  ];
+  const { replies } = await exchange(open(), messages, 3);
+  expect(replies).toMatchObject([
+    { type: "welcome" },
+    { type: "room", view: { code, you: null, players: [] } },
+    { type: "room", view: { code, players: [{ name: "Ann", connected: true }] } },
+  ]);
+});
+
+test("reports a room that does not exist", async () => {
+  const enter: ClientMessage = { type: "enter", code: "BCDF", token: "a".repeat(32) };
+  const { replies } = await exchange(open(), [hello, enter], 2);
+  expect(replies).toEqual([{ type: "welcome" }, { type: "noRoom" }]);
 });

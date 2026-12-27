@@ -1,13 +1,24 @@
 import { z } from "zod";
+import {
+  noticeReasonSchema,
+  playerIdSchema,
+  playerNameSchema,
+  roomCodeSchema,
+  roomViewSchema,
+  seatTokenSchema,
+} from "./room.ts";
+
+export * from "./room.ts";
 
 /** Bump whenever an older client could no longer talk to the server correctly. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 export const SOCKET_PATH = "/ws";
 
 /** Largest message the server accepts from a client. */
 export const MAX_CLIENT_MESSAGE_BYTES = 64 * 1024;
 
+/** Never change this message: outdated clients must still parse to be told to reload. */
 const helloMessage = z.object({
   type: z.literal("hello"),
   protocolVersion: z.number().int(),
@@ -18,7 +29,32 @@ const pingMessage = z.object({
   id: z.number().int().nonnegative(),
 });
 
-export const clientMessageSchema = z.discriminatedUnion("type", [helloMessage, pingMessage]);
+/** Opens a room. A token that already holds a seat there gets it back. */
+const enterMessage = z.object({
+  type: z.literal("enter"),
+  code: roomCodeSchema,
+  token: seatTokenSchema,
+});
+
+const roomMessageSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("join"), name: playerNameSchema }),
+  z.object({ type: z.literal("leave") }),
+  /** Asks the host for an existing seat, for a player whose device lost its token. */
+  z.object({ type: z.literal("claim"), playerId: playerIdSchema.nullable() }),
+  // Host only:
+  z.object({ type: z.literal("resolveClaim"), claimId: z.string().max(64), approve: z.boolean() }),
+  z.object({ type: z.literal("remove"), playerId: playerIdSchema }),
+  z.object({ type: z.literal("makeHost"), playerId: playerIdSchema }),
+]);
+/** Messages that act on the room the client has entered. */
+export type RoomMessage = z.infer<typeof roomMessageSchema>;
+
+export const clientMessageSchema = z.discriminatedUnion("type", [
+  helloMessage,
+  pingMessage,
+  enterMessage,
+  roomMessageSchema,
+]);
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 
 export const serverMessageSchema = z.discriminatedUnion("type", [
@@ -26,6 +62,10 @@ export const serverMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("pong"), id: z.number().int().nonnegative() }),
   /** The client is out of date and must load the current version of the page. */
   z.object({ type: z.literal("reload") }),
+  /** The full room as this client may see it, sent after every change. */
+  z.object({ type: z.literal("room"), view: roomViewSchema }),
+  z.object({ type: z.literal("noRoom") }),
+  z.object({ type: z.literal("notice"), reason: noticeReasonSchema }),
 ]);
 export type ServerMessage = z.infer<typeof serverMessageSchema>;
 

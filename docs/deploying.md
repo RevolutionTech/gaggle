@@ -13,7 +13,7 @@ Install [flyctl](https://fly.io/docs/flyctl/install/), then:
 3. Check that `primary_region` in `fly.toml` is near your players.
 4. Run `fly deploy --ha=false`. Without that flag, Fly may create two machines.
 5. Run `fly machine list` and confirm there is exactly one.
-6. Open the app's `.fly.dev` address on a phone. It should say "Connected".
+6. Open the app's `.fly.dev` address on a phone. Start a room and join it from another phone.
 
 **Domain:** run `fly certs add gaggle.cc` and create the DNS records it shows. Use
 the shared IPv4 address; a dedicated one costs extra.

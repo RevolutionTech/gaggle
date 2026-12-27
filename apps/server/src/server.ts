@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { getRequestListener } from "@hono/node-server";
 import { createApp } from "./app.ts";
+import { RoomRegistry } from "./rooms.ts";
 import { attachSockets } from "./sockets.ts";
 
 export interface ServerOptions {
@@ -17,8 +18,9 @@ export interface RunningServer {
 }
 
 export async function startServer({ port, webRoot }: ServerOptions): Promise<RunningServer> {
-  const http = createServer(getRequestListener(createApp(webRoot).fetch));
-  const sockets = attachSockets(http);
+  const rooms = new RoomRegistry();
+  const http = createServer(getRequestListener(createApp(webRoot, rooms).fetch));
+  const sockets = attachSockets(http, rooms);
 
   await new Promise<void>((resolve, reject) => {
     http.once("error", reject);

@@ -1,0 +1,67 @@
+import type { NoticeReason } from "@gaggle/protocol";
+import { Link } from "wouter";
+import type { ConnectionStatus } from "./connection.ts";
+import { JoinRoom } from "./JoinRoom.tsx";
+import { Lobby } from "./Lobby.tsx";
+import { Screen } from "./ui.tsx";
+import { useRoom } from "./useRoom.ts";
+
+const STATUS: Record<Exclude<ConnectionStatus, "connected">, string> = {
+  connecting: "Connecting…",
+  reconnecting: "Reconnecting…",
+  outdated: "Close this tab and open Gaggle again to update.",
+};
+
+const NOTICES: Record<NoticeReason, string> = {
+  "name-taken": "Someone here already has that name. Try another.",
+  "room-full": "This room is full.",
+  "claim-denied": "The host said no. You can join with a new name.",
+  removed: "The host removed you from the room.",
+};
+
+export function RoomPage({ code }: { code: string }) {
+  const { status, view, notice, missing, send } = useRoom(code);
+  if (missing) return <RoomMissing code={code} />;
+
+  const online = status === "connected";
+  return (
+    <Screen>
+      {status !== "connected" && (
+        <p role="status" className="rounded-xl bg-beak/25 px-4 py-2 text-center font-medium">
+          {STATUS[status]}
+        </p>
+      )}
+      {notice && (
+        <p role="alert" className="rounded-xl bg-white px-4 py-3 text-center font-medium">
+          {NOTICES[notice]}
+        </p>
+      )}
+      {view &&
+        (view.you ? (
+          <Lobby view={view} you={view.you} online={online} send={send} />
+        ) : (
+          <JoinRoom view={view} online={online} send={send} />
+        ))}
+    </Screen>
+  );
+}
+
+export function RoomMissing({ code }: { code?: string }) {
+  return (
+    <Screen>
+      <div className="flex grow flex-col items-center justify-center gap-4 text-center">
+        <h1 className="font-extrabold text-3xl">
+          {code ? `No room called ${code}` : "Page not found"}
+        </h1>
+        <p className="text-lg">
+          {code
+            ? "Check the code, or the room may have ended."
+            : "That link doesn't lead anywhere."}
+        </p>
+        <Link href="/" className="rounded-xl bg-pine px-6 py-3 font-bold text-cream text-lg">
+          Back to start
+        </Link>
+      </div>
+    </Screen>
+  );
+}
