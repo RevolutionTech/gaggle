@@ -1,0 +1,45 @@
+# AGENTS.md
+
+Gaggle (gaggle.cc) is a web app for playing party games with people in the same
+room. Everyone uses their own phone; there is no shared screen, download or
+account. One Node process owns all room state.
+
+Read `docs/roadmap.md` to see what exists and what comes next.
+
+## Commands
+
+- `pnpm dev`: server on 8080 and web on 5173. Open http://localhost:5173.
+- `pnpm check`: lint, types and unit tests. Run before finishing any change.
+- `pnpm fix`: apply lint and format fixes.
+- `pnpm e2e`: build, then run browser tests. Run after changing sockets, rooms or UI flow.
+  Where Playwright cannot download browsers, run
+  `CHROMIUM_PATH=/path/to/chromium pnpm e2e --project android`.
+
+## Layout
+
+- `apps/server`: HTTP and WebSocket server
+- `apps/web`: React single-page app
+- `packages/protocol`: every message between the two, as Zod schemas
+- `e2e`: Playwright tests
+- `docs`: architecture, deploying, roadmap and decision records
+
+Create a new package only when there is code to put in it.
+
+## Rules
+
+1. The server is authoritative. Clients send intentions, never results.
+2. Never send a client something its player must not see, even if the UI hides it.
+3. Validate every inbound message with a schema in `packages/protocol`. Bump
+   `PROTOCOL_VERSION` when older clients would break.
+4. Assume any phone can disconnect at any moment, without a close event.
+5. Never log player names, text, drawings or secrets.
+6. Production runs exactly one machine. Never add autoscaling or a second machine.
+
+## Style
+
+- Node runs the TypeScript source directly in development: use only erasable syntax
+  (no enums or parameter properties) and include `.ts` in relative imports.
+- Mobile first: check at 360 px wide. Never convey meaning by colour alone.
+- Text is in English and written inline; there is no translation framework.
+- Ask before adding a runtime dependency.
+- Record choices that are hard to reverse in `docs/decisions/`.

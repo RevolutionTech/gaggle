@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Gaggle</title>
+  <rect width="64" height="64" rx="14" fill="#1f3d36" />
+  <path d="M22 54V24a10 10 0 0 1 20 0v30z" fill="#fff7e6" />
+  <path d="M40 20l14 5-14 5z" fill="#f08a24" />
+  <circle cx="34" cy="22" r="2.5" fill="#1f3d36" />
+</svg>

@@ -1,0 +1,111 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  type ClientMessage,
+  MAX_CLIENT_MESSAGE_BYTES,
+  PROTOCOL_VERSION,
+  parseServerMessage,
+} from "@gaggle/protocol";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { WebSocket } from "ws";
+import { type RunningServer, startServer } from "./server.ts";
+
+let webRoot: string;
+let server: RunningServer;
+
+beforeEach(async () => {
+  webRoot = await mkdtemp(join(tmpdir(), "gaggle-"));
+  await mkdir(join(webRoot, "assets"));
+  await writeFile(join(webRoot, "index.html"), "<h1>Gaggle</h1>");
+  await writeFile(join(webRoot, "assets/app-abc123.js"), "export {};");
+  server = await startServer({ port: 0, webRoot });
+});
+
+afterEach(async () => {
+  await server.close();
+  await rm(webRoot, { recursive: true });
+});
+
+const url = (path: string) => `http://localhost:${server.port}${path}`;
+
+function open(origin?: string): WebSocket {
+  return new WebSocket(
+    `ws://localhost:${server.port}/ws`,
+    origin === undefined ? {} : { headers: { origin } },
+  );
+}
+
+/** Sends messages once open, then collects replies until the server closes or `count` arrive. */
+function exchange(ws: WebSocket, outgoing: (ClientMessage | string)[], count = Infinity) {
+  return new Promise<{ replies: unknown[]; code: number | null }>((resolve, reject) => {
+    const replies: unknown[] = [];
+    ws.on("error", reject);
+    ws.on("open", () => {
+      for (const m of outgoing) ws.send(typeof m === "string" ? m : JSON.stringify(m));
+    });
+    ws.on("message", (data) => {
+      replies.push(parseServerMessage(data.toString()));
+      if (replies.length === count) resolve({ replies, code: null });
+    });
+    ws.on("close", (code) => resolve({ replies, code }));
+  });
+}
+
+const hello: ClientMessage = { type: "hello", protocolVersion: PROTOCOL_VERSION };
+
+test("answers the health check", async () => {
+  expect(await (await fetch(url("/healthz"))).text()).toBe("ok");
+});
+
+test("serves the page, uncached, for any client-side route", async () => {
+  for (const path of ["/", "/BCDF"]) {
+    const response = await fetch(url(path));
+    expect(await response.text()).toBe("<h1>Gaggle</h1>");
+    expect(response.headers.get("cache-control")).toBe("no-cache");
+  }
+});
+
+test("caches hashed assets and returns 404 for missing ones", async () => {
+  const found = await fetch(url("/assets/app-abc123.js"));
+  expect(found.status).toBe(200);
+  expect(found.headers.get("cache-control")).toContain("immutable");
+
+  const missing = await fetch(url("/assets/gone.js"));
+  expect(missing.status).toBe(404);
+  expect(missing.headers.get("cache-control")).toBeNull();
+});
+
+test("welcomes a client and answers its pings", async () => {
+  const { replies } = await exchange(open(), [hello, { type: "ping", id: 7 }], 2);
+  expect(replies).toEqual([{ type: "welcome" }, { type: "pong", id: 7 }]);
+});
+
+test("tells an outdated client to reload", async () => {
+  const result = await exchange(open(), [{ type: "hello", protocolVersion: 0 }]);
+  expect(result).toEqual({ replies: [{ type: "reload" }], code: 1000 });
+});
+
+test.each([
+  ["a message before hello", { type: "ping", id: 1 } as const, 1008],
+  ["malformed JSON", "{", 1008],
+  ["an unknown message type", '{"type":"nope"}', 1008],
+  ["an oversized message", "x".repeat(MAX_CLIENT_MESSAGE_BYTES + 1), 1009],
+])("disconnects a client that sends %s", async (_name, message, code) => {
+  expect(await exchange(open(), [message])).toEqual({ replies: [], code });
+});
+
+test("accepts sockets from its own origin only", async () => {
+  const own = await exchange(open(`http://localhost:${server.port}`), [hello], 1);
+  expect(own.replies).toEqual([{ type: "welcome" }]);
+  await expect(exchange(open("https://evil.example"), [hello])).rejects.toThrow("403");
+});
+
+test("closes sockets with a restart code on shutdown", async () => {
+  const ws = open();
+  await exchange(ws, [hello], 1);
+  const code = new Promise((resolve) => ws.on("close", resolve));
+  await server.close();
+  expect(await code).toBe(1012);
+  server = await startServer({ port: 0, webRoot });
+});

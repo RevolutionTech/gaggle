@@ -1,0 +1,29 @@
+# Gaggle must run on exactly one machine: rooms live in that process's memory,
+# and it keeps the bill inside Fly's monthly allowance. See docs/deploying.md.
+app = "gaggle-cc"
+primary_region = "sjc"
+kill_signal = "SIGTERM"
+kill_timeout = "10s"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 800
+    hard_limit = 1000
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/healthz"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
