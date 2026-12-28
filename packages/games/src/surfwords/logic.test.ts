@@ -1,8 +1,9 @@
 import type { Match, PlayerId } from "@gaggle/game-kit";
 import { testEnv } from "@gaggle/game-kit/testing";
 import { beforeEach, expect, test } from "vitest";
-import { matchKey, surfwords } from "./logic.ts";
-import { type Action, BOARD_COUNT, boardWordIn, type View } from "./shared.ts";
+import { surfwords } from "./logic.ts";
+import { boardWordIn, sameGuess } from "./matching.ts";
+import { type Action, BOARD_COUNT, moveNumber, type View } from "./shared.ts";
 import { WORDS } from "./words.ts";
 
 const PLAYERS = ["ann", "bob", "cat"];
@@ -13,7 +14,8 @@ let match: Match;
 const view = (viewer: PlayerId = "") => match.view(viewer) as View;
 const act = (player: PlayerId, action: Action) => match.act(player, match.phaseKey, action);
 const turn = () => view().turn ?? "";
-const place = (board: number, word = 0) => act(turn(), { type: "place", word, board });
+const place = (board: number, word = 0) =>
+  act(turn(), { type: "place", move: moveNumber(view().boards), word, board });
 const fill = () => {
   for (let i = 0; i < BOARD_COUNT * 2; i++) place(i % BOARD_COUNT);
 };
@@ -33,11 +35,11 @@ test("players take turns in order, and the display refills in place", () => {
   const first = PLAYERS.indexOf(turn());
   const before = view().display;
   expect(new Set(before).size).toBe(10);
-  expect(place(4, 3)).toBe(true);
+  expect(place(0, 3)).toBe(true);
 
   const after = view();
-  expect(after.boards[4]).toEqual([before[3]]);
-  expect(after.lastMove).toEqual({ player: PLAYERS[first], word: before[3], board: 4 });
+  expect(after.boards[0]).toEqual([before[3]]);
+  expect(after.lastMove).toEqual({ player: PLAYERS[first], word: before[3], board: 0 });
   expect(after.display).toHaveLength(10);
   expect(before).not.toContain(after.display[3]);
   expect(after.display.with(3, "")).toEqual(before.with(3, ""));
@@ -50,22 +52,23 @@ test("players take turns in order, and the display refills in place", () => {
 
 test("rejects moves out of turn, out of range or in the wrong phase", () => {
   const other = PLAYERS.find((id) => id !== turn()) ?? "";
-  expect(act(other, { type: "place", word: 0, board: 0 })).toBe(false);
+  expect(act(other, { type: "place", move: 0, word: 0, board: 0 })).toBe(false);
   expect(place(0, 10)).toBe(false);
   expect(place(BOARD_COUNT)).toBe(false);
   expect(place(-1)).toBe(false);
   expect(finish(turn(), all("early"))).toBe(false);
 
-  const { phaseKey } = match;
-  const player = turn();
+  match = surfwords.start(["ann", "bob"], env);
   place(0);
-  expect(match.act(player, phaseKey, { type: "place", word: 0, board: 0 })).toBe(false);
+  place(0);
+  // It is this player's turn again, but the tap was meant for an earlier one.
+  expect(act(turn(), { type: "place", move: 0, word: 0, board: 0 })).toBe(false);
 
   fill();
   expect(view().phase).toBe("guess");
-  expect(act("ann", { type: "place", word: 0, board: 0 })).toBe(false);
+  expect(act("ann", { type: "place", move: 12, word: 0, board: 0 })).toBe(false);
   expect(act("ann", { type: "edit" })).toBe(false);
-  expect(finish("ann", all("x").with(9, " "))).toBe(false);
+  expect(finish("ann", all("x").with(5, " "))).toBe(false);
   expect(finish("ann", ["x"])).toBe(false);
   expect(finish("ann", all("x".repeat(31)))).toBe(false);
 });
@@ -74,7 +77,7 @@ test("guessing starts only when every board has two words", () => {
   for (let i = 0; i < 30; i++) place(0);
   for (let i = 0; i < BOARD_COUNT * 2 - 3; i++) place(1 + (i % (BOARD_COUNT - 1)));
   expect(view().phase).toBe("place");
-  place(9);
+  place(BOARD_COUNT - 1);
   expect(view()).toMatchObject({ phase: "guess", turn: null, display: [], waiting: PLAYERS });
 });
 
@@ -86,15 +89,15 @@ test("guessing starts anyway when the words run out", () => {
 
 test("scores a point for each match once everyone has finished", () => {
   fill();
-  finish("ann", ["The Sea", "one", "a", ...Array(7).fill("same")]);
-  finish("bob", ["sea!", "two", "b", ...Array(7).fill("same")]);
+  finish("ann", ["The Sea", "one", "a", ...Array(3).fill("same")]);
+  finish("bob", ["sea!", "two", "b", ...Array(3).fill("same")]);
   expect(view()).toMatchObject({ phase: "guess", waiting: ["cat"], result: null });
-  finish("cat", ["Sea", "three", "B", ...Array(7).fill("same")]);
+  finish("cat", ["Sea", "three", "B", ...Array(3).fill("same")]);
 
   expect(match.isOver).toBe(true);
   const { result } = view();
-  expect(result?.boards.map(({ points }) => points)).toEqual([2, 0, 1, 2, 2, 2, 2, 2, 2, 2]);
-  expect(result).toMatchObject({ score: 17, maxScore: 20 });
+  expect(result?.boards.map(({ points }) => points)).toEqual([2, 0, 1, 2, 2, 2]);
+  expect(result).toMatchObject({ score: 9, maxScore: 12 });
   expect(result?.boards[2]?.groups).toEqual([
     [
       { player: "bob", guess: "b" },
@@ -109,25 +112,116 @@ test("two separate pairs on a board count as two matches", () => {
   fill();
   for (const id of ["ann", "bob"]) finish(id, all("sea"));
   for (const id of ["cat", "dan"]) finish(id, all("sky"));
-  expect(view().result).toMatchObject({ score: 20, maxScore: 30 });
+  expect(view().result).toMatchObject({ score: 12, maxScore: 18 });
 });
 
 test("ignores small differences between guesses, but no others", () => {
-  for (const same of ["surf board", "Surfboard", "a surf-board", "The  SURFBOARD!"]) {
-    expect(matchKey(same)).toBe("surfboard");
+  for (const same of ["surf board", "Surfboard", "a surf-board", "The  SURFBOARDS!"]) {
+    expect(sameGuess(same, "surfboard")).toBe(true);
   }
-  expect(matchKey("Café")).toBe(matchKey("cafe"));
-  expect(matchKey("salt & pepper")).toBe(matchKey("salt and pepper"));
-  expect(matchKey("the")).toBe("the");
-  expect(matchKey("theatre")).toBe("theatre");
-  expect(matchKey("?")).not.toBe(matchKey("!"));
-  expect(matchKey("🌊")).not.toBe(matchKey("🏄"));
+  expect(sameGuess("Café", "cafe")).toBe(true);
+  expect(sameGuess("salt & pepper", "salt and pepper")).toBe(true);
+  for (const [a, b] of [
+    ["the", "a"],
+    ["theatre", "atre"],
+    ["?", "!"],
+    ["?", "sea"],
+    ["🌊", "🏄"],
+  ] as const) {
+    expect(sameGuess(a, b)).toBe(false);
+  }
+});
+
+test.each([
+  "beach beaches",
+  "berry berries",
+  "movie movies",
+  "bus buses",
+  "glass glasses",
+  "quiz quizzes",
+  "horse horses",
+  "tomato tomatoes",
+  "wolf wolves",
+  "knife knives",
+  "wave waves waving waved",
+  "swim swims swimming swam",
+  "bake bakes baking baked",
+  "hop hops hopping hopped",
+  "hope hoping hoped",
+  "fall falls falling fell",
+  "eat eating eaten",
+  "carry carries carried carrying",
+  "surf surfs surfing surfed",
+  "mouse mice",
+  "woman women",
+  "run running ran",
+  "toe toes",
+])("counts every form of a word as the same: %s", (line) => {
+  const forms = line.split(" ");
+  for (const a of forms)
+    for (const b of forms) expect([a, b, sameGuess(a, b)]).toEqual([a, b, true]);
+});
+
+test("counts other forms within a phrase", () => {
+  expect(sameGuess("ocean waves", "the ocean wave")).toBe(true);
+  expect(sameGuess("fishing boats", "fish boat")).toBe(true);
+  expect(sameGuess("ocean waves", "ocean")).toBe(false);
+});
+
+test.each([
+  ["cap", "cape"],
+  ["caps", "capes"],
+  ["hop", "hope"],
+  ["hopping", "hoping"],
+  ["plan", "plane"],
+  ["r", "ring"],
+  ["k", "king"],
+  ["b", "bed"],
+  ["flow", "flower"],
+  ["tenni", "tennis"],
+  ["glas", "glass"],
+  ["constructor", "toString"],
+])("keeps different words apart: %s and %s", (a, b) => {
+  expect(sameGuess(a, b)).toBe(false);
+});
+
+test("a guess that matches two groups joins them", () => {
+  fill();
+  finish("ann", all("leaf"));
+  finish("bob", all("leave"));
+  finish("cat", all("leaves"));
+  expect(view().result?.score).toBe(12);
+});
+
+test("boards open one at a time", () => {
+  expect(place(1)).toBe(false);
+  expect(place(0)).toBe(true);
+  expect(place(2)).toBe(false);
+  expect(place(0)).toBe(true);
+  expect(place(1)).toBe(true);
+  expect(place(2)).toBe(true);
+  expect(place(0)).toBe(true);
+});
+
+test("boards can be named while words are being placed, even as the turn passes", () => {
+  place(0);
+  const { phaseKey } = match;
+  const draft = all("").with(0, "sea");
+  place(0);
+  expect(match.act("ann", phaseKey, { type: "save", guesses: draft })).toBe(true);
+  expectSecret(["ann"], (state) => {
+    state.guesses = { ann: all("other") };
+  });
+  expect(finish("ann", all("sea"))).toBe(false);
+  fill();
+  expect(view("ann")).toMatchObject({ phase: "guess", yourGuesses: draft, waiting: PLAYERS });
 });
 
 test("finds a board's words inside a guess", () => {
   expect(boardWordIn("Sunflower", ["moon", "sun"])).toBe("sun");
   expect(boardWordIn("the SÚN!", ["sun"])).toBe("sun");
   expect(boardWordIn("sun-kissed", ["sun"])).toBe("sun");
+  expect(boardWordIn("sharp knives", ["knife"])).toBe("knife");
   expect(boardWordIn("berry", ["strawberry"])).toBeUndefined();
   // Letters from two separate words do not count.
   expect(boardWordIn("japan trip", ["ant"])).toBeUndefined();
@@ -201,7 +295,7 @@ test("does not wait for the guesses of players who leave, and ends when one is l
   finish("bob", all("sea"));
   const saved = match.save();
   match.removePlayer("cat");
-  expect(view().result).toMatchObject({ score: 10, maxScore: 10 });
+  expect(view().result).toMatchObject({ score: 6, maxScore: 6 });
 
   match = surfwords.restore(saved, env);
   match.removePlayer("ann");
@@ -222,7 +316,7 @@ test("a saved match continues where it was", () => {
   reload();
   expect(view("ann").yourGuesses).toEqual(all("sea"));
   for (const id of PLAYERS) finish(id, all("sea"));
-  expect(view().result?.score).toBe(20);
+  expect(view().result?.score).toBe(12);
 });
 
 test("waits for one player to place a word, then for everyone's guesses", () => {
@@ -233,4 +327,16 @@ test("waits for one player to place a word, then for everyone's guesses", () => 
   expect(match.awaiting).toEqual(["bob", "cat"]);
   for (const id of ["bob", "cat"]) finish(id, all("sea"));
   expect(match.awaiting).toEqual([]);
+});
+
+test("every turn waits for someone new, which is what sends a notification", () => {
+  // The room announces a turn when `awaiting` gains a player, or when `phaseKey` changes.
+  for (let i = 0; i < 6; i++) {
+    const before = match.awaiting;
+    act("ann", { type: "save", guesses: all("sea") });
+    expect(match.awaiting).toEqual(before);
+    place(0);
+    expect(match.awaiting).toHaveLength(1);
+    expect(match.awaiting).not.toEqual(before);
+  }
 });

@@ -14,7 +14,7 @@ import {
 export * from "./room.ts";
 
 /** Bump whenever an older client could no longer talk to the server correctly. */
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 
 export const SOCKET_PATH = "/ws";
 

@@ -2,6 +2,7 @@ import { Button } from "@gaggle/game-kit/ui";
 import type { MatchView } from "@gaggle/protocol";
 import { useMemo } from "react";
 import { findGame } from "./GameCard.tsx";
+import { HelpButton } from "./Help.tsx";
 import type { SeatedProps } from "./RoomScreen.tsx";
 import type { StreamStore } from "./streams.ts";
 
@@ -37,13 +38,16 @@ export function GameScreen({
     <>
       <header className="flex items-center justify-between gap-3">
         <h1 className="font-bold text-lg">{game.meta.name}</h1>
-        <button
-          type="button"
-          onClick={onOpenLobby}
-          className="min-h-11 rounded-lg px-3 font-bold underline"
-        >
-          Room {view.code}
-        </button>
+        <div className="flex shrink-0">
+          <HelpButton game={game} label="Help" />
+          <button
+            type="button"
+            onClick={onOpenLobby}
+            className="min-h-11 rounded-lg px-3 font-bold underline"
+          >
+            Room {view.code}
+          </button>
+        </div>
       </header>
 
       {!isPlaying && (

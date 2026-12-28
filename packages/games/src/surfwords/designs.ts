@@ -22,14 +22,6 @@ const DESIGNS: readonly string[] = [
   `repeating-conic-gradient(${TEAL_DEEP} 0 25%, ${WHITE} 0 50%) 0 0 / 20px 20px`,
   // Sun rays
   `repeating-conic-gradient(from 0deg at 50% 100%, ${YELLOW} 0 9deg, ${CORAL} 9deg 18deg)`,
-  // Hoops
-  stripes(0, TEAL, NAVY, 8),
-  // Scales, like small waves
-  `radial-gradient(circle at 50% 100%, ${WHITE} 0 5px, ${TEAL_DEEP} 5.5px 9px, ${WHITE} 9.5px 12px, transparent 12.5px) 0 0 / 24px 12px ${TEAL_DEEP}`,
-  // Grid
-  `linear-gradient(${NAVY} 2px, transparent 2px) 0 0 / 14px 14px, linear-gradient(90deg, ${NAVY} 2px, transparent 2px) 0 0 / 14px 14px, ${YELLOW}`,
-  // Diamonds
-  `linear-gradient(45deg, ${WHITE} 25%, transparent 25% 75%, ${WHITE} 75%) 0 0 / 18px 18px, linear-gradient(-45deg, ${WHITE} 25%, transparent 25% 75%, ${WHITE} 75%) 0 0 / 18px 18px, ${CORAL}`,
   // Night sky
   `radial-gradient(circle, ${YELLOW} 2.5px, transparent 3px) 0 0 / 22px 22px, radial-gradient(circle, ${WHITE} 1.5px, transparent 2px) 11px 11px / 22px 22px, ${NAVY}`,
 ];

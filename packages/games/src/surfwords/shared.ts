@@ -9,12 +9,21 @@ export const meta: GameMeta = {
   maxPlayers: 12,
 };
 
-export const BOARD_COUNT = 10;
+export const BOARD_COUNT = 6;
 export const DISPLAY_SIZE = 10;
 /** Guessing starts once every board has this many words. */
 export const MIN_WORDS = 2;
 export const MAX_GUESS_LENGTH = 30;
 
+/** Boards open one at a time: the first empty one, and all those before it. */
+export function isOpen(boards: readonly (readonly string[])[], board: number): boolean {
+  return boards.slice(0, board).every((words) => words.length > 0);
+}
+
+/** Counts the words placed so far. */
+export const moveNumber = (boards: readonly (readonly string[])[]) => boards.flat().length;
+
+/** A guess is the name that a player gives a board. */
 export const guessSchema = playerTextSchema(MAX_GUESS_LENGTH);
 /** Like a guess, but may still be blank or use a word from its board. */
 const draftSchema = z
@@ -27,6 +36,8 @@ export const actionSchema = z.discriminatedUnion("type", [
   /** Moves a word, by its position in the display, onto a board. */
   z.object({
     type: z.literal("place"),
+    /** The `moveNumber` this was made at, so that a late or repeated tap does not count. */
+    move: z.number().int().min(0),
     word: z.number().int().min(0),
     board: z
       .number()
@@ -34,28 +45,13 @@ export const actionSchema = z.discriminatedUnion("type", [
       .min(0)
       .max(BOARD_COUNT - 1),
   }),
-  /** Keeps unfinished guesses, one per board, in case the phone reloads. */
+  /** Keeps unfinished guesses, one per board. Allowed while words are still being placed. */
   z.object({ type: z.literal("save"), guesses: z.array(draftSchema).length(BOARD_COUNT) }),
   z.object({ type: z.literal("finish"), guesses: z.array(guessSchema).length(BOARD_COUNT) }),
   /** Takes back `finish` while others are still guessing. */
   z.object({ type: z.literal("edit") }),
 ]);
 export type Action = z.infer<typeof actionSchema>;
-
-/** Lower case without accents, for comparing words. */
-export const simplify = (text: string) =>
-  text
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-
-/** Finds a word from the board inside any word of the guess, such as "sun" in "sunflower". */
-export function boardWordIn(guess: string, boardWords: readonly string[]): string | undefined {
-  const parts = simplify(guess)
-    .split(/\s+/)
-    .map((part) => part.replace(/\p{P}/gu, ""));
-  return boardWords.find((word) => parts.some((part) => part.includes(simplify(word))));
-}
 
 export type Phase = "place" | "guess" | "over";
 

@@ -3,6 +3,7 @@ import { MAX_PLAYERS } from "@gaggle/protocol";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { findGame, GameBanner, GameButton, listedGames } from "./GameCard.tsx";
+import { HelpButton } from "./Help.tsx";
 import { QrCode } from "./QrCode.tsx";
 import type { SeatedProps } from "./RoomScreen.tsx";
 import { StartGame } from "./StartGame.tsx";
@@ -146,6 +147,9 @@ function ChosenGame({ view, online, send, canChange }: SeatedProps & { canChange
     <section className="flex flex-col gap-3">
       <GameBanner game={game} />
       <p className="text-center">{game.meta.description}</p>
+      <div className="flex justify-center empty:hidden">
+        <HelpButton game={game} label="How to play" />
+      </div>
       {canChange && others.length > 0 && (
         <Button variant="secondary" onClick={() => setChanging(true)}>
           Change game

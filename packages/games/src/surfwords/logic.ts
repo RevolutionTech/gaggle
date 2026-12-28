@@ -1,16 +1,17 @@
 import { type Answers, defineGame, type PlayerId } from "@gaggle/game-kit";
+import { boardWordIn, sameGuess } from "./matching.ts";
 import {
   type Action,
   actionSchema,
   BOARD_COUNT,
   type BoardResult,
-  boardWordIn,
   DISPLAY_SIZE,
+  isOpen,
   MIN_WORDS,
   meta,
+  moveNumber,
   type Phase,
   type Result,
-  simplify,
   type View,
 } from "./shared.ts";
 import { WORDS } from "./words.ts";
@@ -34,7 +35,7 @@ interface State {
 
 export const surfwords = defineGame<State, Action, View>({
   meta,
-  stateVersion: 1,
+  stateVersion: 2,
   actionSchema,
 
   setup(players, { random }) {
@@ -55,7 +56,7 @@ export const surfwords = defineGame<State, Action, View>({
 
   act(state, action, player) {
     if (action.type === "place") return place(state, action, player);
-    if (state.phase !== "guess") return null;
+    if (state.phase === "place" && action.type !== "save") return null;
     const finished = state.finished.includes(player);
     if (action.type === "edit") {
       if (!finished) return null;
@@ -87,9 +88,9 @@ export const surfwords = defineGame<State, Action, View>({
     };
   },
 
-  // Everyone guesses at once, so that phase keeps one key throughout.
-  phaseKey: (state) =>
-    state.phase === "place" ? `place-${state.boards.flat().length}` : state.phase,
+  // Players write guesses throughout, and a word placed meanwhile must not cancel one. Placing
+  // checks its own move number instead.
+  phaseKey: () => "play",
 
   awaiting: (state) =>
     state.phase === "place" ? state.players.filter((_, i) => i === state.turn) : unfinished(state),
@@ -111,11 +112,12 @@ const unfinished = (state: State) => state.players.filter((id) => !state.finishe
 
 function place(
   state: State,
-  { word: position, board }: Extract<Action, { type: "place" }>,
+  { move, word: position, board }: Extract<Action, { type: "place" }>,
   player: PlayerId,
 ): State | null {
   const word = state.display[position];
-  if (state.phase !== "place" || state.players[state.turn] !== player || word === undefined) {
+  if (state.phase !== "place" || state.players[state.turn] !== player) return null;
+  if (move !== moveNumber(state.boards) || word === undefined || !isOpen(state.boards, board)) {
     return null;
   }
   const boards = state.boards.map((words, i) => (i === board ? [...words, word] : words));
@@ -150,24 +152,16 @@ function revealIfReady(state: State): State {
 
 /** Each guess that matches an earlier one is worth a point. */
 function scoreBoard(state: State, board: number): BoardResult {
-  const groups = new Map<string, { player: PlayerId; guess: string }[]>();
+  let groups: { player: PlayerId; guess: string }[][] = [];
   for (const player of state.players) {
     const guess = state.guesses[player]?.[board] ?? "";
-    const key = matchKey(guess);
-    groups.set(key, [...(groups.get(key) ?? []), { player, guess }]);
+    // One guess can link two groups: "leaves" matches both "leaf" and "leave".
+    const matches = groups.filter((group) => group.some((other) => sameGuess(other.guess, guess)));
+    const others = groups.filter((group) => !matches.includes(group));
+    groups = [...others, [...matches.flat(), { player, guess }]];
   }
   return {
-    groups: [...groups.values()].sort((a, b) => b.length - a.length),
-    points: state.players.length - groups.size,
+    groups: groups.sort((a, b) => b.length - a.length),
+    points: state.players.length - groups.length,
   };
-}
-
-/** Guesses match if they differ only in case, accents, spacing, punctuation or a leading "the". */
-export function matchKey(guess: string): string {
-  const text = simplify(guess)
-    .replace(/&/g, " and ")
-    .trim()
-    .replace(/^(the|an|a)\s+(?=\S)/, "");
-  // A guess of nothing but punctuation still has to differ from other such guesses.
-  return text.replace(/[\s\p{P}]/gu, "") || text;
 }

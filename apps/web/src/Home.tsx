@@ -1,8 +1,9 @@
 import { Button, TextField } from "@gaggle/game-kit/ui";
 import { createRoomResponseSchema, ROOM_CODE_LENGTH, ROOMS_PATH } from "@gaggle/protocol";
 import { useState } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { GameButton, listedGames } from "./GameCard.tsx";
+import { helpPath } from "./Help.tsx";
 import { Screen } from "./Screen.tsx";
 
 export function Home() {
@@ -84,12 +85,14 @@ export function Home() {
           </p>
         )}
         {listedGames().map((game) => (
-          <GameButton
-            key={game.meta.id}
-            game={game}
-            disabled={creating}
-            onClick={() => createRoom(game.meta.id)}
-          />
+          <div key={game.meta.id} className="flex flex-col items-center gap-1">
+            <GameButton game={game} disabled={creating} onClick={() => createRoom(game.meta.id)} />
+            {game.Help && (
+              <Link href={helpPath(game)} className="px-3 py-2.5 font-bold underline">
+                How to play {game.meta.name}
+              </Link>
+            )}
+          </div>
         ))}
       </section>
     </Screen>

@@ -29,13 +29,16 @@ export interface ClientGame {
   /** The address of the splash image. */
   readonly splash: string;
   readonly Ui: ComponentType<GameUiProps<unknown, unknown>>;
+  /** Explains how to play, for games that need it. Its headings start at level 2. */
+  readonly Help: ComponentType | null;
 }
 
 export function defineClientGame<View, Action>(
   meta: GameMeta,
   splash: string,
   Ui: ComponentType<GameUiProps<View, Action>>,
+  Help: ComponentType | null = null,
 ): ClientGame {
   // Safe because the server only sends this component views made by the matching game.
-  return { meta, splash, Ui: Ui as ComponentType<GameUiProps<unknown, unknown>> };
+  return { meta, splash, Ui: Ui as ComponentType<GameUiProps<unknown, unknown>>, Help };
 }

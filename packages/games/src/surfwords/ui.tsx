@@ -1,15 +1,17 @@
 import { cleanText, type PlayerId } from "@gaggle/game-kit";
 import type { GameUiProps } from "@gaggle/game-kit/client";
 import { Button, TextField } from "@gaggle/game-kit/ui";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { designOf } from "./designs.ts";
+import { boardWordIn } from "./matching.ts";
 import {
   type Action,
   type BoardResult,
-  boardWordIn,
   guessSchema,
+  isOpen,
   MAX_GUESS_LENGTH,
   MIN_WORDS,
+  moveNumber,
   type View,
 } from "./shared.ts";
 
@@ -23,14 +25,14 @@ export function Surfwords(props: Props) {
   useScrollToTop(`${view.phase}-${guessing}`);
   return (
     <div className="flex flex-col gap-5">
-      {view.phase === "place" && <Place {...props} />}
-      {view.phase === "guess" &&
-        (guessing ? (
-          <Guess {...props} saved={view.yourGuesses ?? []} />
-        ) : (
-          <WaitForGuesses {...props} />
-        ))}
-      {view.phase === "over" && <Reveal {...props} />}
+      {view.phase === "over" ? (
+        <Reveal {...props} />
+      ) : view.phase === "place" || guessing ? (
+        // One component for both phases, so that nobody is interrupted while typing.
+        <Play {...props} />
+      ) : (
+        <WaitForGuesses {...props} />
+      )}
     </div>
   );
 }
@@ -41,41 +43,144 @@ function useScrollToTop(screen: string) {
   useEffect(() => {
     if (shown.current === screen) return;
     shown.current = screen;
+    // Someone in the middle of typing a name should not lose their place.
+    if (document.activeElement instanceof HTMLInputElement) return;
     window.scrollTo(0, 0);
   }, [screen]);
 }
 
-function Place(props: Props) {
+function Play(props: Props) {
   const { view, you, online, act } = props;
-  const nameOf = nameFinder(props);
+  const saved = view.yourGuesses ?? [];
+  const [guesses, setGuesses] = useState(saved);
   const [picked, setPicked] = useState<string | null>(null);
+  useSaved(guesses, saved, online, () => act({ type: "save", guesses: [...guesses] }));
+
+  const placing = view.phase === "place";
   const yourTurn = view.turn !== null && view.turn === you;
   // The word may have gone since it was picked.
   const word = picked !== null && yourTurn ? view.display.indexOf(picked) : -1;
+  const clashes = guesses.map((guess, board) => boardWordIn(guess, view.boards[board] ?? []));
+  const missing = guesses.filter((guess) => !guessSchema.safeParse(guess).success).length;
+  const toFix = clashes.filter((clash) => clash !== undefined).length;
+  const canFinish = !placing && online && missing + toFix === 0;
+
+  return (
+    <form
+      className="flex flex-col gap-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canFinish) act({ type: "finish", guesses: [...guesses] });
+      }}
+    >
+      {placing ? (
+        <PlaceHeader {...props} picked={word === -1 ? null : picked} onPick={setPicked} />
+      ) : (
+        <div className="flex flex-col gap-1 text-center">
+          <Headline>Name every board</Headline>
+          <p>
+            Try to write the same thing as everyone else, without using any word on the board. No
+            talking!
+          </p>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-3">
+        {view.boards.map((words, board) => {
+          const open = isOpen(view.boards, board);
+          const canPlace = word !== -1 && online && open;
+          return (
+            <Board
+              // biome-ignore lint/suspicious/noArrayIndexKey: a board is its position
+              key={board}
+              board={board}
+              className={canPlace ? "ring-4 ring-yellow" : open ? "" : "opacity-50"}
+            >
+              <Words words={words} last={placing ? view.lastMove?.word : undefined} />
+              {placing && words.length < MIN_WORDS && (
+                <p className="text-sm">
+                  {open
+                    ? `Needs ${MIN_WORDS - words.length} more`
+                    : `Opens once board ${board} has a word`}
+                </p>
+              )}
+              {placing && (
+                // Covers the whole board, apart from the name.
+                <button
+                  type="button"
+                  aria-label={`Board ${board + 1}: ${words.join(", ") || "empty"}`}
+                  disabled={!canPlace}
+                  onClick={() => act({ type: "place", move: moveNumber(view.boards), word, board })}
+                  className="absolute inset-0 rounded-[inherit]"
+                />
+              )}
+              {you !== null && words.length > 0 && (
+                // With a word in hand, a tap anywhere on the board places it.
+                <div className={`relative ${canPlace ? "pointer-events-none" : ""}`}>
+                  <TextField
+                    label="Name"
+                    aria-label={`Name for board ${board + 1}`}
+                    value={guesses[board] ?? ""}
+                    maxLength={MAX_GUESS_LENGTH}
+                    aria-invalid={clashes[board] !== undefined}
+                    aria-describedby={`clash-${board}`}
+                    onChange={(event) => setGuesses(guesses.with(board, event.target.value))}
+                  />
+                  <p
+                    id={`clash-${board}`}
+                    aria-live="polite"
+                    className="font-medium text-coral-deep"
+                  >
+                    {clashes[board] && `You can't use “${clashes[board]}”: it's on this board.`}
+                  </p>
+                </div>
+              )}
+            </Board>
+          );
+        })}
+      </div>
+
+      {!placing && (
+        <Button type="submit" disabled={!canFinish}>
+          {missing > 0
+            ? `${missing} ${missing === 1 ? "board" : "boards"} to go`
+            : toFix > 0
+              ? `${toFix} ${toFix === 1 ? "name" : "names"} to fix`
+              : "I'm done"}
+        </Button>
+      )}
+    </form>
+  );
+}
+
+function PlaceHeader(props: Props & { picked: string | null; onPick(word: string | null): void }) {
+  const { view, you, online, picked, onPick } = props;
+  const nameOf = nameFinder(props);
+  const yourTurn = view.turn !== null && view.turn === you;
   const ready = view.boards.filter((words) => words.length >= MIN_WORDS).length;
   const { lastMove } = view;
-
   return (
     <>
       <div className="flex flex-col gap-1 text-center">
         <Headline>{yourTurn ? "Your turn" : `${nameOf(view.turn ?? "")}'s turn`}</Headline>
         <p>
-          {!yourTurn
-            ? "They are adding a word to a board."
-            : word === -1
+          {yourTurn
+            ? picked === null
               ? "Pick a word to add to a board."
-              : `Now tap a board for “${picked}”.`}
+              : `Now tap a board for “${picked}”.`
+            : you === null
+              ? "They are adding a word to a board."
+              : "While you wait, you can start naming boards."}
         </p>
       </div>
-
       <ul aria-label="Words" className="flex flex-wrap justify-center gap-2">
         {view.display.map((text) => (
           <li key={text}>
             <button
               type="button"
-              aria-pressed={picked === text && yourTurn}
+              aria-pressed={picked === text}
               disabled={!yourTurn || !online}
-              onClick={() => setPicked(picked === text ? null : text)}
+              onClick={() => onPick(picked === text ? null : text)}
               className="min-h-11 rounded-xl border-2 border-navy px-3 font-bold aria-pressed:bg-navy aria-pressed:text-white disabled:border-navy/40"
             >
               {text}
@@ -83,101 +188,17 @@ function Place(props: Props) {
           </li>
         ))}
       </ul>
-
-      <div className="flex flex-col gap-2">
-        <p className="text-center">
-          {lastMove && (
-            <span className="block">
-              {lastMove.player === you ? "You" : nameOf(lastMove.player)} put “{lastMove.word}” on
-              board {lastMove.board + 1}.
-            </span>
-          )}
-          <span className="block font-medium">
-            {ready} of {view.boards.length} boards have {MIN_WORDS} or more words
+      <p className="text-center">
+        {lastMove && (
+          <span className="block">
+            {lastMove.player === you ? "You" : nameOf(lastMove.player)} put “{lastMove.word}” on
+            board {lastMove.board + 1}.
           </span>
-        </p>
-        <ul aria-label="Boards" className="grid grid-cols-2 gap-3">
-          {view.boards.map((words, board) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a board is its position
-            <li key={board} className="flex">
-              <button
-                type="button"
-                aria-label={`Board ${board + 1}: ${words.join(", ") || "empty"}`}
-                disabled={word === -1 || !online}
-                onClick={() => act({ type: "place", word, board })}
-                style={designOf(board)}
-                className={`flex min-h-36 w-full flex-col rounded-t-[50%_4rem] rounded-b-3xl border-2 border-navy px-3 pt-9 pb-3 enabled:active:scale-98 ${word === -1 ? "" : "ring-4 ring-yellow"}`}
-              >
-                <span className="flex w-full grow flex-col items-center rounded-xl border-2 border-navy bg-white px-1 py-1.5">
-                  <span className="font-extrabold text-xl">{board + 1}</span>
-                  {words.map((text) => (
-                    <span
-                      key={text}
-                      className={text === lastMove?.word ? "font-bold underline" : "font-medium"}
-                    >
-                      {text}
-                    </span>
-                  ))}
-                  {words.length < MIN_WORDS && (
-                    <span className="mt-auto text-sm">needs {MIN_WORDS - words.length} more</span>
-                  )}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </>
-  );
-}
-
-function Guess(props: Props & { saved: readonly string[] }) {
-  const { view, online, act, saved } = props;
-  const [guesses, setGuesses] = useState(saved);
-  const missing = guesses.filter((guess) => !guessSchema.safeParse(guess).success).length;
-  const clashes = guesses.map((guess, board) => boardWordIn(guess, view.boards[board] ?? []));
-  const toFix = clashes.filter((word) => word !== undefined).length;
-  useSaved(guesses, saved, online, () => act({ type: "save", guesses: [...guesses] }));
-
-  return (
-    <>
-      <div className="flex flex-col gap-1 text-center">
-        <Headline>What links each board?</Headline>
-        <p>
-          Try to write the same thing as everyone else, without using any word on the board. No
-          talking!
-        </p>
-      </div>
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          act({ type: "finish", guesses: [...guesses] });
-        }}
-      >
-        {view.boards.map((words, board) => (
-          <BoardCard key={words[0] ?? board} board={board} words={words}>
-            <TextField
-              label={`Your guess for board ${board + 1}`}
-              value={guesses[board] ?? ""}
-              maxLength={MAX_GUESS_LENGTH}
-              aria-invalid={clashes[board] !== undefined}
-              aria-describedby={`clash-${board}`}
-              onChange={(event) => setGuesses(guesses.with(board, event.target.value))}
-            />
-            <p id={`clash-${board}`} aria-live="polite" className="font-medium text-coral-deep">
-              {clashes[board] && `You can't use “${clashes[board]}”: it's on this board.`}
-            </p>
-          </BoardCard>
-        ))}
-        <Button type="submit" disabled={!online || missing + toFix > 0}>
-          {missing > 0
-            ? `${missing} ${missing === 1 ? "board" : "boards"} to go`
-            : toFix > 0
-              ? `${toFix} ${toFix === 1 ? "guess" : "guesses"} to fix`
-              : "I'm done"}
-        </Button>
-      </form>
+        )}
+        <span className="block font-medium">
+          {ready} of {view.boards.length} boards have {MIN_WORDS} or more words
+        </span>
+      </p>
     </>
   );
 }
@@ -213,18 +234,20 @@ function WaitForGuesses(props: Props) {
   return (
     <>
       <div className="flex flex-col gap-1 text-center">
-        <Headline>{you === null ? "Guesses are coming in" : "Your guesses are in"}</Headline>
+        <Headline>{you === null ? "Names are coming in" : "Your names are in"}</Headline>
         <p>Waiting for {view.waiting.map(nameFinder(props)).join(", ")}…</p>
       </div>
       {you !== null && (
         <Button variant="secondary" disabled={!online} onClick={() => act({ type: "edit" })}>
-          Change my guesses
+          Change my names
         </Button>
       )}
       {view.boards.map((words, board) => (
-        <BoardCard key={words[0] ?? board} board={board} words={words}>
+        // biome-ignore lint/suspicious/noArrayIndexKey: a board is its position
+        <Board key={board} board={board}>
+          <Words words={words} />
           {view.yourGuesses && <p className="font-bold text-lg">“{view.yourGuesses[board]}”</p>}
-        </BoardCard>
+        </Board>
       ))}
     </>
   );
@@ -246,17 +269,17 @@ function Reveal(props: Props) {
         <Headline>
           The team scored {result.score} out of {result.maxScore}
         </Headline>
-        <p>Two matching guesses on a board earn 1 point, three earn 2, and so on.</p>
+        <p>Two matching names on a board earn 1 point, three earn 2, and so on.</p>
       </div>
       {boards.map((words, board) => (
-        <BoardCard
-          key={words[0] ?? board}
-          board={board}
-          words={words}
-          points={result.boards[board]?.points ?? 0}
-        >
+        // biome-ignore lint/suspicious/noArrayIndexKey: a board is its position
+        <Board key={board} board={board}>
+          <div className="flex items-baseline justify-between gap-2">
+            <Words words={words} />
+            <Points points={result.boards[board]?.points ?? 0} />
+          </div>
           <Groups groups={result.boards[board]?.groups ?? []} nameOf={nameFinder(props)} />
-        </BoardCard>
+        </Board>
       ))}
     </>
   );
@@ -276,7 +299,7 @@ function Groups({
           key={group[0]?.player}
           className={`rounded-xl border-2 px-3 py-1.5 ${group.length > 1 ? "border-navy bg-yellow" : "border-navy/20"}`}
         >
-          {/* Matching guesses may be spelled differently. */}
+          {/* Matching names may be spelled differently. */}
           <p className="font-bold">
             {[...new Set(group.map(({ guess }) => guess))].map((guess) => `“${guess}”`).join(" ")}
           </p>
@@ -290,38 +313,54 @@ function Groups({
   );
 }
 
-function BoardCard({
+/** A surfboard on its side, with its number at the tail and its nose on the right. */
+function Board({
   board,
-  words,
-  points,
+  className = "",
   children,
 }: {
   board: number;
-  words: readonly string[];
-  points?: number;
+  className?: string;
   children: ReactNode;
 }) {
   return (
     <section
       aria-label={`Board ${board + 1}`}
-      className="overflow-hidden rounded-2xl border-2 border-navy"
+      style={designOf(board)}
+      className={`relative flex items-center gap-2 rounded-l-2xl rounded-r-[3rem_min(50%,6rem)] border-2 border-navy py-2 pr-8 pl-2 ${className}`}
     >
-      <div aria-hidden="true" style={designOf(board)} className="h-8 border-navy border-b-2" />
-      <div className="flex flex-col gap-2 p-3">
-        <h3 className="flex items-baseline justify-between gap-3 font-extrabold text-lg">
-          Board {board + 1}
-          {points !== undefined && (
-            <span className="shrink-0">
-              {points} {points === 1 ? "point" : "points"}
-            </span>
-          )}
-        </h3>
-        <p>{words.join(" · ")}</p>
+      <span
+        aria-hidden="true"
+        className="flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-navy bg-white font-extrabold text-xl"
+      >
+        {board + 1}
+      </span>
+      <div className="flex min-w-0 grow flex-col gap-1 rounded-xl border-2 border-navy bg-white px-3 py-2">
         {children}
       </div>
     </section>
   );
 }
+
+function Words({ words, last }: { words: readonly string[]; last?: string | undefined }) {
+  if (words.length === 0) return null;
+  return (
+    <p className="font-medium text-lg">
+      {words.map((word, i) => (
+        <Fragment key={word}>
+          {i > 0 && " · "}
+          <span className={word === last ? "font-bold underline" : ""}>{word}</span>
+        </Fragment>
+      ))}
+    </p>
+  );
+}
+
+const Points = ({ points }: { points: number }) => (
+  <p className="shrink-0 font-extrabold">
+    {points} {points === 1 ? "point" : "points"}
+  </p>
+);
 
 function Headline({ children }: { children: ReactNode }) {
   return (

@@ -14,6 +14,7 @@ In `packages/games/src/<your-game>/`:
 | `shared.ts`     | Both    | `meta`, `actionSchema`, and the `Action` and `View` types |
 | `logic.ts`      | Server  | The rules, made with `defineGame`                         |
 | `ui.tsx`        | Phones  | The component                                             |
+| `help.tsx`      | Phones  | How to play. Leave it out if everyone knows the game      |
 | `splash.svg`    | Phones  | The picture on the game's button and in the lobby         |
 | `logic.test.ts` | Tests   | Tests of the rules                                        |
 
@@ -94,7 +95,7 @@ simple.
 
 ## 5. Register it
 
-Add the rules to `packages/games/src/server.ts`, and the splash image and component to
+Add the rules to `packages/games/src/server.ts`, and the splash image, component and help to
 `packages/games/src/client.ts`. A test fails if the two lists differ.
 
 ## 6. Test it
