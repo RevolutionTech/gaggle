@@ -386,6 +386,27 @@ test("a player who leaves or is removed drops out, but keeps their name", () => 
   expect(ann.view.match?.players.map((p) => p.name)).toEqual(["Ann", "Bob", "Cat"]);
 });
 
+test("a player can change their name, even during a match, but not to one that is taken", () => {
+  const [ann, bob] = [join("Ann"), join("Bob")];
+  start(ann, [ann, bob]);
+  room.handle(bob, { type: "rename", name: "ANN" });
+  expect(bob.notices).toEqual(["name-taken"]);
+  expect(names(ann)).toEqual(["Ann", "Bob"]);
+
+  room.handle(bob, { type: "rename", name: "BOB" });
+  expect(names(ann)).toEqual(["Ann", "BOB"]);
+  room.handle(bob, { type: "rename", name: "Rob" });
+  expect(names(ann)).toEqual(["Ann", "Rob"]);
+  expect(ann.view.match?.players.map((p) => p.name)).toEqual(["Ann", "Rob"]);
+  expect(bob.notices).toHaveLength(1);
+  reload([secretsGame]);
+  expect(names(visit(ann.token))).toEqual(["Ann", "Rob"]);
+
+  const visitor = visit("someone");
+  room.handle(visitor, { type: "rename", name: "Eve" });
+  expect(names(visitor)).toEqual(["Ann", "Rob"]);
+});
+
 test("only the host can end a game", () => {
   const [ann, bob] = [join("Ann"), join("Bob")];
   start(ann, [ann, bob]);

@@ -41,13 +41,17 @@ test("turn notifications can be turned on and off, and stay on after reloading",
     });
   });
   await startRoom(ann, "Ann");
+  const settings = ann.getByRole("button", { name: "Settings" });
+  await settings.click();
 
   await ann.getByRole("button", { name: "Notify me when it's my turn" }).click();
   await expect(ann.getByRole("button", { name: "Turn off notifications" })).toBeEnabled();
   await ann.reload();
+  await settings.click();
   await ann.getByRole("button", { name: "Turn off notifications" }).click();
   await expect(ann.getByRole("button", { name: "Notify me when it's my turn" })).toBeEnabled();
   await ann.reload();
+  await settings.click();
   await expect(ann.getByRole("button", { name: "Notify me when it's my turn" })).toBeEnabled();
   // The server disconnects anyone whose messages it does not understand.
   await expect(ann.getByText("Reconnecting…")).toBeHidden();

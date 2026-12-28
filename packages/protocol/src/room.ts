@@ -36,7 +36,7 @@ export const matchViewSchema = z.object({
   /** New for every match, so a rematch cannot receive a move from the last one. */
   id: z.string(),
   gameId: z.string(),
-  /** Names are kept from the start, so that players who leave still have one. */
+  /** Kept apart from the room's players, so that those who leave still have a name. */
   players: z.array(z.object({ id: playerIdSchema, name: z.string() })),
   phaseKey: z.string(),
   isOver: z.boolean(),

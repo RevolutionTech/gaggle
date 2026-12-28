@@ -24,6 +24,8 @@ export function RoomPage({ code }: { code: string }) {
   if (missing) return <RoomMissing code={code} />;
 
   const online = status === "connected";
+  // The settings tell a seated player that a name is taken, next to where they typed it.
+  const shownNotice = view?.you && notice === "name-taken" ? null : notice;
   return (
     <Screen>
       {status !== "connected" && (
@@ -31,12 +33,12 @@ export function RoomPage({ code }: { code: string }) {
           {STATUS[status]}
         </p>
       )}
-      {notice && (
+      {shownNotice && (
         <p
           role="alert"
           className="rounded-xl border-2 border-coral px-4 py-3 text-center font-medium"
         >
-          {NOTICES[notice]}
+          {NOTICES[shownNotice]}
         </p>
       )}
       {view &&
@@ -45,6 +47,7 @@ export function RoomPage({ code }: { code: string }) {
             view={view}
             you={view.you}
             online={online}
+            notice={notice}
             endsAt={endsAt}
             streams={streams}
             send={send}

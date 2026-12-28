@@ -40,6 +40,7 @@ const enterMessage = z.object({
 
 const roomMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("join"), name: playerNameSchema }),
+  z.object({ type: z.literal("rename"), name: playerNameSchema }),
   z.object({ type: z.literal("leave") }),
   /** Asks the host for an existing seat, for a player whose device lost its token. */
   z.object({ type: z.literal("claim"), playerId: playerIdSchema.nullable() }),

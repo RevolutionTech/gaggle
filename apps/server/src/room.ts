@@ -32,7 +32,7 @@ export const MAX_PEERS = 40;
 
 interface Player {
   readonly id: string;
-  readonly name: string;
+  name: string;
   /** Secret. Must never appear in a view. */
   token: string;
   /** When the last of the player's peers disconnected, or null while connected. */
@@ -44,7 +44,7 @@ interface Player {
 interface CurrentMatch {
   readonly id: string;
   readonly game: Game;
-  readonly players: readonly { id: PlayerId; name: string }[];
+  readonly players: readonly { readonly id: PlayerId; name: string }[];
   readonly match: Match;
   readonly streams: Streams;
 }
@@ -205,6 +205,9 @@ export class Room {
       case "join":
         if (!player) this.#join(peer, state.token, message.name);
         break;
+      case "rename":
+        if (player) this.#rename(peer, player, message.name);
+        break;
       case "leave":
         if (player) this.#removePlayer(player);
         break;
@@ -226,7 +229,7 @@ export class Room {
     host: Player,
     message: Exclude<
       RoomMessage,
-      { type: "join" | "leave" | "claim" | "act" | "stream" | "visible" | "notify" }
+      { type: "join" | "rename" | "leave" | "claim" | "act" | "stream" | "visible" | "notify" }
     >,
   ): void {
     if (message.type === "resolveClaim") {
@@ -278,14 +281,28 @@ export class Room {
       peer.send({ type: "notice", reason: "room-full" });
       return;
     }
-    const key = name.toLowerCase();
-    if (this.#players.some((p) => p.name.toLowerCase() === key)) {
+    if (this.#isNameTaken(name)) {
       peer.send({ type: "notice", reason: "name-taken" });
       return;
     }
     this.#players.push({ id: randomUUID(), name, token, awaySince: null, pushEndpoint: null });
     this.#dropClaims((_, state) => state.token === token);
     this.#sendStreamsTo(token);
+  }
+
+  #rename(peer: Peer, player: Player, name: string): void {
+    if (this.#isNameTaken(name, player)) {
+      peer.send({ type: "notice", reason: "name-taken" });
+      return;
+    }
+    player.name = name;
+    const inMatch = this.#current?.players.find((p) => p.id === player.id);
+    if (inMatch) inMatch.name = name;
+  }
+
+  #isNameTaken(name: string, except?: Player): boolean {
+    const key = name.toLowerCase();
+    return this.#players.some((p) => p !== except && p.name.toLowerCase() === key);
   }
 
   #stream(

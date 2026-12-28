@@ -1,4 +1,4 @@
-import type { RoomMessage, RoomView } from "@gaggle/protocol";
+import type { NoticeReason, RoomMessage, RoomView } from "@gaggle/protocol";
 import { useState } from "react";
 import { ClaimRequests } from "./ClaimRequests.tsx";
 import { GameScreen } from "./GameScreen.tsx";
@@ -12,6 +12,8 @@ export interface SeatedProps {
   /** The viewer's own player ID. */
   you: string;
   online: boolean;
+  /** Why the last thing this player asked for was refused. */
+  notice: NoticeReason | null;
   send(message: RoomMessage): void;
 }
 

@@ -6,9 +6,9 @@ import { findGame, GameBanner } from "./GameCard.tsx";
 import { HelpButton } from "./Help.tsx";
 import { QrCode } from "./QrCode.tsx";
 import type { SeatedProps } from "./RoomScreen.tsx";
+import { SettingsButton } from "./Settings.tsx";
 import { StartGame } from "./StartGame.tsx";
 import { Tag } from "./Tag.tsx";
-import { TurnNotifications } from "./TurnNotifications.tsx";
 import type { TurnNotificationControls } from "./useTurnNotifications.ts";
 
 interface Props extends SeatedProps {
@@ -25,6 +25,9 @@ export function Lobby({ notifications, onReturnToGame, ...props }: Props) {
 
   return (
     <>
+      <div className="-mt-3 -mr-2 -mb-4 flex justify-end">
+        <SettingsButton {...props} notifications={notifications} />
+      </div>
       {view.match && (
         <div className="flex flex-col gap-2">
           <Button onClick={onReturnToGame}>Back to the game</Button>
@@ -100,8 +103,6 @@ export function Lobby({ notifications, onReturnToGame, ...props }: Props) {
         ) : (
           <p className="text-center">Waiting for {hostName ?? "the host"} to start the game.</p>
         ))}
-
-      <TurnNotifications {...notifications} />
 
       <Button
         variant="secondary"

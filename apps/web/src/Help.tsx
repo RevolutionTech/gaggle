@@ -1,8 +1,8 @@
 import type { ClientGame } from "@gaggle/game-kit/client";
-import { Button } from "@gaggle/game-kit/ui";
 import { clientGames } from "@gaggle/games/client";
 import { useState } from "react";
 import { Link } from "wouter";
+import { FullScreenDialog } from "./FullScreenDialog.tsx";
 import { GameBanner } from "./GameCard.tsx";
 import { RoomMissing } from "./RoomPage.tsx";
 import { Screen } from "./Screen.tsx";
@@ -38,24 +38,12 @@ export function HelpButton({ game, label }: { game: ClientGame; label: string })
         {label}
       </button>
       {open && (
-        <dialog
-          ref={openDialog}
-          aria-label={`How to play ${game.meta.name}`}
-          onClose={() => setOpen(false)}
-          className="m-0 h-dvh max-h-none w-full max-w-none bg-white text-navy"
-        >
-          <Screen>
-            <HelpContent game={game} />
-            <Button onClick={() => setOpen(false)}>Close</Button>
-          </Screen>
-        </dialog>
+        <FullScreenDialog label={`How to play ${game.meta.name}`} onClose={() => setOpen(false)}>
+          <HelpContent game={game} />
+        </FullScreenDialog>
       )}
     </>
   );
-}
-
-function openDialog(dialog: HTMLDialogElement | null) {
-  if (dialog && !dialog.open) dialog.showModal();
 }
 
 function HelpContent({ game }: { game: ClientGame }) {

@@ -41,6 +41,9 @@ create another room.
 shows it. Whoever holds the token holds the seat, so entering again after a dropped
 connection is all it takes to return. Two tabs with one token share a seat.
 
+**Names.** No two players in a room share a name. A player can change theirs with `rename`,
+even during a match, and the phone remembers it for the next room.
+
 **Lost tokens.** A QR scanner's built-in browser may not share storage with the
 player's usual one. Such a player asks for their seat with `claim`. If the host
 approves, the seat moves to the new token and the old device loses it.

@@ -94,6 +94,34 @@ test("the host hands over the role and is removed", async ({ browser }) => {
   await expect(bob.getByRole("listitem")).toHaveCount(1);
 });
 
+test("a player changes their name in the settings", async ({ browser }) => {
+  const ann = await phone(browser);
+  const bob = await phone(browser);
+  const code = await startRoom(ann, "Ann");
+  await bob.goto(`/${code}`);
+  await join(bob, "Bob");
+
+  await bob.getByRole("button", { name: "Settings" }).click();
+  const settings = bob.getByRole("dialog", { name: "Settings" });
+  const save = settings.getByRole("button", { name: "Save name" });
+  await expect(save).toBeDisabled();
+  await settings.getByLabel("Your name").fill("ann");
+  await save.click();
+  await expect(settings.getByRole("alert")).toContainText("already has that name");
+  await settings.getByLabel("Your name").fill("Rob");
+  await save.click();
+  await expect(settings.getByRole("status")).toHaveText("Saved");
+  await expect(settings.getByRole("alert")).toBeHidden();
+  await settings.getByRole("button", { name: "Close" }).click();
+  await expect(player(bob, "Rob")).toContainText("(you)");
+  await expect(player(ann, "Rob")).toBeVisible();
+
+  // The next room uses the new name.
+  await bob.getByRole("button", { name: "Leave room" }).click();
+  await bob.getByRole("button", { name: "Surfwords" }).click();
+  await expect(player(bob, "Rob")).toContainText("Host");
+});
+
 test("leaving frees the seat", async ({ browser }) => {
   const ann = await phone(browser);
   const bob = await phone(browser);
