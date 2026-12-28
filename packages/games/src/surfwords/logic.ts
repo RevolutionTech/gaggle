@@ -4,11 +4,13 @@ import {
   actionSchema,
   BOARD_COUNT,
   type BoardResult,
+  boardWordIn,
   DISPLAY_SIZE,
   MIN_WORDS,
   meta,
   type Phase,
   type Result,
+  simplify,
   type View,
 } from "./shared.ts";
 import { WORDS } from "./words.ts";
@@ -60,6 +62,12 @@ export const surfwords = defineGame<State, Action, View>({
       return { ...state, finished: state.finished.filter((id) => id !== player) };
     }
     if (finished) return null;
+    if (
+      action.type === "finish" &&
+      action.guesses.some((guess, board) => boardWordIn(guess, state.boards[board] ?? []))
+    ) {
+      return null;
+    }
     const next = { ...state, guesses: { ...state.guesses, [player]: action.guesses } };
     if (action.type === "save") return next;
     return revealIfReady({ ...next, finished: [...state.finished, player] });
@@ -153,10 +161,7 @@ function scoreBoard(state: State, board: number): BoardResult {
 
 /** Guesses match if they differ only in case, accents, spacing, punctuation or a leading "the". */
 export function matchKey(guess: string): string {
-  const text = guess
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
+  const text = simplify(guess)
     .replace(/&/g, " and ")
     .trim()
     .replace(/^(the|an|a)\s+(?=\S)/, "");

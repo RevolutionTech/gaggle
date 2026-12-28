@@ -35,6 +35,11 @@ test("three play a full game while a fourth watches", async ({ browser }) => {
   await expect(watcher.getByText("You're watching.")).toBeVisible();
 
   await expect(heading(ann)).toContainText("turn");
+  const designs = await watcher
+    .getByRole("list", { name: "Boards" })
+    .getByRole("button")
+    .evaluateAll((boards) => boards.map((board) => getComputedStyle(board).background));
+  expect(new Set(designs).size).toBe(10);
   const texts = await Promise.all(players.map((page) => heading(page).textContent()));
   const first = texts.indexOf("Your turn");
   for (let i = 0; i < 20; i++) {
@@ -74,6 +79,14 @@ test("three play a full game while a fourth watches", async ({ browser }) => {
     if (i > 0) await guess(page, 1).fill("sea");
     await guess(page, 2).fill(`only ${i}`);
     for (let number = 3; number <= 10; number++) await guess(page, number).fill("same");
+    if (i === 0) {
+      const words = await page.getByRole("region", { name: "Board 5" }).innerText();
+      const word = words.match(/^(\w+) · /m)?.[1] ?? "";
+      await guess(page, 5).fill(`${word}s`);
+      await expect(page.getByText(`You can't use “${word}”`)).toBeVisible();
+      await expect(page.getByRole("button", { name: "1 guess to fix" })).toBeDisabled();
+      await guess(page, 5).fill("same");
+    }
     await page.getByRole("button", { name: "I'm done" }).click();
     if (i === 0) {
       await expect(page.getByText("Waiting for Bob, Cat…")).toBeVisible();

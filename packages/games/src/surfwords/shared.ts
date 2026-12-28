@@ -16,7 +16,7 @@ export const MIN_WORDS = 2;
 export const MAX_GUESS_LENGTH = 30;
 
 export const guessSchema = playerTextSchema(MAX_GUESS_LENGTH);
-/** Like a guess, but may still be blank. */
+/** Like a guess, but may still be blank or use a word from its board. */
 const draftSchema = z
   .string()
   .max(MAX_GUESS_LENGTH * 4)
@@ -41,6 +41,21 @@ export const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("edit") }),
 ]);
 export type Action = z.infer<typeof actionSchema>;
+
+/** Lower case without accents, for comparing words. */
+export const simplify = (text: string) =>
+  text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+/** Finds a word from the board inside any word of the guess, such as "sun" in "sunflower". */
+export function boardWordIn(guess: string, boardWords: readonly string[]): string | undefined {
+  const parts = simplify(guess)
+    .split(/\s+/)
+    .map((part) => part.replace(/\p{P}/gu, ""));
+  return boardWords.find((word) => parts.some((part) => part.includes(simplify(word))));
+}
 
 export type Phase = "place" | "guess" | "over";
 

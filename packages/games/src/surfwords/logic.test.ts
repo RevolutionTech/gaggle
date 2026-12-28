@@ -2,7 +2,7 @@ import type { Match, PlayerId } from "@gaggle/game-kit";
 import { testEnv } from "@gaggle/game-kit/testing";
 import { beforeEach, expect, test } from "vitest";
 import { matchKey, surfwords } from "./logic.ts";
-import { type Action, BOARD_COUNT, type View } from "./shared.ts";
+import { type Action, BOARD_COUNT, boardWordIn, type View } from "./shared.ts";
 import { WORDS } from "./words.ts";
 
 const PLAYERS = ["ann", "bob", "cat"];
@@ -86,10 +86,10 @@ test("guessing starts anyway when the words run out", () => {
 
 test("scores a point for each match once everyone has finished", () => {
   fill();
-  finish("ann", ["The Beach", "one", "a", ...Array(7).fill("same")]);
-  finish("bob", ["beach!", "two", "b", ...Array(7).fill("same")]);
+  finish("ann", ["The Sea", "one", "a", ...Array(7).fill("same")]);
+  finish("bob", ["sea!", "two", "b", ...Array(7).fill("same")]);
   expect(view()).toMatchObject({ phase: "guess", waiting: ["cat"], result: null });
-  finish("cat", ["Beach", "three", "B", ...Array(7).fill("same")]);
+  finish("cat", ["Sea", "three", "B", ...Array(7).fill("same")]);
 
   expect(match.isOver).toBe(true);
   const { result } = view();
@@ -122,6 +122,24 @@ test("ignores small differences between guesses, but no others", () => {
   expect(matchKey("theatre")).toBe("theatre");
   expect(matchKey("?")).not.toBe(matchKey("!"));
   expect(matchKey("🌊")).not.toBe(matchKey("🏄"));
+});
+
+test("finds a board's words inside a guess", () => {
+  expect(boardWordIn("Sunflower", ["moon", "sun"])).toBe("sun");
+  expect(boardWordIn("the SÚN!", ["sun"])).toBe("sun");
+  expect(boardWordIn("sun-kissed", ["sun"])).toBe("sun");
+  expect(boardWordIn("berry", ["strawberry"])).toBeUndefined();
+  // Letters from two separate words do not count.
+  expect(boardWordIn("japan trip", ["ant"])).toBeUndefined();
+});
+
+test("refuses a guess that uses a word from its own board, but keeps it as a draft", () => {
+  fill();
+  const word = view().boards[3]?.[1] ?? "";
+  const guesses = all("same").with(3, `my ${word}s`);
+  expect(finish("ann", guesses)).toBe(false);
+  expect(act("ann", { type: "save", guesses })).toBe(true);
+  expect(finish("ann", all("same").with(4, word))).toBe(true);
 });
 
 test("drafts are kept, and a finished player can go back", () => {

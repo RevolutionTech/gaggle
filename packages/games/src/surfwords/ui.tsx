@@ -2,9 +2,11 @@ import { cleanText, type PlayerId } from "@gaggle/game-kit";
 import type { GameUiProps } from "@gaggle/game-kit/client";
 import { Button, TextField } from "@gaggle/game-kit/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { designOf } from "./designs.ts";
 import {
   type Action,
   type BoardResult,
+  boardWordIn,
   guessSchema,
   MAX_GUESS_LENGTH,
   MIN_WORDS,
@@ -103,20 +105,23 @@ function Place(props: Props) {
                 aria-label={`Board ${board + 1}: ${words.join(", ") || "empty"}`}
                 disabled={word === -1 || !online}
                 onClick={() => act({ type: "place", word, board })}
-                className={`flex min-h-28 w-full flex-col items-center rounded-t-[50%_3rem] rounded-b-3xl border-2 border-navy px-2 pt-3 pb-3 enabled:active:scale-98 ${word === -1 ? "" : "bg-yellow/40"}`}
+                style={designOf(board)}
+                className={`flex min-h-36 w-full flex-col rounded-t-[50%_4rem] rounded-b-3xl border-2 border-navy px-3 pt-9 pb-3 enabled:active:scale-98 ${word === -1 ? "" : "ring-4 ring-yellow"}`}
               >
-                <span className="font-extrabold text-xl">{board + 1}</span>
-                {words.map((text) => (
-                  <span
-                    key={text}
-                    className={text === lastMove?.word ? "font-bold underline" : "font-medium"}
-                  >
-                    {text}
-                  </span>
-                ))}
-                {words.length < MIN_WORDS && (
-                  <span className="mt-auto text-sm">needs {MIN_WORDS - words.length} more</span>
-                )}
+                <span className="flex w-full grow flex-col items-center rounded-xl border-2 border-navy bg-white px-1 py-1.5">
+                  <span className="font-extrabold text-xl">{board + 1}</span>
+                  {words.map((text) => (
+                    <span
+                      key={text}
+                      className={text === lastMove?.word ? "font-bold underline" : "font-medium"}
+                    >
+                      {text}
+                    </span>
+                  ))}
+                  {words.length < MIN_WORDS && (
+                    <span className="mt-auto text-sm">needs {MIN_WORDS - words.length} more</span>
+                  )}
+                </span>
               </button>
             </li>
           ))}
@@ -130,13 +135,18 @@ function Guess(props: Props & { saved: readonly string[] }) {
   const { view, online, act, saved } = props;
   const [guesses, setGuesses] = useState(saved);
   const missing = guesses.filter((guess) => !guessSchema.safeParse(guess).success).length;
+  const clashes = guesses.map((guess, board) => boardWordIn(guess, view.boards[board] ?? []));
+  const toFix = clashes.filter((word) => word !== undefined).length;
   useSaved(guesses, saved, online, () => act({ type: "save", guesses: [...guesses] }));
 
   return (
     <>
       <div className="flex flex-col gap-1 text-center">
         <Headline>What links each board?</Headline>
-        <p>Try to write the same word or phrase as everyone else. No talking!</p>
+        <p>
+          Try to write the same thing as everyone else, without using any word on the board. No
+          talking!
+        </p>
       </div>
       <form
         className="flex flex-col gap-4"
@@ -151,12 +161,21 @@ function Guess(props: Props & { saved: readonly string[] }) {
               label={`Your guess for board ${board + 1}`}
               value={guesses[board] ?? ""}
               maxLength={MAX_GUESS_LENGTH}
+              aria-invalid={clashes[board] !== undefined}
+              aria-describedby={`clash-${board}`}
               onChange={(event) => setGuesses(guesses.with(board, event.target.value))}
             />
+            <p id={`clash-${board}`} aria-live="polite" className="font-medium text-coral-deep">
+              {clashes[board] && `You can't use “${clashes[board]}”: it's on this board.`}
+            </p>
           </BoardCard>
         ))}
-        <Button type="submit" disabled={!online || missing > 0}>
-          {missing > 0 ? `${missing} ${missing === 1 ? "board" : "boards"} to go` : "I'm done"}
+        <Button type="submit" disabled={!online || missing + toFix > 0}>
+          {missing > 0
+            ? `${missing} ${missing === 1 ? "board" : "boards"} to go`
+            : toFix > 0
+              ? `${toFix} ${toFix === 1 ? "guess" : "guesses"} to fix`
+              : "I'm done"}
         </Button>
       </form>
     </>
@@ -285,18 +304,21 @@ function BoardCard({
   return (
     <section
       aria-label={`Board ${board + 1}`}
-      className="flex flex-col gap-2 rounded-2xl border-2 border-navy p-3"
+      className="overflow-hidden rounded-2xl border-2 border-navy"
     >
-      <h3 className="flex items-baseline justify-between gap-3 font-extrabold text-lg">
-        Board {board + 1}
-        {points !== undefined && (
-          <span className="shrink-0">
-            {points} {points === 1 ? "point" : "points"}
-          </span>
-        )}
-      </h3>
-      <p>{words.join(" · ")}</p>
-      {children}
+      <div aria-hidden="true" style={designOf(board)} className="h-8 border-navy border-b-2" />
+      <div className="flex flex-col gap-2 p-3">
+        <h3 className="flex items-baseline justify-between gap-3 font-extrabold text-lg">
+          Board {board + 1}
+          {points !== undefined && (
+            <span className="shrink-0">
+              {points} {points === 1 ? "point" : "points"}
+            </span>
+          )}
+        </h3>
+        <p>{words.join(" · ")}</p>
+        {children}
+      </div>
     </section>
   );
 }
