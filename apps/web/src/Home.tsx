@@ -33,10 +33,10 @@ export function Home() {
     <Screen>
       <header className="flex flex-col items-center gap-2 text-center">
         <img
-          src="/logo.webp"
+          src="/logo.svg"
           alt="Three laughing geese at a party"
-          width={576}
-          height={590}
+          width={620}
+          height={592}
           className="h-auto w-36"
         />
         <h1 className="font-extrabold text-5xl tracking-tight">Gaggle</h1>

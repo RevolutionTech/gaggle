@@ -109,7 +109,7 @@ test("every screen fits a narrow phone", async ({ browser, page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Gaggle" })).toBeVisible();
   const logo = page.getByRole("img", { name: /geese/ });
-  await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(576);
+  await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(620);
   await expectFits();
   await page.getByRole("button", { name: "Tic-Tac-Toe" }).click();
   await expect(page.getByLabel("Your name")).toBeVisible();
