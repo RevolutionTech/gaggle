@@ -7,18 +7,23 @@ import {
   SOCKET_PATH,
 } from "@gaggle/protocol";
 import { type WebSocket, WebSocketServer } from "ws";
+import { type AddressLimits, clientAddress } from "./limits.ts";
+import { RateLimiter } from "./rateLimit.ts";
 import type { Peer, Room } from "./room.ts";
 import type { RoomRegistry } from "./rooms.ts";
 
 const HELLO_TIMEOUT_MS = 10_000;
 const HEARTBEAT_MS = 15_000;
+/** Far more than a person can do, but little enough to stop a flood. */
+const MESSAGE_BURST = 100;
+const MESSAGES_PER_SECOND = 20;
 const SHUTDOWN_GRACE_MS = 2_000;
 
 export interface Sockets {
   close(): Promise<void>;
 }
 
-export function attachSockets(http: Server, rooms: RoomRegistry): Sockets {
+export function attachSockets(http: Server, rooms: RoomRegistry, limits: AddressLimits): Sockets {
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: MAX_CLIENT_MESSAGE_BYTES,
@@ -35,10 +40,17 @@ export function attachSockets(http: Server, rooms: RoomRegistry): Sockets {
       socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
       return;
     }
-    wss.handleUpgrade(request, socket, head, (ws) => wss.emit("connection", ws, request));
+    const address = clientAddress(request.headers, request.socket.remoteAddress);
+    if (!limits.connect(address)) {
+      socket.end("HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n");
+      return;
+    }
+    socket.once("close", () => limits.disconnect(address));
+    wss.handleUpgrade(request, socket, head, (ws) => {
+      handleConnection(ws, address, rooms, limits);
+      wss.emit("connection", ws, request);
+    });
   });
-
-  wss.on("connection", (ws) => handleConnection(ws, rooms));
 
   // Phones often vanish without closing the socket, so drop any that stop answering.
   const alive = new WeakSet<WebSocket>();
@@ -67,7 +79,13 @@ export function attachSockets(http: Server, rooms: RoomRegistry): Sockets {
   };
 }
 
-function handleConnection(ws: WebSocket, rooms: RoomRegistry): void {
+function handleConnection(
+  ws: WebSocket,
+  address: string,
+  rooms: RoomRegistry,
+  limits: AddressLimits,
+): void {
+  const messages = new RateLimiter(MESSAGE_BURST, MESSAGES_PER_SECOND);
   const peer: Peer = { send: (message) => send(ws, message) };
   let ready = false;
   let room: Room | null = null;
@@ -83,6 +101,11 @@ function handleConnection(ws: WebSocket, rooms: RoomRegistry): void {
   ws.on("message", (data, isBinary) => {
     // Messages already in flight still arrive after we start closing.
     if (ws.readyState !== ws.OPEN) return;
+
+    if (!messages.take("")) {
+      ws.close(1008, "Too many messages");
+      return;
+    }
 
     const message = isBinary ? null : parseClientMessage(data.toString());
     if (!message) {
@@ -114,13 +137,33 @@ function handleConnection(ws: WebSocket, rooms: RoomRegistry): void {
 
     if (message.type === "enter") {
       if (room) rooms.exit(room, peer);
-      room = rooms.enter(message.code, peer, message.token);
-      if (!room) send(ws, { type: "noRoom" });
+      room = null;
+      // Refusing even correct codes here stops guesses that would have succeeded.
+      if (!limits.wrongCode.allows(address)) {
+        ws.close(1008, "Too many wrong codes");
+        return;
+      }
+      const found = rooms.get(message.code);
+      if (!found) {
+        limits.wrongCode.take(address);
+        send(ws, { type: "noRoom" });
+      } else if (rooms.enter(found, peer, message.token)) {
+        room = found;
+      } else {
+        send(ws, { type: "notice", reason: "room-full" });
+      }
       return;
     }
 
     // Without a room there is nothing to act on, for example just after it expired.
-    room?.handle(peer, message);
+    try {
+      room?.handle(peer, message);
+    } catch (error) {
+      // A bug in one game must not end every other room. Only the stack's locations are
+      // logged, because the message could quote player text.
+      const stack = error instanceof Error ? error.stack?.split("\n").slice(1).join("\n") : "";
+      console.error(`Handling "${message.type}" failed\n${stack}`);
+    }
   });
 }
 

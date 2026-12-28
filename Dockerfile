@@ -16,7 +16,7 @@ FROM node:26.15.1-slim
 WORKDIR /app
 COPY --from=build /app/apps/server/dist apps/server/dist
 COPY --from=build /app/apps/web/dist apps/web/dist
-ENV NODE_ENV=production PORT=8080
-USER node
+COPY start.sh ./
+ENV NODE_ENV=production PORT=8080 DATA_DIR=/data
 EXPOSE 8080
-CMD ["node", "--enable-source-maps", "apps/server/dist/main.mjs"]
+CMD ["./start.sh"]

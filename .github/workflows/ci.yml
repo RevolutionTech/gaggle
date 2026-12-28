@@ -36,6 +36,12 @@ jobs:
       - uses: actions/checkout@v7
       # Pinned to a commit because this job holds the deploy token.
       - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
+      - name: Create the volume for saved rooms, if there is none
+        run: |
+          if [ "$(flyctl volumes list --json | jq '[.[] | select(.name == "gaggle_data")] | length')" = 0 ]; then
+            region=$(flyctl machine list --json | jq -r '.[0].region // "sjc"')
+            flyctl volumes create gaggle_data --region "$region" --size 1 --scheduled-snapshots=false --yes
+          fi
       - run: flyctl deploy --remote-only --ha=false
       # Rooms live in one process, so a second machine would split players up.
       - run: flyctl scale count 1 --yes

@@ -23,6 +23,11 @@ export interface GameContext {
  */
 export interface GameRules<State, Action, View> {
   meta: GameMeta;
+  /**
+   * Bump when the shape of State changes. A match saved by an older version cannot continue
+   * after a deploy, so its room returns to the lobby.
+   */
+  stateVersion: number;
   /** Checks the shape of an action from a client. `act` checks whether it is allowed. */
   actionSchema: z.ZodType<Action>;
 
@@ -58,42 +63,57 @@ export interface Match {
   /** Anyone who is not playing gets the spectator's view. */
   view(viewer: PlayerId): unknown;
   removePlayer(player: PlayerId): void;
+  save(): SavedMatch;
+}
+
+/** Plain JSON that `Game.restore` can turn back into the same match. */
+export interface SavedMatch {
+  /** The players who have not left. */
+  playing: PlayerId[];
+  state: unknown;
 }
 
 export interface Game {
   readonly meta: GameMeta;
+  readonly stateVersion: number;
   start(players: readonly PlayerId[], random: Random): Match;
+  /** Only for a match saved by a game with the same `stateVersion`. */
+  restore(saved: SavedMatch, random: Random): Match;
 }
 
 export function defineGame<State, Action, View>(rules: GameRules<State, Action, View>): Game {
+  function createMatch(players: readonly PlayerId[], initial: State, ctx: GameContext): Match {
+    const playing = new Set(players);
+    let state = initial;
+    return {
+      get phaseKey() {
+        return rules.phaseKey(state);
+      },
+      get isOver() {
+        return rules.isOver(state);
+      },
+      act(player, phaseKey, action) {
+        if (!playing.has(player) || rules.isOver(state)) return false;
+        if (phaseKey !== rules.phaseKey(state)) return false;
+        const parsed = rules.actionSchema.safeParse(action);
+        const next = parsed.success ? rules.act(state, parsed.data, player, ctx) : null;
+        if (next === null) return false;
+        state = next;
+        return true;
+      },
+      view: (viewer) => rules.view(state, playing.has(viewer) ? viewer : null),
+      removePlayer(player) {
+        if (!playing.delete(player) || rules.isOver(state)) return;
+        state = rules.removePlayer(state, player, ctx);
+      },
+      save: () => ({ playing: [...playing], state }),
+    };
+  }
+
   return {
     meta: rules.meta,
-    start(players, random) {
-      const ctx: GameContext = { random };
-      const playing = new Set(players);
-      let state = rules.setup(players, ctx);
-      return {
-        get phaseKey() {
-          return rules.phaseKey(state);
-        },
-        get isOver() {
-          return rules.isOver(state);
-        },
-        act(player, phaseKey, action) {
-          if (!playing.has(player) || rules.isOver(state)) return false;
-          if (phaseKey !== rules.phaseKey(state)) return false;
-          const parsed = rules.actionSchema.safeParse(action);
-          const next = parsed.success ? rules.act(state, parsed.data, player, ctx) : null;
-          if (next === null) return false;
-          state = next;
-          return true;
-        },
-        view: (viewer) => rules.view(state, playing.has(viewer) ? viewer : null),
-        removePlayer(player) {
-          if (!playing.delete(player) || rules.isOver(state)) return;
-          state = rules.removePlayer(state, player, ctx);
-        },
-      };
-    },
+    stateVersion: rules.stateVersion,
+    start: (players, random) => createMatch(players, rules.setup(players, { random }), { random }),
+    restore: ({ playing, state }, random) => createMatch(playing, state as State, { random }),
   };
 }

@@ -1,8 +1,15 @@
 import { type Browser, expect, type Page } from "@playwright/test";
 
 /** Opens a page as a separate phone, with its own storage. */
-export async function phone(browser: Browser): Promise<Page> {
-  return (await browser.newContext()).newPage();
+export async function phone(browser: Browser, baseURL?: string): Promise<Page> {
+  // Each gets its own address, or the tests together would hit the limit on new rooms.
+  const byte = () => Math.floor(Math.random() * 256);
+  const extraHTTPHeaders = { "fly-client-ip": `10.${byte()}.${byte()}.${byte()}` };
+  const context = await browser.newContext({
+    extraHTTPHeaders,
+    ...(baseURL ? { baseURL } : {}),
+  });
+  return context.newPage();
 }
 
 export async function join(page: Page, name: string) {

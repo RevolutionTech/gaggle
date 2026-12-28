@@ -35,13 +35,16 @@ Create a new package only when there is code to put in it.
    `PROTOCOL_VERSION` when older clients would break.
 4. Assume any phone can disconnect at any moment, without a close event.
 5. Never log player names, text, drawings or secrets.
-6. Production runs exactly one machine. Never add autoscaling or a second machine.
+6. A change to `apps/server/src/savedRoom.ts` must still read files from the last deploy,
+   or bump its `version` and accept that open rooms end.
+7. Production runs exactly one machine. Never add autoscaling or a second machine.
 
 ## Games
 
 Follow `docs/adding-a-game.md`. In short:
 
 - Rules are pure functions over plain JSON. Use `ctx.random`; never the clock or I/O.
+- Bump a game's `stateVersion` when the shape of its state changes, or saved matches break.
 - State leaves the server only through `view`. A game with secrets needs a test that
   changing one player's secret changes nobody else's view.
 - Nothing the web app imports may import a game's `logic.ts`. The web build enforces it.

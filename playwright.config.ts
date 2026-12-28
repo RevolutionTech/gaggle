@@ -21,7 +21,8 @@ export default defineConfig({
   ],
   webServer: {
     command: "pnpm start",
-    env: { PORT: String(PORT) },
+    // FLY_APP_NAME makes the server trust the client addresses that the tests make up.
+    env: { PORT: String(PORT), FLY_APP_NAME: "e2e" },
     url: `http://localhost:${PORT}/healthz`,
     reuseExistingServer: false,
   },

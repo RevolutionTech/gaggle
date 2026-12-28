@@ -134,3 +134,32 @@ test("reports a room that does not exist", async () => {
   const { replies } = await exchange(open(), [hello, enter], 2);
   expect(replies).toEqual([{ type: "welcome" }, { type: "noRoom" }]);
 });
+
+test("limits how fast one address can create rooms", async () => {
+  const statuses: number[] = [];
+  for (let i = 0; i < 21; i++) {
+    statuses.push((await fetch(url(ROOMS_PATH), { method: "POST" })).status);
+  }
+  expect(statuses.filter((status) => status === 201)).toHaveLength(20);
+  expect(statuses.at(-1)).toBe(429);
+});
+
+test("stops an address that guesses codes, even when a guess is right", async () => {
+  const created = await fetch(url(ROOMS_PATH), { method: "POST" });
+  const { code } = (await created.json()) as { code: string };
+  const wrong = code === "BBBB" ? "CCCC" : "BBBB";
+  const enter = (guess: string): ClientMessage => ({
+    type: "enter",
+    code: guess,
+    token: "a".repeat(32),
+  });
+  const guesses = Array.from({ length: 30 }, () => enter(wrong));
+  const { replies, code: closed } = await exchange(open(), [hello, ...guesses, enter(code)]);
+  expect(replies).toHaveLength(31);
+  expect(closed).toBe(1008);
+});
+
+test("disconnects a client that floods the server", async () => {
+  const pings = Array.from({ length: 150 }, (_, id): ClientMessage => ({ type: "ping", id }));
+  expect((await exchange(open(), [hello, ...pings])).code).toBe(1008);
+});

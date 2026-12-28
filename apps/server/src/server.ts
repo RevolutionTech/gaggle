@@ -1,8 +1,11 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { join } from "node:path";
 import { games } from "@gaggle/games/server";
 import { getRequestListener } from "@hono/node-server";
 import { createApp } from "./app.ts";
+import { AddressLimits } from "./limits.ts";
+import { RoomStore } from "./roomStore.ts";
 import { RoomRegistry } from "./rooms.ts";
 import { attachSockets } from "./sockets.ts";
 
@@ -11,6 +14,8 @@ export interface ServerOptions {
   port: number;
   /** Directory holding the built web app. */
   webRoot: string;
+  /** Where to save rooms. Without it, they end when the server stops. */
+  dataDir?: string | undefined;
 }
 
 export interface RunningServer {
@@ -18,10 +23,16 @@ export interface RunningServer {
   close(): Promise<void>;
 }
 
-export async function startServer({ port, webRoot }: ServerOptions): Promise<RunningServer> {
-  const rooms = new RoomRegistry(games);
-  const http = createServer(getRequestListener(createApp(webRoot, rooms).fetch));
-  const sockets = attachSockets(http, rooms);
+export async function startServer({
+  port,
+  webRoot,
+  dataDir,
+}: ServerOptions): Promise<RunningServer> {
+  const rooms = new RoomRegistry(games, dataDir ? new RoomStore(join(dataDir, "rooms")) : null);
+  await rooms.restore();
+  const limits = new AddressLimits();
+  const http = createServer(getRequestListener(createApp(webRoot, rooms, limits).fetch));
+  const sockets = attachSockets(http, rooms, limits);
 
   await new Promise<void>((resolve, reject) => {
     http.once("error", reject);
@@ -36,6 +47,7 @@ export async function startServer({ port, webRoot }: ServerOptions): Promise<Run
     async close() {
       const closed = new Promise<void>((resolve) => http.close(() => resolve()));
       await sockets.close();
+      await rooms.save();
       http.closeAllConnections();
       await closed;
     },

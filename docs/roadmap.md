@@ -4,10 +4,10 @@
    socket. _Done when a phone connects at the live URL._
 2. **Rooms** (done): create, join by code or QR, lobby, host controls and seat recovery.
    _Done when a locked phone returns to its seat._
-3. **Game contract and Tic-Tac-Toe** (code complete, needs testing on real phones):
+3. **Game contract and Tic-Tac-Toe** (live, needs testing on real phones):
    two play, others spectate, then rematch.
    _Done when a full game passes in Playwright and on real phones._
-4. **Recovery and limits:** save rooms to a Fly volume, rate limits and a
+4. **Recovery and limits** (code complete): save rooms to a Fly volume, rate limits and a
    load test at 256 MB. Matches are saved with a state version per game.
    _Done when a deploy mid-game loses nothing._
 5. **Primitives and playground:** hidden information, text, drawing, timers, voting,

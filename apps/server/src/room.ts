@@ -8,6 +8,7 @@ import {
   type RoomView,
   type ServerMessage,
 } from "@gaggle/protocol";
+import type { SavedRoom } from "./savedRoom.ts";
 
 /** How long a host may be away before someone else takes over. */
 export const HOST_AWAY_MS = 60_000;
@@ -16,6 +17,9 @@ export const HOST_AWAY_MS = 60_000;
 export interface Peer {
   send(message: ServerMessage): void;
 }
+
+/** Leaves space for people choosing a name, and stops one room flooding the server. */
+export const MAX_PEERS = 40;
 
 interface Player {
   readonly id: string;
@@ -28,7 +32,7 @@ interface Player {
 
 interface CurrentMatch {
   readonly id: string;
-  readonly gameId: string;
+  readonly game: Game;
   readonly players: readonly { id: PlayerId; name: string }[];
   readonly match: Match;
 }
@@ -52,18 +56,61 @@ export class Room {
   /** Kept after it ends, so everyone can see the result until the host moves on. */
   #current: CurrentMatch | null = null;
 
-  constructor(code: string, games: readonly Game[]) {
+  /** Called after every change that is worth saving. */
+  readonly #onChange: () => void;
+
+  constructor(code: string, games: readonly Game[], onChange: () => void = () => {}) {
     this.code = code;
     this.#games = games;
+    this.#onChange = onChange;
+  }
+
+  /** Everyone starts out away, and gets their seat back by entering as usual. */
+  static restore(saved: SavedRoom, games: readonly Game[], onChange?: () => void): Room {
+    const room = new Room(saved.code, games, onChange);
+    room.#players = saved.players.map((player) => ({ ...player, awaySince: Date.now() }));
+    room.#hostId = saved.hostId;
+    const { match } = saved;
+    const game = games.find((g) => g.meta.id === match?.gameId);
+    if (match && game?.stateVersion === match.stateVersion) {
+      room.#current = {
+        id: match.id,
+        game,
+        players: match.players,
+        match: game.restore({ playing: match.playing, state: match.state }, random),
+      };
+    }
+    return room;
+  }
+
+  /** Contains seat tokens and game secrets, so it must never be sent to a client. */
+  save(): SavedRoom {
+    const current = this.#current;
+    return {
+      version: 1,
+      code: this.code,
+      hostId: this.#hostId,
+      players: this.#players.map(({ id, name, token }) => ({ id, name, token })),
+      match: current && {
+        id: current.id,
+        gameId: current.game.meta.id,
+        stateVersion: current.game.stateVersion,
+        players: [...current.players],
+        ...current.match.save(),
+      },
+    };
   }
 
   get isEmpty(): boolean {
     return this.#peers.size === 0;
   }
 
-  enter(peer: Peer, token: string): void {
+  /** Returns false if the room is too crowded. Players with a seat can always return. */
+  enter(peer: Peer, token: string): boolean {
+    if (this.#peers.size >= MAX_PEERS && !this.#playerWithToken(token)) return false;
     this.#peers.set(peer, { token, claim: null });
     this.#changed();
+    return true;
   }
 
   exit(peer: Peer): void {
@@ -140,7 +187,7 @@ export class Room {
 
     this.#current = {
       id: randomUUID(),
-      gameId,
+      game,
       players: players.map(({ id, name }) => ({ id, name })),
       match: game.start(
         players.map((p) => p.id),
@@ -207,6 +254,7 @@ export class Room {
   }
 
   #changed(): void {
+    this.#onChange();
     for (const player of this.#players) {
       if (this.#isConnected(player)) player.awaySince = null;
       else player.awaySince ??= Date.now();
@@ -253,10 +301,10 @@ export class Room {
 
   #matchViewFor(viewer: PlayerId | null): MatchView | null {
     if (!this.#current || viewer === null) return null;
-    const { id, gameId, players, match } = this.#current;
+    const { id, game, players, match } = this.#current;
     return {
       id,
-      gameId,
+      gameId: game.meta.id,
       players: [...players],
       phaseKey: match.phaseKey,
       isOver: match.isOver,

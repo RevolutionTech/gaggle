@@ -7,8 +7,9 @@ import {
 } from "@gaggle/protocol";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { z } from "zod";
-import { HOST_AWAY_MS, Room } from "./room.ts";
+import { HOST_AWAY_MS, MAX_PEERS, Room } from "./room.ts";
 import { EMPTY_ROOM_TTL_MS, RoomRegistry } from "./rooms.ts";
+import { savedRoomSchema } from "./savedRoom.ts";
 
 /** A page open on some device, remembering what the server last told it. */
 class Phone {
@@ -37,6 +38,7 @@ const secretsGame = defineGame<
   { yours: string | null; done: number }
 >({
   meta: { id: "secrets", name: "Secrets", description: "", minPlayers: 2, maxPlayers: 3 },
+  stateVersion: 1,
   actionSchema: z.object({ secret: z.string() }),
   setup: (players) => ({ waiting: [...players], secrets: {} }),
   act: (state, { secret }, player) =>
@@ -254,18 +256,18 @@ test("nobody is ever sent a seat token", () => {
 
 test("a room expires only after nobody has been connected for a while", () => {
   const rooms = new RoomRegistry([]);
-  const code = rooms.create()?.code ?? "";
+  const created = rooms.create();
+  if (!created) throw new Error("Room was not created");
   const ann = new Phone("ann");
 
   vi.advanceTimersByTime(EMPTY_ROOM_TTL_MS - 1);
-  const entered = rooms.enter(code, ann, ann.token);
-  if (!entered) throw new Error("Room expired early");
+  rooms.enter(created, ann, ann.token);
   vi.advanceTimersByTime(EMPTY_ROOM_TTL_MS * 2);
-  rooms.exit(entered, ann);
+  rooms.exit(created, ann);
   vi.advanceTimersByTime(EMPTY_ROOM_TTL_MS - 1);
-  rooms.exit(rooms.enter(code, ann, ann.token) ?? entered, ann);
-  vi.advanceTimersByTime(EMPTY_ROOM_TTL_MS);
-  expect(rooms.enter(code, ann, ann.token)).toBeNull();
+  expect(rooms.get(created.code)).toBe(created);
+  vi.advanceTimersByTime(1);
+  expect(rooms.get(created.code)).toBeNull();
 });
 
 function start(host: Phone, players: Phone[]) {
@@ -358,4 +360,50 @@ test("only the host can end a game", () => {
   expect(ann.view.match).not.toBeNull();
   room.handle(ann, { type: "endGame" });
   expect(bob.view.match).toBeNull();
+});
+
+test("a crowded room turns away visitors, but not its own players", () => {
+  const ann = join("Ann");
+  room.exit(ann);
+  for (let i = 0; i < MAX_PEERS; i++) visit(`visitor-${i}`);
+  expect(room.enter(new Phone("one more"), "one more")).toBe(false);
+  expect(room.enter(ann, ann.token)).toBe(true);
+});
+
+const reload = (games = [secretsGame]) => {
+  room = Room.restore(savedRoomSchema.parse(JSON.parse(JSON.stringify(room.save()))), games);
+};
+
+test("a restored room keeps its players, host and match", () => {
+  const [ann, bob, cat] = [join("Ann"), join("Bob"), join("Cat")];
+  start(ann, [ann, bob]);
+  act(bob, "swordfish");
+  const before = bob.view;
+  reload();
+
+  const bobAgain = visit(bob.token);
+  expect(bobAgain.view.players.map((p) => p.connected)).toEqual([false, true, false]);
+  visit(ann.token);
+  visit(cat.token);
+  expect(bobAgain.view).toEqual(before);
+  act(bobAgain, "again");
+  expect(bobAgain.view.match?.view).toEqual({ yours: "swordfish", done: 1 });
+});
+
+test("the host has a full minute to return after a restart", () => {
+  const [ann, bob] = [join("Ann"), join("Bob")];
+  reload();
+  const bobAgain = visit(bob.token);
+  vi.advanceTimersByTime(HOST_AWAY_MS - 1);
+  expect(hostName(bobAgain)).toBe("Ann");
+  visit(ann.token);
+  vi.advanceTimersByTime(HOST_AWAY_MS);
+  expect(hostName(bobAgain)).toBe("Ann");
+});
+
+test("a match saved by an incompatible game returns the room to its lobby", () => {
+  const [ann, bob] = [join("Ann"), join("Bob")];
+  start(ann, [ann, bob]);
+  reload([{ ...secretsGame, stateVersion: 2 }]);
+  expect(visit(ann.token).view).toMatchObject({ match: null, players: [{}, {}] });
 });

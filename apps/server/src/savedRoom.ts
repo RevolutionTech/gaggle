@@ -1,0 +1,23 @@
+import { playerIdSchema, roomCodeSchema } from "@gaggle/protocol";
+import { z } from "zod";
+
+/** Change `version` when older files can no longer be read. Their rooms are then dropped. */
+export const savedRoomSchema = z.object({
+  version: z.literal(1),
+  code: roomCodeSchema,
+  hostId: playerIdSchema.nullable(),
+  players: z.array(z.object({ id: playerIdSchema, name: z.string(), token: z.string() })),
+  match: z
+    .object({
+      id: z.string(),
+      gameId: z.string(),
+      stateVersion: z.number(),
+      /** Everyone who started the match, for their names. */
+      players: z.array(z.object({ id: playerIdSchema, name: z.string() })),
+      /** Those who have not left it. */
+      playing: z.array(playerIdSchema),
+      state: z.unknown(),
+    })
+    .nullable(),
+});
+export type SavedRoom = z.infer<typeof savedRoomSchema>;

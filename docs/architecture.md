@@ -45,9 +45,8 @@ approves, the seat moves to the new token and the old device loses it.
 removed player can join again. If the host leaves, or is away for 60 seconds, the
 connected player who joined earliest takes over.
 
-**Lifetime.** Rooms exist only in memory, so a restart ends them until milestone 4.
-A room is deleted 30 minutes after its last connection closes. The server holds at
-most 2,000 rooms.
+**Lifetime.** A room is deleted 30 minutes after its last connection closes. The server
+holds at most 2,000 rooms.
 
 `room.ts` holds the rules for one room and knows nothing about sockets. `rooms.ts`
 finds and expires rooms. `sockets.ts` connects them to the network.
@@ -71,6 +70,55 @@ who leave or are removed drop out for good, and the game decides what that means
 game cannot start while one is in progress.
 
 See [Adding a game](adding-a-game.md).
+
+## Surviving a restart
+
+Each room is saved as one JSON file under `DATA_DIR`, within a second of a change and
+again on shutdown. A deploy therefore loses nothing, and a crash loses at most the last
+second. In production the directory is a Fly volume. Without `DATA_DIR`, rooms live only
+in memory.
+
+On start the server loads every file before it accepts connections. Everyone starts out
+away and returns to their seat by entering as usual. The host has a full minute to do so
+before the role passes on.
+
+- **A game whose `stateVersion` changed** cannot continue, so its room returns to the lobby.
+- **A file that cannot be read** is deleted, and the other rooms load normally.
+- **Files hold seat tokens and game secrets.** Only the server's user can read them, they
+  are deleted with their room, and volume snapshots are off so that no copies remain.
+- **Requests from other devices for a seat** are not saved. The player asks again.
+
+## Limits
+
+People at a party usually share one internet address, so joining a real room is never
+limited by address. These are:
+
+| What                         | Limit                                            |
+| ---------------------------- | ------------------------------------------------ |
+| New rooms per address        | 20 at once, then one every 30 seconds            |
+| Wrong codes per address      | 30 at once, then one every 2 seconds             |
+| Open connections per address | 200                                              |
+| Messages per connection      | 100 at once, then 20 a second                    |
+| Open pages per room          | 40, though players with a seat can always return |
+
+An address that runs out of wrong codes cannot enter any room until it slows down. For
+IPv6, a whole /64 network counts as one address. The address comes from Fly's
+`Fly-Client-IP` header, which is trusted only when running on Fly.
+
+A bug that throws while handling a message is logged and affects only that message.
+
+## Capacity
+
+Measured in December 2026 with `apps/server/src/loadTest.ts`, in the production container
+with 256 MB: 80 rooms of 12 people, each room making a move about every second.
+
+| CPU            | Move reaches all 12 phones        | Memory |
+| -------------- | --------------------------------- | ------ |
+| One full core  | 95% within 1 ms                   | 52 MB  |
+| 1/16 of a core | 95% within 195 ms, slowest 799 ms | 61 MB  |
+
+These exclude internet delay. Fly's proxy is set to allow 1,000 connections, which is
+therefore the limit that is reached first.
 
 ## Builds
 

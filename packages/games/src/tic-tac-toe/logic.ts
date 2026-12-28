@@ -20,6 +20,7 @@ const LINES = [
 
 export const ticTacToe = defineGame<State, Action, View>({
   meta,
+  stateVersion: 1,
   actionSchema,
 
   setup(players, { random }) {

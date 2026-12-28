@@ -34,6 +34,9 @@ The ones that are easy to get wrong:
 - **`removePlayer`** must leave a game that can still finish. Do not wait for the player
   who left.
 
+Matches are saved so that they survive a deploy. **Bump `stateVersion` whenever the shape
+of the state changes**, or a match saved by the old code could break the new code.
+
 State must be plain JSON: no classes, `Map`, `Set`, `Date` or `undefined`. Return new
 state instead of changing the old one. Use `ctx.random` for randomness, never
 `Math.random()`.
@@ -58,6 +61,8 @@ Add the rules to `packages/games/src/server.ts` and the component to
 
 - **Rules:** start a match with `seededRandom` and play through `match.act`. Cover every
   ending, moves out of turn, invalid actions and a player leaving.
+- **Saving:** save a match part way, pass it through `JSON.parse(JSON.stringify(...))`,
+  restore it and finish the game.
 - **Secrets:** if the game has any, change one player's secret and check that every other
   player's view, and the spectator's, stays exactly the same.
 - **Browser:** add a Playwright test that plays one full game on several phones.

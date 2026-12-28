@@ -5,6 +5,13 @@ primary_region = "sjc"
 kill_signal = "SIGTERM"
 kill_timeout = "10s"
 
+# CI creates this volume. It holds the rooms that are open now, so that they survive a
+# restart. Snapshots stay off because Gaggle promises not to keep anything longer.
+[mounts]
+  source = "gaggle_data"
+  destination = "/data"
+  scheduled_snapshots = false
+
 [http_service]
   internal_port = 8080
   force_https = true

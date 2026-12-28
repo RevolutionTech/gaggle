@@ -71,3 +71,12 @@ test("a player who leaves forfeits, but not after the game is over", () => {
   match.removePlayer(o);
   expect(view().result).toEqual({ type: "forfeit", winner: o });
 });
+
+test("a saved match continues where it was", () => {
+  playAll([0, 3, 1, 4]);
+  const saved = JSON.parse(JSON.stringify(match.save()));
+  const restored = ticTacToe.restore(saved, seededRandom(2));
+  expect(restored.view("")).toEqual(view());
+  expect(restored.act(x, restored.phaseKey, { cell: 2 })).toBe(true);
+  expect(restored.isOver).toBe(true);
+});
