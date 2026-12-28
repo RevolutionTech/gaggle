@@ -26,13 +26,16 @@ export interface GameUiProps<View, Action> {
 
 export interface ClientGame {
   readonly meta: GameMeta;
+  /** The address of the splash image. */
+  readonly splash: string;
   readonly Ui: ComponentType<GameUiProps<unknown, unknown>>;
 }
 
 export function defineClientGame<View, Action>(
   meta: GameMeta,
+  splash: string,
   Ui: ComponentType<GameUiProps<View, Action>>,
 ): ClientGame {
   // Safe because the server only sends this component views made by the matching game.
-  return { meta, Ui: Ui as ComponentType<GameUiProps<unknown, unknown>> };
+  return { meta, splash, Ui: Ui as ComponentType<GameUiProps<unknown, unknown>> };
 }

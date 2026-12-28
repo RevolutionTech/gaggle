@@ -16,7 +16,7 @@ Install [flyctl](https://fly.io/docs/flyctl/install/), then:
    does this by itself if there is none.
 5. Run `fly deploy --ha=false`. Without that flag, Fly may create two machines.
 6. Run `fly machine list` and confirm there is exactly one.
-7. Open the app's `.fly.dev` address on a phone. Start a room and join it from another phone.
+7. Open the app's `.fly.dev` address on a phone. Pick a game to start a room, then join it from another phone.
 
 **Domain:** in the repo folder,
 

@@ -91,7 +91,7 @@ const names = (phone: Phone) => phone.view.players.map((p) => p.name);
 
 beforeEach(() => {
   vi.useFakeTimers();
-  room = new Room("BCDF", [secretsGame]);
+  room = new Room("BCDF", [secretsGame], secretsGame);
 });
 afterEach(() => vi.useRealTimers());
 
@@ -262,8 +262,8 @@ test("nobody is ever sent a seat token", () => {
 });
 
 test("a room expires only after nobody has been connected for a while", () => {
-  const rooms = new RoomRegistry([]);
-  const created = rooms.create();
+  const rooms = new RoomRegistry([secretsGame]);
+  const created = rooms.create(secretsGame);
   if (!created) throw new Error("Room was not created");
   const ann = new Phone("ann");
 
@@ -278,7 +278,7 @@ test("a room expires only after nobody has been connected for a while", () => {
 });
 
 function start(host: Phone, players: Phone[]) {
-  room.handle(host, { type: "startGame", gameId: "secrets", playerIds: players.map(idOf) });
+  room.handle(host, { type: "startGame", playerIds: players.map(idOf) });
 }
 
 function act(phone: Phone, secret: string, matchId = phone.view.match?.id ?? "") {
@@ -313,14 +313,41 @@ test("only the host starts a game, and only with enough connected players", () =
   start(ann, [ann]);
   start(ann, [ann, ann]);
   start(ann, [ann, bob, cat, dan]);
-  room.handle(ann, { type: "startGame", gameId: "nope", playerIds: [idOf(ann), idOf(bob)] });
   room.exit(bob);
   room.handle(ann, {
     type: "startGame",
-    gameId: "secrets",
     playerIds: ann.view.players.slice(0, 2).map((p) => p.id),
   });
   expect(ann.view.match).toBeNull();
+});
+
+test("only the host changes the game, and not during a match", () => {
+  const other = { ...secretsGame, meta: { ...secretsGame.meta, id: "other" } };
+  room = new Room("BCDF", [secretsGame, other], secretsGame);
+  const [ann, bob] = [join("Ann"), join("Bob")];
+  room.handle(bob, { type: "chooseGame", gameId: "other" });
+  room.handle(ann, { type: "chooseGame", gameId: "nope" });
+  expect(bob.view.gameId).toBe("secrets");
+  room.handle(ann, { type: "chooseGame", gameId: "other" });
+  expect(bob.view.gameId).toBe("other");
+
+  start(ann, [ann, bob]);
+  expect(bob.view.match?.gameId).toBe("other");
+  room.handle(ann, { type: "chooseGame", gameId: "secrets" });
+  expect(bob.view.gameId).toBe("other");
+  reload([secretsGame, other]);
+  expect(visit(ann.token).view.gameId).toBe("other");
+  // As when a game is withdrawn.
+  reload([secretsGame]);
+  expect(visit(ann.token).view).toMatchObject({ gameId: "secrets", match: null });
+});
+
+test("rooms saved before games were chosen first still open", () => {
+  const [ann, bob] = [join("Ann"), join("Bob")];
+  start(ann, [ann, bob]);
+  const { gameId: _, ...old } = room.save();
+  room = Room.restore(savedRoomSchema.parse(old), [timedGame, secretsGame]);
+  expect(visit(ann.token).view).toMatchObject({ gameId: "secrets", match: { gameId: "secrets" } });
 });
 
 test("a rematch starts only once the match is over, and ignores moves from the last one", () => {
@@ -441,10 +468,10 @@ const timedGame = defineGame<
 });
 
 function startTimed(...names: string[]): Phone[] {
-  room = new Room("BCDF", [timedGame]);
+  room = new Room("BCDF", [timedGame], timedGame);
   const phones = names.map(join);
   const [ann, bob] = phones as [Phone, Phone];
-  room.handle(ann, { type: "startGame", gameId: "timed", playerIds: [idOf(ann), idOf(bob)] });
+  room.handle(ann, { type: "startGame", playerIds: [idOf(ann), idOf(bob)] });
   return phones;
 }
 
@@ -496,9 +523,9 @@ test("a game that breaks when its time runs out returns the room to its lobby", 
     isOver: () => false,
     timer: { deadline: () => 1, expire: (state) => state },
   });
-  room = new Room("BCDF", [stuck]);
+  room = new Room("BCDF", [stuck], stuck);
   const [ann, bob] = [join("Ann"), join("Bob")];
-  room.handle(ann, { type: "startGame", gameId: "timed", playerIds: [idOf(ann), idOf(bob)] });
+  room.handle(ann, { type: "startGame", playerIds: [idOf(ann), idOf(bob)] });
   expect(ann.view.match).not.toBeNull();
   vi.advanceTimersByTime(TIMER_GRACE_MS);
   expect(ann.view.match).toBeNull();

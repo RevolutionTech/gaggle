@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  gameIdSchema,
   MAX_PLAYERS,
   noticeReasonSchema,
   playerIdSchema,
@@ -12,7 +13,7 @@ import {
 export * from "./room.ts";
 
 /** Bump whenever an older client could no longer talk to the server correctly. */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 export const SOCKET_PATH = "/ws";
 
@@ -59,9 +60,10 @@ const roomMessageSchema = z.discriminatedUnion("type", [
     chunk: z.unknown(),
   }),
   // Host only:
+  z.object({ type: z.literal("chooseGame"), gameId: gameIdSchema }),
+  /** Starts the chosen game. */
   z.object({
     type: z.literal("startGame"),
-    gameId: z.string().max(64),
     playerIds: z.array(playerIdSchema).max(MAX_PLAYERS),
   }),
   z.object({ type: z.literal("endGame") }),

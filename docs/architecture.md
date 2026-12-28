@@ -25,6 +25,9 @@ sockets that send no `hello` within 10 seconds, and sockets opened by other site
 
 ## Rooms
 
+Creating a room means choosing its first game. The room remembers the choice and shows it
+to everyone, and the host can change it whenever no match is open.
+
 `POST /api/rooms` creates an empty room and returns its code. The page for a room,
 `/:code`, then opens a socket. The home page has none.
 

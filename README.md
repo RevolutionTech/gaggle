@@ -3,7 +3,7 @@
 Party games for people in the same room, played on everyone's own phone. No
 download, account or shared screen.
 
-**Status:** players can start a room, join it by code or QR, and play Tic-Tac-Toe
+**Status:** players can pick a game to start a room, join it by code or QR, and play Tic-Tac-Toe
 while others watch. More of the groundwork for party games comes next. See the [roadmap](docs/roadmap.md).
 
 ## Run it

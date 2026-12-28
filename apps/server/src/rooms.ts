@@ -37,13 +37,17 @@ export class RoomRegistry {
     }
   }
 
+  findGame(id: string): Game | null {
+    return this.#games.find((game) => game.meta.id === id) ?? null;
+  }
+
   /** Returns null when the server is full. */
-  create(): Room | null {
+  create(game: Game): Room | null {
     if (this.#rooms.size >= MAX_ROOMS) return null;
     let code: string;
     do code = randomCode();
     while (this.#rooms.has(code));
-    const room = new Room(code, this.#games, () => this.#changed(code));
+    const room = new Room(code, this.#games, game, () => this.#changed(code));
     this.#rooms.set(code, room);
     this.#expireLater(room);
     this.#changed(code);

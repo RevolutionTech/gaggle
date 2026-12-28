@@ -37,7 +37,7 @@ async function connectionSwitch(page: Page) {
 
 async function startPlayground(ann: Page, bob: Page): Promise<[artist: Page, guesser: Page]> {
   await ann.goto("/?labs");
-  const code = await startRoom(ann, "Ann");
+  const code = await startRoom(ann, "Ann", "Playground");
   await bob.goto(`/${code}`);
   await join(bob, "Bob");
   await ann.getByRole("button", { name: "Start Playground" }).click();
@@ -48,9 +48,26 @@ async function startPlayground(ann: Page, bob: Page): Promise<[artist: Page, gue
 
 test("the playground is listed only with ?labs", async ({ browser }) => {
   const page = await phone(browser);
-  await startRoom(page, "Ann");
-  await expect(page.getByRole("heading", { name: "Tic-Tac-Toe" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Playground" })).toBeHidden();
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Tic-Tac-Toe" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Playground" })).toBeHidden();
+  await page.goto("/?labs");
+  await expect(page.getByRole("button", { name: "Playground" })).toBeVisible();
+});
+
+test("the host changes the game for everyone", async ({ browser }) => {
+  const [ann, bob] = [await phone(browser), await phone(browser)];
+  await ann.goto("/?labs");
+  const code = await startRoom(ann, "Ann");
+  await bob.goto(`/${code}`);
+  await expect(bob.getByText("Tic-Tac-Toe")).toBeVisible();
+  await join(bob, "Bob");
+  await expect(bob.getByRole("button", { name: "Change game" })).toBeHidden();
+
+  await ann.getByRole("button", { name: "Change game" }).click();
+  await ann.getByRole("button", { name: "Playground" }).click();
+  await expect(bob.getByText("Playground")).toBeVisible();
+  await expect(ann.getByRole("button", { name: "Start Playground" })).toBeEnabled();
 });
 
 test("a drawing appears live and survives reloads and the lobby", async ({ browser }) => {

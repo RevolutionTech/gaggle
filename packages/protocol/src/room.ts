@@ -16,6 +16,8 @@ export const seatTokenSchema = z.string().regex(/^[0-9a-f]{32}$/);
 
 export const playerIdSchema = z.string().min(1).max(64);
 
+export const gameIdSchema = z.string().min(1).max(64);
+
 export const playerNameSchema = playerTextSchema(MAX_NAME_LENGTH);
 
 export const matchViewSchema = z.object({
@@ -38,6 +40,8 @@ export const roomViewSchema = z.object({
   /** The viewer's own seat, or null if they have not joined. */
   you: playerIdSchema.nullable(),
   hostId: playerIdSchema.nullable(),
+  /** The game that the host has chosen, which may not have started. */
+  gameId: gameIdSchema,
   /** In the order they joined. */
   players: z.array(z.object({ id: playerIdSchema, name: z.string(), connected: z.boolean() })),
   /** The seat the viewer has asked the host to give back. */
@@ -52,5 +56,6 @@ export type RoomView = z.infer<typeof roomViewSchema>;
 export const noticeReasonSchema = z.enum(["name-taken", "room-full", "claim-denied", "removed"]);
 export type NoticeReason = z.infer<typeof noticeReasonSchema>;
 
+export const createRoomRequestSchema = z.object({ gameId: gameIdSchema });
 export const createRoomResponseSchema = z.object({ code: roomCodeSchema });
 export const ROOMS_PATH = "/api/rooms";

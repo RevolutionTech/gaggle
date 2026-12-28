@@ -14,6 +14,7 @@ In `packages/games/src/<your-game>/`:
 | `shared.ts`     | Both    | `meta`, `actionSchema`, and the `Action` and `View` types |
 | `logic.ts`      | Server  | The rules, made with `defineGame`                         |
 | `ui.tsx`        | Phones  | The component                                             |
+| `splash.svg`    | Phones  | The picture on the game's button and in the lobby         |
 | `logic.test.ts` | Tests   | Tests of the rules                                        |
 
 Put word lists, answers and anything else secret in `logic.ts` or files only it imports.
@@ -80,12 +81,20 @@ whether the phone is online, when time runs out, the live `stream`, and `act`. T
 - Disable actions while `online` is false.
 - Fit 360 px wide, and never rely on colour alone.
 
-## 4. Register it
+## 4. Draw the splash image
 
-Add the rules to `packages/games/src/server.ts` and the component to
+Make it twice as wide as it is tall, such as 800 × 400. SVG is best, and WebP works too
+once `packages/games/src/assets.d.ts` declares it. Match the logo: flat colours, thick
+navy outlines, and geese where they fit. Give it a coloured background so that it stands
+out from the white page. The game's name covers the bottom quarter, so keep that part
+simple.
+
+## 5. Register it
+
+Add the rules to `packages/games/src/server.ts`, and the splash image and component to
 `packages/games/src/client.ts`. A test fails if the two lists differ.
 
-## 5. Test it
+## 6. Test it
 
 - **Rules:** start a match with `testEnv` from `@gaggle/game-kit/testing` and play through `match.act`. Cover every
   ending, moves out of turn, invalid actions and a player leaving.

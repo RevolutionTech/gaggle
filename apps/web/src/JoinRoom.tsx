@@ -6,6 +6,7 @@ import {
   type RoomView,
 } from "@gaggle/protocol";
 import { useState } from "react";
+import { findGame, GameBanner } from "./GameCard.tsx";
 import { savedName, saveName } from "./identity.ts";
 
 interface Props {
@@ -42,6 +43,7 @@ export function JoinRoom({ view, online, send }: Props) {
 
   return (
     <>
+      <GameBanner game={findGame(view.gameId)} />
       <h1 className="text-center font-extrabold text-3xl">Join room {view.code}</h1>
       <form
         className="flex flex-col gap-3"

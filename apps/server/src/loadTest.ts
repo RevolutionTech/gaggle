@@ -90,7 +90,8 @@ async function openRoom(index: number): Promise<Phone[]> {
   const address = `10.0.${index >> 8}.${index & 255}`;
   const response = await fetch(`http://${HOST}${ROOMS_PATH}`, {
     method: "POST",
-    headers: { "fly-client-ip": address },
+    headers: { "fly-client-ip": address, "content-type": "application/json" },
+    body: JSON.stringify({ gameId: DRAWING ? "playground" : "tic-tac-toe" }),
   });
   if (!response.ok) throw new Error(`Creating a room failed: ${response.status}`);
   const { code } = (await response.json()) as { code: string };
@@ -106,7 +107,7 @@ async function play(phones: Phone[], until: number) {
     const previous = host.view?.match?.id;
     const playerIds = [host, guest].flatMap((p) => p.view?.you ?? []);
     const started = everyoneSees(phones, (v) => v.match !== null && v.match.id !== previous);
-    send(host, { type: "startGame", gameId: "tic-tac-toe", playerIds });
+    send(host, { type: "startGame", playerIds });
     await started;
     for (let move = 0; host.view?.match && !host.view.match.isOver; move++) {
       const { id: matchId, phaseKey, view } = host.view.match;
@@ -127,7 +128,7 @@ async function draw(phones: Phone[], until: number) {
   await sleep(Math.random() * STROKE_EVERY_MS);
   const started = everyoneSees(phones, (v) => v.match !== null);
   const playerIds = phones.flatMap((p) => p.view?.you ?? []);
-  send(phones[0] as Phone, { type: "startGame", gameId: "playground", playerIds });
+  send(phones[0] as Phone, { type: "startGame", playerIds });
   await started;
   const artist = phones.find((p) => {
     const view = p.view?.match?.view as { artist: string } | undefined;

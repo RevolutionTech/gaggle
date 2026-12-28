@@ -1,7 +1,8 @@
-import { ROOMS_PATH } from "@gaggle/protocol";
+import { createRoomRequestSchema, ROOMS_PATH } from "@gaggle/protocol";
 import type { HttpBindings } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { type AddressLimits, clientAddress } from "./limits.ts";
 import type { RoomRegistry } from "./rooms.ts";
 
@@ -14,12 +15,15 @@ export function createApp(
 
   app.get("/healthz", (c) => c.text("ok"));
 
-  app.post(ROOMS_PATH, (c) => {
+  app.post(ROOMS_PATH, bodyLimit({ maxSize: 1024 }), async (c) => {
     const { headers, socket } = c.env.incoming;
     if (!limits.createRoom.take(clientAddress(headers, socket.remoteAddress))) {
       return c.json({ error: "Too many rooms from this address" }, 429);
     }
-    const room = rooms.create();
+    const request = createRoomRequestSchema.safeParse(await c.req.json().catch(() => null));
+    const game = request.success ? rooms.findGame(request.data.gameId) : null;
+    if (!game) return c.json({ error: "Unknown game" }, 400);
+    const room = rooms.create(game);
     return room ? c.json({ code: room.code }, 201) : c.json({ error: "Too many rooms" }, 503);
   });
 

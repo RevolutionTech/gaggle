@@ -1,7 +1,7 @@
 import { Button } from "@gaggle/game-kit/ui";
-import { clientGames } from "@gaggle/games/client";
 import type { MatchView } from "@gaggle/protocol";
 import { useMemo } from "react";
+import { findGame } from "./GameCard.tsx";
 import type { SeatedProps } from "./RoomScreen.tsx";
 import type { StreamStore } from "./streams.ts";
 
@@ -24,8 +24,7 @@ export function GameScreen({
 }: Props) {
   const { id: matchId, phaseKey } = match;
   const stream = useMemo(() => streams.forPhase(matchId, phaseKey), [streams, matchId, phaseKey]);
-  const game = clientGames.find((g) => g.meta.id === match.gameId);
-  if (!game) throw new Error(`Unknown game: ${match.gameId}`);
+  const game = findGame(match.gameId);
 
   const isHost = you === view.hostId;
   const hostName = view.players.find((p) => p.id === view.hostId)?.name ?? "the host";
@@ -78,7 +77,6 @@ export function GameScreen({
                 onClick={() =>
                   send({
                     type: "startGame",
-                    gameId: match.gameId,
                     playerIds: match.players.map((p) => p.id),
                   })
                 }

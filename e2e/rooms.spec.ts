@@ -10,7 +10,7 @@ test("a friend joins by typing the code", async ({ browser }) => {
 
   await bob.goto("/");
   await bob.getByLabel("Room code").fill(code.toLowerCase());
-  await bob.getByRole("button", { name: "Join room" }).click();
+  await bob.getByRole("button", { name: "Join" }).click();
   await join(bob, "Bob");
   await expect(player(ann, "Bob")).toBeVisible();
   await expect(player(bob, "Ann")).toContainText("Host");
@@ -85,7 +85,7 @@ test("leaving frees the seat", async ({ browser }) => {
   await bob.goto(`/${code}`);
   await join(bob, "Bob");
   await bob.getByRole("button", { name: "Leave room" }).click();
-  await expect(bob.getByRole("button", { name: "Start a room" })).toBeVisible();
+  await expect(bob.getByRole("button", { name: "Tic-Tac-Toe" })).toBeVisible();
   await expect(player(ann, "Bob")).toBeHidden();
 });
 
@@ -95,7 +95,7 @@ test("an unknown code leads back to the start", async ({ page }) => {
     await expect(page.getByRole("heading")).toContainText("No room called");
   }
   await page.getByRole("link", { name: "Back to start" }).click();
-  await expect(page.getByRole("button", { name: "Start a room" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tic-Tac-Toe" })).toBeVisible();
 });
 
 test("every screen fits a narrow phone", async ({ browser, page }) => {
@@ -108,10 +108,10 @@ test("every screen fits a narrow phone", async ({ browser, page }) => {
   };
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Gaggle" })).toBeVisible();
-  const logo = page.getByRole("img");
+  const logo = page.getByRole("img", { name: /geese/ });
   await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(576);
   await expectFits();
-  await page.getByRole("button", { name: "Start a room" }).click();
+  await page.getByRole("button", { name: "Tic-Tac-Toe" }).click();
   await expect(page.getByLabel("Your name")).toBeVisible();
   await expectFits();
   const longName = "W".repeat(16);

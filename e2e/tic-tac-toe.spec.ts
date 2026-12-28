@@ -26,7 +26,7 @@ async function inTurnOrder(a: Page, b: Page): Promise<[Page, Page]> {
 
 test("two play while a third watches, then rematch", async ({ browser }) => {
   const [ann, bob, cat] = (await room(browser, "Bob", "Cat")) as [Page, Page, Page];
-  await expect(cat.getByText("Waiting for Ann to pick a game.")).toBeVisible();
+  await expect(cat.getByText("Waiting for Ann to start the game.")).toBeVisible();
 
   await ann.getByRole("button", { name: "Choose players" }).click();
   await ann.getByRole("checkbox", { name: "Ann" }).check();

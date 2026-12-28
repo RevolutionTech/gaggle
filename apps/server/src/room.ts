@@ -76,21 +76,28 @@ export class Room {
   /** Kept after it ends, so everyone can see the result until the host moves on. */
   #current: CurrentMatch | null = null;
 
+  /** The host's choice for the next match. */
+  #game: Game;
   /** Called after every change that is worth saving. */
   readonly #onChange: () => void;
 
-  constructor(code: string, games: readonly Game[], onChange: () => void = () => {}) {
+  constructor(code: string, games: readonly Game[], game: Game, onChange: () => void = () => {}) {
     this.code = code;
     this.#games = games;
+    this.#game = game;
     this.#onChange = onChange;
   }
 
   /** Everyone starts out away, and gets their seat back by entering as usual. */
   static restore(saved: SavedRoom, games: readonly Game[], onChange?: () => void): Room {
-    const room = new Room(saved.code, games, onChange);
+    const { match } = saved;
+    const chosenId = saved.gameId ?? match?.gameId;
+    // The chosen game may have been withdrawn since.
+    const chosen = games.find((g) => g.meta.id === chosenId) ?? games[0];
+    if (!chosen) throw new Error("There are no games");
+    const room = new Room(saved.code, games, chosen, onChange);
     room.#players = saved.players.map((player) => ({ ...player, awaySince: Date.now() }));
     room.#hostId = saved.hostId;
-    const { match } = saved;
     const game = games.find((g) => g.meta.id === match?.gameId);
     if (match && game?.stateVersion === match.stateVersion) {
       room.#current = {
@@ -113,6 +120,7 @@ export class Room {
       version: 1,
       code: this.code,
       hostId: this.#hostId,
+      gameId: this.#game.meta.id,
       players: this.#players.map(({ id, name, token }) => ({ id, name, token })),
       match: current && {
         id: current.id,
@@ -187,8 +195,13 @@ export class Room {
       this.#resolveClaim(message.claimId, message.approve);
       return;
     }
+    if (message.type === "chooseGame") {
+      const game = this.#games.find((g) => g.meta.id === message.gameId);
+      if (game && !this.#current) this.#game = game;
+      return;
+    }
     if (message.type === "startGame") {
-      this.#startGame(message.gameId, message.playerIds);
+      this.#startGame(message.playerIds);
       return;
     }
     if (message.type === "endGame") {
@@ -205,12 +218,11 @@ export class Room {
     }
   }
 
-  #startGame(gameId: string, playerIds: readonly PlayerId[]): void {
+  #startGame(playerIds: readonly PlayerId[]): void {
     // A second tap on "Play again" must not restart the match it just started.
     if (this.#current && !this.#current.match.isOver) return;
-    const game = this.#games.find((g) => g.meta.id === gameId);
-    if (!game) return;
 
+    const game = this.#game;
     const players = this.#players.filter((p) => playerIds.includes(p.id) && this.#isConnected(p));
     // Someone chosen may have just dropped off. The host can see that and choose again.
     if (players.length !== playerIds.length) return;
@@ -390,6 +402,7 @@ export class Room {
       code: this.code,
       you,
       hostId: this.#hostId,
+      gameId: this.#game.meta.id,
       players: this.#players.map((p) => ({
         id: p.id,
         name: p.name,

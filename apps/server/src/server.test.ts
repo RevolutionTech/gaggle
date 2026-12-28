@@ -30,6 +30,9 @@ afterEach(async () => {
 
 const url = (path: string) => `http://localhost:${server.port}${path}`;
 
+const createRoom = (body: unknown = { gameId: "tic-tac-toe" }) =>
+  fetch(url(ROOMS_PATH), { method: "POST", body: JSON.stringify(body) });
+
 function open(origin?: string): WebSocket {
   return new WebSocket(
     `ws://localhost:${server.port}/ws`,
@@ -112,7 +115,7 @@ test("closes sockets with a restart code on shutdown", async () => {
 });
 
 test("creates a room that a client can enter and join", async () => {
-  const response = await fetch(url(ROOMS_PATH), { method: "POST" });
+  const response = await createRoom();
   expect(response.status).toBe(201);
   const { code } = (await response.json()) as { code: string };
 
@@ -124,7 +127,7 @@ test("creates a room that a client can enter and join", async () => {
   const { replies } = await exchange(open(), messages, 3);
   expect(replies).toMatchObject([
     { type: "welcome" },
-    { type: "room", view: { code, you: null, players: [] } },
+    { type: "room", view: { code, gameId: "tic-tac-toe", you: null, players: [] } },
     { type: "room", view: { code, players: [{ name: "Ann", connected: true }] } },
   ]);
 });
@@ -135,17 +138,24 @@ test("reports a room that does not exist", async () => {
   expect(replies).toEqual([{ type: "welcome" }, { type: "noRoom" }]);
 });
 
+test("rejects a room for a game that does not exist", async () => {
+  for (const body of [{ gameId: "nope" }, {}, null]) {
+    expect((await createRoom(body)).status).toBe(400);
+  }
+  expect((await createRoom({ gameId: "x".repeat(2_000) })).status).toBe(413);
+});
+
 test("limits how fast one address can create rooms", async () => {
   const statuses: number[] = [];
   for (let i = 0; i < 21; i++) {
-    statuses.push((await fetch(url(ROOMS_PATH), { method: "POST" })).status);
+    statuses.push((await createRoom()).status);
   }
   expect(statuses.filter((status) => status === 201)).toHaveLength(20);
   expect(statuses.at(-1)).toBe(429);
 });
 
 test("stops an address that guesses codes, even when a guess is right", async () => {
-  const created = await fetch(url(ROOMS_PATH), { method: "POST" });
+  const created = await createRoom();
   const { code } = (await created.json()) as { code: string };
   const wrong = code === "BBBB" ? "CCCC" : "BBBB";
   const enter = (guess: string): ClientMessage => ({

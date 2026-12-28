@@ -19,9 +19,9 @@ export async function join(page: Page, name: string) {
 }
 
 /** Starts a room as its host and returns the code. */
-export async function startRoom(page: Page, name: string): Promise<string> {
+export async function startRoom(page: Page, name: string, game = "Tic-Tac-Toe"): Promise<string> {
   await page.goto("/");
-  await page.getByRole("button", { name: "Start a room" }).click();
+  await page.getByRole("button", { name: game }).click();
   await expect(page).toHaveURL(/\/[A-Z]{4}$/);
   await join(page, name);
   return page.url().slice(-4);

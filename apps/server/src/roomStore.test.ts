@@ -1,6 +1,7 @@
 import { mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { games } from "@gaggle/games/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { RoomStore } from "./roomStore.ts";
 import { EMPTY_ROOM_TTL_MS, RoomRegistry } from "./rooms.ts";
@@ -9,12 +10,13 @@ let dir: string;
 let rooms: RoomRegistry;
 
 const open = async () => {
-  const registry = new RoomRegistry([], new RoomStore(dir));
+  const registry = new RoomRegistry(games, new RoomStore(dir));
   await registry.restore();
   return registry;
 };
 const createCode = () => {
-  const room = rooms.create();
+  const [game] = games;
+  const room = game && rooms.create(game);
   if (!room) throw new Error("Room was not created");
   return room.code;
 };
