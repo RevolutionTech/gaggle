@@ -29,7 +29,7 @@ const OPPOSITE: Record<Direction, Direction> = {
   right: "left",
 };
 
-export function SkippingRocks({ view, you, players, online, act }: Props) {
+export function SkippingStones({ view, you, players, online, act }: Props) {
   const { step, isReplaying } = useReplay(view);
   // Picking belongs to one moment of play, so a new move clears it.
   const [picked, setPicked] = useState<{ moves: number; stone: number } | null>(null);

@@ -56,7 +56,7 @@ for (const { name, signal } of [
     const code = await startRoom(ann, "Ann");
     await bob.goto(`/${code}`);
     await join(bob, "Bob");
-    await ann.getByRole("button", { name: "Start Skipping Rocks" }).click();
+    await ann.getByRole("button", { name: "Start Skipping Stones" }).click();
 
     const [first, second] = await inTurnOrder(ann, bob);
 

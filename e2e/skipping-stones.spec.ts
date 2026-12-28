@@ -2,7 +2,7 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 import { headline, inTurnOrder, join, phone, player, skipStone, startRoom } from "./helpers.ts";
 
 const cards = (page: Page) => page.getByRole("button", { name: /^Row / });
-const START = "Start Skipping Rocks";
+const START = "Start Skipping Stones";
 
 /** Two players' pages at least, with the host's first. */
 async function room(browser: Browser, ...guests: string[]): Promise<[Page, Page, ...Page[]]> {

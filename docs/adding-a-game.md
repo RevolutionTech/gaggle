@@ -2,7 +2,7 @@
 
 A game is a set of pure rules that run on the server and a React component that runs
 on phones. The room handles joining, reconnecting, spectators and rematches, so a game
-never deals with them. Use `packages/games/src/skipping-rocks` as the example of a
+never deals with them. Use `packages/games/src/skipping-stones` as the example of a
 turn-based game, and `packages/games/src/playground` for secrets, drawing, timers and voting.
 
 ## 1. Create the files

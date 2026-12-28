@@ -52,14 +52,14 @@ const STONES: readonly Stone[] = [
   { seat: 1, card: 1, ripple: true },
 ];
 
-export const skippingRocks = defineGame<State, Action, View>({
+export const skippingStones = defineGame<State, Action, View>({
   meta,
   stateVersion: 1,
   actionSchema,
 
   setup(players, { random }) {
     const [first, second] = random.shuffle(players);
-    if (!first || !second) throw new Error("Skipping Rocks needs two players");
+    if (!first || !second) throw new Error("Skipping Stones needs two players");
     const cards = random
       .shuffle(DECK)
       .map((sides, cell): Card => ({ id: cell, sides, up: random.pick([0, 1]), cell }));

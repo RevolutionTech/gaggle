@@ -22,7 +22,7 @@ export async function join(page: Page, name: string) {
 export async function startRoom(
   page: Page,
   name: string,
-  game = "Skipping Rocks",
+  game = "Skipping Stones",
 ): Promise<string> {
   await page.goto("/");
   await page.getByRole("button", { name: game }).click();
@@ -44,7 +44,7 @@ export async function inTurnOrder(a: Page, b: Page): Promise<[Page, Page]> {
   return (await headline(a).textContent()) === "Your turn" ? [a, b] : [b, a];
 }
 
-/** Makes any one move in Skipping Rocks. `pick` chooses from a number of options. */
+/** Makes any one move in Skipping Stones. `pick` chooses from a number of options. */
 export async function skipStone(page: Page, pick = (_options: number) => 0) {
   await expect(headline(page)).toHaveText("Your turn");
   // Before a stone is picked, only the player's own stones that can move are enabled.

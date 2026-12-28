@@ -2,7 +2,7 @@ import { HelpExample, HelpIntro, HelpSection } from "@gaggle/game-kit/ui";
 import { Picture, StoneFace } from "./art.tsx";
 import { THINGS } from "./shared.ts";
 
-export function SkippingRocksHelp() {
+export function SkippingStonesHelp() {
   return (
     <>
       <HelpIntro>

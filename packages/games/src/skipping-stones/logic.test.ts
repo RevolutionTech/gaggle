@@ -1,7 +1,7 @@
 import type { Match } from "@gaggle/game-kit";
 import { testEnv } from "@gaggle/game-kit/testing";
 import { beforeEach, expect, test } from "vitest";
-import { type State, skippingRocks } from "./logic.ts";
+import { type State, skippingStones } from "./logic.ts";
 import {
   type Card,
   COLUMNS,
@@ -57,7 +57,7 @@ function start(cards: Card[], stones: Stone[], seed = 1, changes: Partial<State>
     result: null,
     ...changes,
   };
-  return skippingRocks.restore({ playing: ["ann", "bob"], state }, testEnv(seed));
+  return skippingStones.restore({ playing: ["ann", "bob"], state }, testEnv(seed));
 }
 
 /** Where each card is, by id. */
@@ -81,7 +81,7 @@ const corners = [stone(0, 16, false), stone(0, 18, true), stone(1, 3, false), st
 const plain = () => draw("FL PS FL PS FL", "PS FL PS FL PS", "FL PS FL PS FL", "PS FL PS FL PS");
 
 beforeEach(() => {
-  match = skippingRocks.start(["ann", "bob"], testEnv(1));
+  match = skippingStones.start(["ann", "bob"], testEnv(1));
 });
 
 test("the pond has every pair of things twice, and each player's left stone is smooth", () => {
@@ -96,7 +96,7 @@ test("the pond has every pair of things twice, and each player's left stone is s
 
 test("either player can go first", () => {
   const first = (seed: number) =>
-    look(skippingRocks.start(["ann", "bob"], testEnv(seed))).players[0];
+    look(skippingStones.start(["ann", "bob"], testEnv(seed))).players[0];
   expect(new Set([1, 2, 3, 4, 5, 6, 7, 8].map(first))).toEqual(new Set(["ann", "bob"]));
 });
 
@@ -261,7 +261,7 @@ test("waits for whoever's turn it is", () => {
 
 test("whole games keep every card, keep the pond in one piece and end", () => {
   for (let seed = 0; seed < 50; seed++) {
-    const m = skippingRocks.start(["ann", "bob"], testEnv(seed));
+    const m = skippingStones.start(["ann", "bob"], testEnv(seed));
     const { random } = testEnv(seed + 1000);
     while (!m.isOver) {
       const { pond, collected, turn } = look(m);
@@ -283,7 +283,7 @@ test("whole games keep every card, keep the pond in one piece and end", () => {
 test("a saved match continues where it was", () => {
   play(0, 11);
   const saved = JSON.parse(JSON.stringify(match.save()));
-  const restored = skippingRocks.restore(saved, testEnv(2));
+  const restored = skippingStones.restore(saved, testEnv(2));
   expect(look(restored)).toEqual(look());
   finish(restored, 3);
   expect(look(restored).result).not.toBeNull();

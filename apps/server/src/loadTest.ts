@@ -1,6 +1,6 @@
 /**
  * Fills a server with rooms of 12 people and reports how long updates take to reach
- * everyone. In each room, either two people play Skipping Rocks or one draws live.
+ * everyone. In each room, either two people play Skipping Stones or one draws live.
  *
  *   FLY_APP_NAME=load-test pnpm start          (in one terminal)
  *   node apps/server/src/loadTest.ts [rooms] [moves|drawing]   (in another)
@@ -22,7 +22,7 @@ import {
   destinations,
   type Stone,
   type View,
-} from "../../../packages/games/src/skipping-rocks/shared.ts";
+} from "../../../packages/games/src/skipping-stones/shared.ts";
 
 const ROOMS = Number(process.argv[2] ?? 80);
 const DRAWING = process.argv[3] === "drawing";
