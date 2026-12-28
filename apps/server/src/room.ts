@@ -9,6 +9,7 @@ import {
   type ServerMessage,
 } from "@gaggle/protocol";
 import { logError } from "./logError.ts";
+import type { NotifyTurn } from "./push.ts";
 import type { SavedRoom } from "./savedRoom.ts";
 
 /** How long a host may be away before someone else takes over. */
@@ -36,6 +37,8 @@ interface Player {
   token: string;
   /** When the last of the player's peers disconnected, or null while connected. */
   awaySince: number | null;
+  /** Where to send turn notifications, if the player wants them. Must never appear in a view. */
+  pushEndpoint: string | null;
 }
 
 interface CurrentMatch {
@@ -61,6 +64,8 @@ const env: GameEnv = {
 interface PeerState {
   readonly token: string;
   claim: { id: string; playerId: string } | null;
+  /** Whether the page is on screen, as far as it has told us. */
+  visible: boolean;
 }
 
 export class Room {
@@ -80,22 +85,37 @@ export class Room {
   #game: Game;
   /** Called after every change that is worth saving. */
   readonly #onChange: () => void;
+  readonly #notifyTurn: NotifyTurn;
+  /** Who had to act when we last looked, so that each turn is announced once. */
+  #awaited: { moment: string; players: readonly PlayerId[] } = { moment: "", players: [] };
 
-  constructor(code: string, games: readonly Game[], game: Game, onChange: () => void = () => {}) {
+  constructor(
+    code: string,
+    games: readonly Game[],
+    game: Game,
+    onChange: () => void = () => {},
+    notifyTurn: NotifyTurn = async () => true,
+  ) {
     this.code = code;
     this.#games = games;
     this.#game = game;
     this.#onChange = onChange;
+    this.#notifyTurn = notifyTurn;
   }
 
   /** Everyone starts out away, and gets their seat back by entering as usual. */
-  static restore(saved: SavedRoom, games: readonly Game[], onChange?: () => void): Room {
+  static restore(
+    saved: SavedRoom,
+    games: readonly Game[],
+    onChange?: () => void,
+    notifyTurn?: NotifyTurn,
+  ): Room {
     const { match } = saved;
     const chosenId = saved.gameId ?? match?.gameId;
     // The chosen game may have been withdrawn since.
     const chosen = games.find((g) => g.meta.id === chosenId) ?? games[0];
     if (!chosen) throw new Error("There are no games");
-    const room = new Room(saved.code, games, chosen, onChange);
+    const room = new Room(saved.code, games, chosen, onChange, notifyTurn);
     room.#players = saved.players.map((player) => ({ ...player, awaySince: Date.now() }));
     room.#hostId = saved.hostId;
     const game = games.find((g) => g.meta.id === match?.gameId);
@@ -109,6 +129,8 @@ export class Room {
       };
       room.#noTimeoutBefore = Date.now() + RESTART_GRACE_MS;
       room.#updateMatchTimer();
+      // They heard about this turn before the restart.
+      room.#takeNewlyAwaited();
     }
     return room;
   }
@@ -121,7 +143,12 @@ export class Room {
       code: this.code,
       hostId: this.#hostId,
       gameId: this.#game.meta.id,
-      players: this.#players.map(({ id, name, token }) => ({ id, name, token })),
+      players: this.#players.map(({ id, name, token, pushEndpoint }) => ({
+        id,
+        name,
+        token,
+        pushEndpoint,
+      })),
       match: current && {
         id: current.id,
         gameId: current.game.meta.id,
@@ -139,7 +166,7 @@ export class Room {
   /** Returns false if the room is too crowded. Players with a seat can always return. */
   enter(peer: Peer, token: string): boolean {
     if (this.#peers.size >= MAX_PEERS && !this.#playerWithToken(token)) return false;
-    this.#peers.set(peer, { token, claim: null });
+    this.#peers.set(peer, { token, claim: null, visible: true });
     this.#changed();
     this.#sendStreams(peer);
     return true;
@@ -163,6 +190,17 @@ export class Room {
     // Streams are frequent and change nothing, so they skip the new views sent below.
     if (message.type === "stream") {
       if (player) this.#stream(peer, player.id, message);
+      return;
+    }
+    if (message.type === "visible") {
+      state.visible = message.visible;
+      return;
+    }
+    if (message.type === "notify") {
+      if (player && player.pushEndpoint !== message.endpoint) {
+        player.pushEndpoint = message.endpoint;
+        this.#onChange();
+      }
       return;
     }
 
@@ -189,7 +227,10 @@ export class Room {
 
   #handleHost(
     host: Player,
-    message: Exclude<RoomMessage, { type: "join" | "leave" | "claim" | "act" | "stream" }>,
+    message: Exclude<
+      RoomMessage,
+      { type: "join" | "leave" | "claim" | "act" | "stream" | "visible" | "notify" }
+    >,
   ): void {
     if (message.type === "resolveClaim") {
       this.#resolveClaim(message.claimId, message.approve);
@@ -250,7 +291,7 @@ export class Room {
       peer.send({ type: "notice", reason: "name-taken" });
       return;
     }
-    this.#players.push({ id: randomUUID(), name, token, awaySince: null });
+    this.#players.push({ id: randomUUID(), name, token, awaySince: null, pushEndpoint: null });
     this.#dropClaims((_, state) => state.token === token);
     this.#sendStreamsTo(token);
   }
@@ -311,6 +352,7 @@ export class Room {
       if (approve && target) {
         // The old device loses the seat, so only one person can ever hold it.
         target.token = state.token;
+        target.pushEndpoint = null;
         this.#dropClaims(
           (claim, other) => claim.playerId === target.id || other.token === state.token,
         );
@@ -352,6 +394,31 @@ export class Room {
     for (const [peer, state] of this.#peers) {
       peer.send({ type: "room", view: this.#viewFor(state) });
     }
+    this.#notifyNewTurns();
+  }
+
+  /** Tells players that it is their turn, unless they are already looking at the room. */
+  #notifyNewTurns(): void {
+    for (const id of this.#takeNewlyAwaited()) {
+      const player = this.#players.find((p) => p.id === id);
+      const endpoint = player?.pushEndpoint;
+      if (!player || !endpoint || this.#isLooking(player)) continue;
+      this.#notifyTurn(endpoint).then((stillValid) => {
+        if (stillValid || player.pushEndpoint !== endpoint) return;
+        player.pushEndpoint = null;
+        this.#onChange();
+      });
+    }
+  }
+
+  /** The players who have to act now and did not when this was last called. */
+  #takeNewlyAwaited(): PlayerId[] {
+    const current = this.#current;
+    const moment = current ? `${current.id} ${current.match.phaseKey}` : "";
+    const before = moment === this.#awaited.moment ? this.#awaited.players : [];
+    const players = current?.match.awaiting ?? [];
+    this.#awaited = { moment, players };
+    return players.filter((id) => !before.includes(id));
   }
 
   /** When the current phase times out as players see it, or null if it is not timed. */
@@ -431,6 +498,10 @@ export class Room {
 
   #playerWithToken(token: string): Player | undefined {
     return this.#players.find((p) => p.token === token);
+  }
+
+  #isLooking(player: Player): boolean {
+    return [...this.#peers.values()].some((s) => s.token === player.token && s.visible);
   }
 
   #isConnected(player: Player): boolean {

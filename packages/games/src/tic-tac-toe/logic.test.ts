@@ -81,3 +81,11 @@ test("a saved match continues where it was", () => {
   expect(restored.act(x, restored.phaseKey, { cell: 2 })).toBe(true);
   expect(restored.isOver).toBe(true);
 });
+
+test("waits for whoever's turn it is, until the game is over", () => {
+  expect(match.awaiting).toEqual([x]);
+  play(x, 0);
+  expect(match.awaiting).toEqual([o]);
+  match.removePlayer(x);
+  expect(match.awaiting).toEqual([]);
+});

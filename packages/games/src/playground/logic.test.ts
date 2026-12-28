@@ -169,3 +169,13 @@ test("a saved match continues where it was", () => {
   write();
   expect(view().phase).toBe("vote");
 });
+
+test("waits for the artist, then the others, and for nobody to continue", () => {
+  expect(match.awaiting).toEqual([artist()]);
+  draw();
+  expect(match.awaiting).toEqual(guessers());
+  write();
+  for (const id of guessers()) act(id, { type: "vote", option: optionOf(word()) });
+  expect(view().phase).toBe("reveal");
+  expect(match.awaiting).toEqual([]);
+});

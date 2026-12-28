@@ -4,6 +4,7 @@ import { ClaimRequests } from "./ClaimRequests.tsx";
 import { GameScreen } from "./GameScreen.tsx";
 import { Lobby } from "./Lobby.tsx";
 import type { StreamStore } from "./streams.ts";
+import { useTurnNotifications } from "./useTurnNotifications.ts";
 import { useWakeLock } from "./useWakeLock.ts";
 
 export interface SeatedProps {
@@ -24,6 +25,7 @@ export function RoomScreen({ endsAt, streams, ...props }: Props) {
   const { match } = props.view;
   // Remembering the match, rather than a flag, brings everyone into each new game.
   useWakeLock(match !== null);
+  const notifications = useTurnNotifications(props.online, props.send);
   const [lobbyDuring, setLobbyDuring] = useState<string | null>(null);
 
   return (
@@ -38,7 +40,11 @@ export function RoomScreen({ endsAt, streams, ...props }: Props) {
           onOpenLobby={() => setLobbyDuring(match.id)}
         />
       ) : (
-        <Lobby {...props} onReturnToGame={() => setLobbyDuring(null)} />
+        <Lobby
+          {...props}
+          notifications={notifications}
+          onReturnToGame={() => setLobbyDuring(null)}
+        />
       )}
     </>
   );

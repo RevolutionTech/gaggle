@@ -5,6 +5,7 @@ import { games } from "@gaggle/games/server";
 import { getRequestListener } from "@hono/node-server";
 import { createApp } from "./app.ts";
 import { AddressLimits } from "./limits.ts";
+import { loadPushKey, turnNotifier } from "./push.ts";
 import { RoomStore } from "./roomStore.ts";
 import { RoomRegistry } from "./rooms.ts";
 import { attachSockets } from "./sockets.ts";
@@ -28,10 +29,16 @@ export async function startServer({
   webRoot,
   dataDir,
 }: ServerOptions): Promise<RunningServer> {
-  const rooms = new RoomRegistry(games, dataDir ? new RoomStore(join(dataDir, "rooms")) : null);
+  const pushKey = await loadPushKey(dataDir);
+  const rooms = new RoomRegistry(
+    games,
+    dataDir ? new RoomStore(join(dataDir, "rooms")) : null,
+    turnNotifier(pushKey),
+  );
   await rooms.restore();
   const limits = new AddressLimits();
-  const http = createServer(getRequestListener(createApp(webRoot, rooms, limits).fetch));
+  const app = createApp(webRoot, rooms, limits, pushKey.publicKey);
+  const http = createServer(getRequestListener(app.fetch));
   const sockets = attachSockets(http, rooms, limits);
 
   await new Promise<void>((resolve, reject) => {

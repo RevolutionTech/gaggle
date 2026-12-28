@@ -8,7 +8,15 @@ export const savedRoomSchema = z.object({
   hostId: playerIdSchema.nullable(),
   /** The chosen game. Missing from files saved before December 29, 2026. */
   gameId: z.string().optional(),
-  players: z.array(z.object({ id: playerIdSchema, name: z.string(), token: z.string() })),
+  players: z.array(
+    z.object({
+      id: playerIdSchema,
+      name: z.string(),
+      token: z.string(),
+      /** Missing from files saved before there were notifications. */
+      pushEndpoint: z.string().nullable().default(null),
+    }),
+  ),
   match: z
     .object({
       id: z.string(),

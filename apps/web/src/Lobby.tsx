@@ -6,12 +6,15 @@ import { findGame, GameBanner, GameButton, listedGames } from "./GameCard.tsx";
 import { QrCode } from "./QrCode.tsx";
 import type { SeatedProps } from "./RoomScreen.tsx";
 import { StartGame } from "./StartGame.tsx";
+import { TurnNotifications } from "./TurnNotifications.tsx";
+import type { TurnNotificationControls } from "./useTurnNotifications.ts";
 
 interface Props extends SeatedProps {
+  notifications: TurnNotificationControls;
   onReturnToGame(): void;
 }
 
-export function Lobby({ onReturnToGame, ...props }: Props) {
+export function Lobby({ notifications, onReturnToGame, ...props }: Props) {
   const { view, you, online, send } = props;
   const [, navigate] = useLocation();
   const [managing, setManaging] = useState<string | null>(null);
@@ -95,6 +98,8 @@ export function Lobby({ onReturnToGame, ...props }: Props) {
         ) : (
           <p className="text-center">Waiting for {hostName ?? "the host"} to start the game.</p>
         ))}
+
+      <TurnNotifications {...notifications} />
 
       <Button
         variant="secondary"

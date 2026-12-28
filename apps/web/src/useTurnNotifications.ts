@@ -1,0 +1,81 @@
+import type { RoomMessage } from "@gaggle/protocol";
+import { useEffect, useState } from "react";
+import {
+  clearNotifications,
+  currentEndpoint,
+  pushSupport,
+  rememberRoom,
+  turnOffPush,
+  turnOnPush,
+} from "./push.ts";
+
+export interface TurnNotificationControls {
+  status: "on" | "off" | "blocked" | "needs-install" | "none";
+  /** The last attempt to change the setting did not work. */
+  failed: boolean;
+  /** False while a change is under way, or with no connection to tell the server. */
+  canChange: boolean;
+  change(on: boolean): void;
+}
+
+/** Notifies a player when it is their turn. The choice applies to every room on this device. */
+export function useTurnNotifications(
+  online: boolean,
+  send: (message: RoomMessage) => void,
+): TurnNotificationControls {
+  const [on, setOn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const support = pushSupport();
+
+  // Each room has to be told, and telling it again after reconnecting does no harm.
+  useEffect(() => {
+    if (!online) return;
+    let stopped = false;
+    currentEndpoint()
+      .then(async (endpoint) => {
+        if (stopped) return;
+        setOn(endpoint !== null);
+        if (endpoint === null) return;
+        send({ type: "notify", endpoint });
+        await rememberRoom();
+      })
+      // Offline, or the browser refused. The next connection tries again.
+      .catch(() => {});
+    return () => {
+      stopped = true;
+    };
+  }, [online, send]);
+
+  useEffect(() => {
+    const clear = () => {
+      if (document.visibilityState === "visible") clearNotifications().catch(() => {});
+    };
+    clear();
+    document.addEventListener("visibilitychange", clear);
+    return () => document.removeEventListener("visibilitychange", clear);
+  }, []);
+
+  async function change(turnOn: boolean) {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const endpoint = turnOn ? await turnOnPush() : null;
+      if (!turnOn) await turnOffPush();
+      setOn(endpoint !== null);
+      send({ type: "notify", endpoint });
+      if (endpoint !== null) await rememberRoom();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return {
+    status: support === "available" ? (on ? "on" : "off") : support,
+    failed,
+    canChange: online && !busy,
+    change,
+  };
+}

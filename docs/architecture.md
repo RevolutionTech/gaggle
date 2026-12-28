@@ -85,6 +85,26 @@ game's schema and passes it on without sending new views. It keeps up to 128 KB 
 current phase, to catch up anyone who arrives or reloads. Streams are never saved. After a
 restart, the artist's phone sends its whole drawing again.
 
+## Turn notifications
+
+Players can turn on notifications in the lobby. A locked phone suspends the page, so these
+use Web Push: the server asks the browser maker's push service to wake `sw.js`, which shows
+the notification.
+
+- **Who gets one:** a player whom the game has started waiting for, unless one of their
+  pages is on screen. Pages report this with `visible`. A phone that vanishes without
+  reporting it counts as looking until its socket is dropped.
+- **No content is sent**, so push services learn only that something happened. The page
+  saves the room's address on the phone for the notification to open.
+- **The address of a phone** is a secret, saved with its room and deleted with it. The
+  server only calls the push services that browsers use, never any other address.
+- **The server's key** is made on first start and kept in `DATA_DIR`. If it is lost, phones
+  sign up again when they next open a room.
+- **iPhones and iPads** allow this only for sites added to the Home Screen, which is what the
+  web app manifest is for. That copy has its own storage, so it joins as a new device.
+
+A new kind of push service must be added to `pushEndpointSchema`.
+
 ## Surviving a restart
 
 Each room is saved as one JSON file under `DATA_DIR`, within a second of a change and

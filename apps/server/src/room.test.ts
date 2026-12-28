@@ -1,4 +1,4 @@
-import { defineGame } from "@gaggle/game-kit";
+import { defineGame, type Game } from "@gaggle/game-kit";
 import {
   MAX_PLAYERS,
   type NoticeReason,
@@ -60,6 +60,7 @@ const secretsGame = defineGame<
     done: Object.keys(secrets).length,
   }),
   phaseKey: () => "writing",
+  awaiting: (state) => state.waiting,
   removePlayer: (state, player) => ({
     ...state,
     waiting: state.waiting.filter((id) => id !== player),
@@ -455,6 +456,7 @@ const timedGame = defineGame<
   act: (state) => ({ ...state, phase: 2, deadline: null }),
   view: ({ phase }) => ({ phase }),
   phaseKey: (state) => `phase-${state.phase}`,
+  awaiting: (state) => state.players.slice(0, 1),
   removePlayer: (state) => state,
   isOver: (state) => state.phase === 2,
   timer: {
@@ -519,6 +521,7 @@ test("a game that breaks when its time runs out returns the room to its lobby", 
     act: () => null,
     view: () => ({}),
     phaseKey: () => "",
+    awaiting: () => [],
     removePlayer: (state) => state,
     isOver: () => false,
     timer: { deadline: () => 1, expire: (state) => state },
@@ -565,4 +568,109 @@ test("streams are forgotten when the phase changes, and cannot grow without limi
   expect(streamed(bob)).toHaveLength(2);
   vi.advanceTimersByTime(10_000 + TIMER_GRACE_MS);
   expect(streamed(visit(bob.token))).toEqual([]);
+});
+
+/** A room whose players all want notifications. `pushed` lists who was sent one. */
+function startNotifying(game: Game, ...names: string[]) {
+  const pushed: string[] = [];
+  const notifyTurn = vi.fn(async (endpoint: string) => {
+    pushed.push(endpoint);
+    return true;
+  });
+  room = new Room("BCDF", [game], game, () => {}, notifyTurn);
+  const phones = names.map(join);
+  phones.forEach((phone, i) => {
+    room.handle(phone, { type: "notify", endpoint: names[i] ?? null });
+  });
+  return { phones, pushed, notifyTurn };
+}
+
+const look = (phone: Phone, visible: boolean) => room.handle(phone, { type: "visible", visible });
+
+test("notifies those who have to act and are not looking, once for each turn", () => {
+  const { phones, pushed } = startNotifying(secretsGame, "Ann", "Bob", "Cat");
+  const [ann, bob, cat] = phones as [Phone, Phone, Phone];
+  look(bob, false);
+  look(cat, false);
+  start(ann, [ann, bob]);
+  expect(pushed).toEqual(["Bob"]);
+
+  // Nothing that happens during the same turn repeats it.
+  act(ann, "one");
+  room.exit(bob);
+  visit(bob.token);
+  expect(pushed).toEqual(["Bob"]);
+});
+
+test("notifies a player whose phone is gone, but not one with another page on screen", () => {
+  const { phones, pushed } = startNotifying(timedGame, "Ann", "Bob");
+  const [ann, bob] = phones as [Phone, Phone];
+  room.handle(ann, { type: "startGame", playerIds: [idOf(ann), idOf(bob)] });
+  const tab = visit(ann.token);
+  look(ann, false);
+  room.exit(tab);
+  expect(pushed).toEqual([]);
+  room.exit(ann);
+  vi.advanceTimersByTime(10_000 + TIMER_GRACE_MS);
+  expect(pushed).toEqual(["Ann"]);
+});
+
+test("a second visible page stops notifications", () => {
+  const { phones, pushed } = startNotifying(secretsGame, "Ann", "Bob");
+  const [ann, bob] = phones as [Phone, Phone];
+  visit(bob.token);
+  look(bob, false);
+  start(ann, [ann, bob]);
+  expect(pushed).toEqual([]);
+});
+
+test("notifications can be turned off, and stop when the address no longer works", async () => {
+  const { phones, notifyTurn } = startNotifying(secretsGame, "Ann", "Bob");
+  const [ann, bob] = phones as [Phone, Phone];
+  look(ann, false);
+  look(bob, false);
+  room.handle(bob, { type: "notify", endpoint: null });
+  notifyTurn.mockResolvedValue(false);
+  start(ann, [ann, bob]);
+  expect(notifyTurn.mock.calls).toEqual([["Ann"]]);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(room.save().players.map((p) => p.pushEndpoint)).toEqual([null, null]);
+});
+
+test("notification addresses are saved, but never sent to anyone or repeated on restart", () => {
+  const { phones } = startNotifying(secretsGame, "Ann", "Bob");
+  const [ann, bob] = phones as [Phone, Phone];
+  room.handle(ann, { type: "notify", endpoint: "secret-address" });
+  start(ann, [ann, bob]);
+  expect(JSON.stringify([ann.received, bob.received])).not.toContain("secret-address");
+
+  const saved = savedRoomSchema.parse(JSON.parse(JSON.stringify(room.save())));
+  expect(saved.players[0]?.pushEndpoint).toBe("secret-address");
+  const notifyTurn = vi.fn(async () => true);
+  room = Room.restore(saved, [secretsGame], () => {}, notifyTurn);
+  const annAgain = visit(ann.token);
+  expect(notifyTurn).not.toHaveBeenCalled();
+
+  look(annAgain, false);
+  act(annAgain, "one");
+  act(visit(bob.token), "two");
+  start(annAgain, [annAgain, bob]);
+  expect(notifyTurn).toHaveBeenCalledWith("secret-address");
+});
+
+test("rooms saved before there were notifications still open", () => {
+  join("Ann");
+  const saved = room.save();
+  const players = saved.players.map(({ pushEndpoint: _, ...player }) => player);
+  expect(savedRoomSchema.parse({ ...saved, players })).toEqual(saved);
+});
+
+test("a device that loses its seat gets no more notifications for it", () => {
+  const { phones } = startNotifying(secretsGame, "Ann", "Bob");
+  const [ann, bob] = phones as [Phone, Phone];
+  const newPhone = visit("new phone");
+  room.handle(newPhone, { type: "claim", playerId: idOf(bob) });
+  const claimId = ann.view.claims[0]?.id ?? "";
+  room.handle(ann, { type: "resolveClaim", claimId, approve: true });
+  expect(room.save().players[1]).toMatchObject({ token: "new phone", pushEndpoint: null });
 });

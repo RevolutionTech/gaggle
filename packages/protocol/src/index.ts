@@ -5,6 +5,7 @@ import {
   noticeReasonSchema,
   playerIdSchema,
   playerNameSchema,
+  pushEndpointSchema,
   roomCodeSchema,
   roomViewSchema,
   seatTokenSchema,
@@ -59,6 +60,10 @@ const roomMessageSchema = z.discriminatedUnion("type", [
     reset: z.boolean(),
     chunk: z.unknown(),
   }),
+  /** Whether this page is on screen. Assumed true until the client says otherwise. */
+  z.object({ type: z.literal("visible"), visible: z.boolean() }),
+  /** Where to send this player's turn notifications, or null for none. */
+  z.object({ type: z.literal("notify"), endpoint: pushEndpointSchema.nullable() }),
   // Host only:
   z.object({ type: z.literal("chooseGame"), gameId: gameIdSchema }),
   /** Starts the chosen game. */

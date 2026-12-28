@@ -91,6 +91,9 @@ export const surfwords = defineGame<State, Action, View>({
   phaseKey: (state) =>
     state.phase === "place" ? `place-${state.boards.flat().length}` : state.phase,
 
+  awaiting: (state) =>
+    state.phase === "place" ? state.players.filter((_, i) => i === state.turn) : unfinished(state),
+
   removePlayer(state, player) {
     const position = state.players.indexOf(player);
     const players = state.players.filter((id) => id !== player);

@@ -1,5 +1,5 @@
 import { type NoticeReason, type RoomMessage, type RoomView, SOCKET_PATH } from "@gaggle/protocol";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Connection, type ConnectionStatus } from "./connection.ts";
 import { deviceToken } from "./identity.ts";
 import { reloadForUpdate } from "./reloadForUpdate.ts";
@@ -42,12 +42,19 @@ export function useRoom(code: string): RoomState & RoomControls {
     const url = new URL(SOCKET_PATH, location.origin);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
 
+    const isVisible = () => document.visibilityState === "visible";
+    // Lets the server notify players about their turn only while they are not looking.
+    const reportVisible = () => connection.send({ type: "visible", visible: isVisible() });
+
     const connection = new Connection({
       createSocket: () => new WebSocket(url),
       onStatus: (status) => {
         update({ status });
         // Entering again after every reconnect is what restores the player's seat.
-        if (status === "connected") connection.send({ type: "enter", code, token: deviceToken() });
+        if (status === "connected") {
+          connection.send({ type: "enter", code, token: deviceToken() });
+          reportVisible();
+        }
       },
       onMessage: (message) => {
         if (message.type === "room") {
@@ -66,14 +73,16 @@ export function useRoom(code: string): RoomState & RoomControls {
 
     // A phone waking up may hold a socket that died while it slept.
     const onWake = () => {
-      if (document.visibilityState === "visible") connection.checkNow();
+      if (isVisible()) connection.checkNow();
     };
+    document.addEventListener("visibilitychange", reportVisible);
     document.addEventListener("visibilitychange", onWake);
     window.addEventListener("pageshow", onWake);
     window.addEventListener("online", onWake);
 
     connection.start();
     return () => {
+      document.removeEventListener("visibilitychange", reportVisible);
       document.removeEventListener("visibilitychange", onWake);
       window.removeEventListener("pageshow", onWake);
       window.removeEventListener("online", onWake);
@@ -81,12 +90,10 @@ export function useRoom(code: string): RoomState & RoomControls {
     };
   }, [code, streams]);
 
-  return {
-    ...state,
-    streams,
-    send(message) {
-      setState((s) => ({ ...s, notice: null }));
-      connectionRef.current?.send(message);
-    },
-  };
+  const send = useCallback((message: RoomMessage) => {
+    setState((s) => ({ ...s, notice: null }));
+    connectionRef.current?.send(message);
+  }, []);
+
+  return { ...state, streams, send };
 }

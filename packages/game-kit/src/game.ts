@@ -53,6 +53,12 @@ export interface GameRules<State, Action, View> {
    */
   phaseKey(state: State): string;
 
+  /**
+   * The players the game cannot go on without. They are notified if they are not looking.
+   * Leave out moves that anyone may make, such as continuing to the next round.
+   */
+  awaiting(state: State): readonly PlayerId[];
+
   /** A player has left for good. Someone who only disconnects keeps their place. */
   removePlayer(state: State, player: PlayerId, ctx: GameContext): State;
 
@@ -91,6 +97,8 @@ export interface Match {
   readonly isOver: boolean;
   /** Null while nothing is timed, and once the match is over. */
   readonly deadline: number | null;
+  /** Who has to act now. Empty once the match is over. */
+  readonly awaiting: readonly PlayerId[];
   /** Returns false if the action was invalid, late or not allowed. */
   act(player: PlayerId, phaseKey: string, action: unknown): boolean;
   /** Does nothing before the deadline. */
@@ -137,6 +145,9 @@ export function defineGame<State, Action, View>(rules: GameRules<State, Action, 
       },
       get deadline() {
         return deadline();
+      },
+      get awaiting() {
+        return rules.isOver(state) ? [] : rules.awaiting(state);
       },
       act(player, phaseKey, action) {
         if (!isCurrent(player, phaseKey)) return false;

@@ -116,6 +116,8 @@ export const playground = defineGame<State, Action, View>({
 
   phaseKey: (state) => `${state.round}-${state.phase}`,
 
+  awaiting: waitingOn,
+
   removePlayer(state, player, ctx) {
     const next = { ...state, players: state.players.filter((id) => id !== player) };
     if (next.players.length < meta.minPlayers) return { ...next, phase: "over", deadline: null };

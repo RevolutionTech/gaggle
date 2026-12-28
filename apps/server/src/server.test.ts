@@ -5,7 +5,9 @@ import {
   type ClientMessage,
   MAX_CLIENT_MESSAGE_BYTES,
   PROTOCOL_VERSION,
+  PUSH_KEY_PATH,
   parseServerMessage,
+  pushKeyResponseSchema,
   ROOMS_PATH,
 } from "@gaggle/protocol";
 import { afterEach, beforeEach, expect, test } from "vitest";
@@ -60,6 +62,11 @@ const hello: ClientMessage = { type: "hello", protocolVersion: PROTOCOL_VERSION 
 
 test("answers the health check", async () => {
   expect(await (await fetch(url("/healthz"))).text()).toBe("ok");
+});
+
+test("gives browsers its key for notifications", async () => {
+  const response = await fetch(url(PUSH_KEY_PATH));
+  expect(pushKeyResponseSchema.parse(await response.json()).publicKey).toHaveLength(87);
 });
 
 test("serves the page, uncached, for any client-side route", async () => {

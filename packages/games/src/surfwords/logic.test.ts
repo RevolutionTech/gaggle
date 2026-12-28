@@ -224,3 +224,13 @@ test("a saved match continues where it was", () => {
   for (const id of PLAYERS) finish(id, all("sea"));
   expect(view().result?.score).toBe(20);
 });
+
+test("waits for one player to place a word, then for everyone's guesses", () => {
+  expect(match.awaiting).toEqual([turn()]);
+  fill();
+  expect(match.awaiting).toEqual(PLAYERS);
+  finish("ann", all("sea"));
+  expect(match.awaiting).toEqual(["bob", "cat"]);
+  for (const id of ["bob", "cat"]) finish(id, all("sea"));
+  expect(match.awaiting).toEqual([]);
+});

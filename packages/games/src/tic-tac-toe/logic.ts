@@ -41,6 +41,8 @@ export const ticTacToe = defineGame<State, Action, View>({
 
   phaseKey: (state) => `move-${movesMade(state)}`,
 
+  awaiting: (state) => [state.marks[turnOf(state)]],
+
   removePlayer(state, player) {
     const winner = state.marks.X === player ? state.marks.O : state.marks.X;
     return { ...state, result: { type: "forfeit", winner } };

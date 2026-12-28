@@ -1,4 +1,4 @@
-import { ROOMS_PATH, SOCKET_PATH } from "@gaggle/protocol";
+import { PUSH_KEY_PATH, ROOMS_PATH, SOCKET_PATH } from "@gaggle/protocol";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
@@ -22,6 +22,7 @@ export default defineConfig({
     proxy: {
       [SOCKET_PATH]: { target: "ws://localhost:8080", ws: true },
       [ROOMS_PATH]: "http://localhost:8080",
+      [PUSH_KEY_PATH]: "http://localhost:8080",
     },
   },
 });

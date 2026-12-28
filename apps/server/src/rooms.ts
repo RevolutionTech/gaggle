@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import type { Game } from "@gaggle/game-kit";
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from "@gaggle/protocol";
+import type { NotifyTurn } from "./push.ts";
 import { type Peer, Room } from "./room.ts";
 import type { RoomStore } from "./roomStore.ts";
 
@@ -14,6 +15,7 @@ export const SAVE_INTERVAL_MS = 1_000;
 export class RoomRegistry {
   readonly #games: readonly Game[];
   readonly #store: RoomStore | null;
+  readonly #notifyTurn: NotifyTurn | undefined;
   readonly #rooms = new Map<string, Room>();
   readonly #expiry = new Map<Room, NodeJS.Timeout>();
   /** Codes of rooms that were changed or deleted since they were last saved. */
@@ -22,16 +24,22 @@ export class RoomRegistry {
   #saving: Promise<void> = Promise.resolve();
 
   /** Without a store, rooms live only in memory. */
-  constructor(games: readonly Game[], store: RoomStore | null = null) {
+  constructor(games: readonly Game[], store: RoomStore | null = null, notifyTurn?: NotifyTurn) {
     this.#games = games;
     this.#store = store;
+    this.#notifyTurn = notifyTurn;
   }
 
   /** Brings back saved rooms. Call once, before anyone can connect. */
   async restore(): Promise<void> {
     if (!this.#store) return;
     for (const saved of await this.#store.load()) {
-      const room = Room.restore(saved, this.#games, () => this.#changed(saved.code));
+      const room = Room.restore(
+        saved,
+        this.#games,
+        () => this.#changed(saved.code),
+        this.#notifyTurn,
+      );
       this.#rooms.set(room.code, room);
       this.#expireLater(room);
     }
@@ -47,7 +55,7 @@ export class RoomRegistry {
     let code: string;
     do code = randomCode();
     while (this.#rooms.has(code));
-    const room = new Room(code, this.#games, game, () => this.#changed(code));
+    const room = new Room(code, this.#games, game, () => this.#changed(code), this.#notifyTurn);
     this.#rooms.set(code, room);
     this.#expireLater(room);
     this.#changed(code);

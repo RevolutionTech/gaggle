@@ -14,6 +14,18 @@ export const roomCodeSchema = z
 /** A secret made by the player's device. Whoever holds it holds the seat. */
 export const seatTokenSchema = z.string().regex(/^[0-9a-f]{32}$/);
 
+/**
+ * Where a browser's push service accepts notifications for it. The server sends requests to
+ * this address, so only the services that browsers really use are allowed. Treat it as secret.
+ */
+export const pushEndpointSchema = z
+  .url({
+    protocol: /^https$/,
+    hostname:
+      /^(fcm\.googleapis\.com|([\w-]+\.)*(push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com))$/,
+  })
+  .max(2048);
+
 export const playerIdSchema = z.string().min(1).max(64);
 
 export const gameIdSchema = z.string().min(1).max(64);
@@ -59,3 +71,7 @@ export type NoticeReason = z.infer<typeof noticeReasonSchema>;
 export const createRoomRequestSchema = z.object({ gameId: gameIdSchema });
 export const createRoomResponseSchema = z.object({ code: roomCodeSchema });
 export const ROOMS_PATH = "/api/rooms";
+
+/** The server's public key, which browsers need before they accept its notifications. */
+export const pushKeyResponseSchema = z.object({ publicKey: z.string() });
+export const PUSH_KEY_PATH = "/api/push-key";

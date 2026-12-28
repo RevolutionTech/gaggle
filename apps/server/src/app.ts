@@ -1,4 +1,4 @@
-import { createRoomRequestSchema, ROOMS_PATH } from "@gaggle/protocol";
+import { createRoomRequestSchema, PUSH_KEY_PATH, ROOMS_PATH } from "@gaggle/protocol";
 import type { HttpBindings } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
@@ -10,10 +10,16 @@ export function createApp(
   webRoot: string,
   rooms: RoomRegistry,
   limits: AddressLimits,
+  pushKey: string,
 ): Hono<{ Bindings: HttpBindings }> {
   const app = new Hono<{ Bindings: HttpBindings }>();
 
   app.get("/healthz", (c) => c.text("ok"));
+
+  app.get(PUSH_KEY_PATH, (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.json({ publicKey: pushKey });
+  });
 
   app.post(ROOMS_PATH, bodyLimit({ maxSize: 1024 }), async (c) => {
     const { headers, socket } = c.env.incoming;
