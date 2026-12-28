@@ -40,7 +40,7 @@ export function Home() {
           className="h-auto w-36"
         />
         <h1 className="font-extrabold text-5xl tracking-tight">Gaggle</h1>
-        <p className="text-balance text-lg">Party games for people in the same room.</p>
+        <p className="text-balance text-lg">Games for your entire flock</p>
       </header>
 
       <form
