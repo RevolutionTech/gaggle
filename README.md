@@ -4,8 +4,8 @@ Party games for people in the same room, played on everyone's own phone. No
 download, account or shared screen.
 
 **Status:** players can pick a game to start a room, join it by code or QR, and play
-Surfwords, a cooperative word game, or Skipping Rocks, a strategy game for two, while
-others watch. See the [roadmap](docs/roadmap.md).
+Surfwords, a cooperative word game, Skipping Rocks, a strategy game for two, or Around the
+Word, a competitive spelling game, while others watch. See the [roadmap](docs/roadmap.md).
 
 ## Run it
 

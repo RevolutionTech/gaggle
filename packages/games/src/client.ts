@@ -1,4 +1,8 @@
 import { type ClientGame, defineClientGame } from "@gaggle/game-kit/client";
+import { AroundTheWordHelp } from "./around-the-word/help.tsx";
+import { meta as aroundTheWord } from "./around-the-word/shared.ts";
+import aroundTheWordSplash from "./around-the-word/splash.svg";
+import { AroundTheWord } from "./around-the-word/ui.tsx";
 import { PlaygroundHelp } from "./playground/help.tsx";
 import { meta as playground } from "./playground/shared.ts";
 import playgroundSplash from "./playground/splash.svg";
@@ -16,5 +20,6 @@ import { Surfwords } from "./surfwords/ui.tsx";
 export const clientGames: readonly ClientGame[] = [
   defineClientGame(surfwords, surfwordsSplash, Surfwords, SurfwordsHelp),
   defineClientGame(skippingRocks, skippingRocksSplash, SkippingRocks, SkippingRocksHelp),
+  defineClientGame(aroundTheWord, aroundTheWordSplash, AroundTheWord, AroundTheWordHelp),
   defineClientGame(playground, playgroundSplash, Playground, PlaygroundHelp),
 ];

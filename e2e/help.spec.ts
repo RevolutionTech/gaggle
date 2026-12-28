@@ -11,6 +11,7 @@ async function expectFits(page: Page) {
 for (const { id, name } of [
   { id: "surfwords", name: "Surfwords" },
   { id: "skipping-rocks", name: "Skipping Rocks" },
+  { id: "around-the-word", name: "Around the Word" },
   { id: "playground", name: "Playground" },
 ]) {
   test(`help for ${name} opens from the start page, the lobby and the game`, async ({

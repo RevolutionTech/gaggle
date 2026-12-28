@@ -1,0 +1,144 @@
+import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
+import { type Tile, travel } from "../packages/games/src/around-the-word/shared.ts";
+import { join, phone, startRoom } from "./helpers.ts";
+
+const GAME = "Around the Word";
+const heading = (page: Page) =>
+  page.getByRole("heading", { name: /turn$|sets? off$|wins?!$|tie$/ });
+const tile = (page: Page, letter: string) =>
+  page.getByRole("button", { name: new RegExp(`^${letter}(, locked)?$`) });
+const tiles = (page: Page | Locator) => page.getByRole("button", { name: /^[A-Z](, locked)?$/ });
+
+async function room(browser: Browser, ...guests: string[]): Promise<Page[]> {
+  const ann = await phone(browser);
+  const code = await startRoom(ann, "Ann", GAME);
+  const pages = [ann];
+  for (const name of guests) {
+    const page = await phone(browser);
+    await page.goto(`/${code}`);
+    await join(page, name);
+    pages.push(page);
+  }
+  return pages;
+}
+
+async function type(page: Page, word: string) {
+  for (const letter of word.toUpperCase()) await tile(page, letter).click();
+}
+
+const go = (page: Page) => page.getByRole("button", { name: /^Go/ });
+
+/** The page of whoever's turn it is. */
+async function current(pages: Page[]): Promise<Page> {
+  await expect(heading(pages[0] as Page)).toContainText("turn");
+  for (const page of pages) {
+    if ((await heading(page).textContent()) === "Your turn") return page;
+  }
+  throw new Error("Nobody's turn");
+}
+
+async function expectFits(page: Page) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+}
+
+const WORDS =
+  "quiz jumped whack glove years fox banana vexing zebra night mixture kayak wizard oxygen backup average revive quoted squeezed exotic jejune pizzazz keepsake civic minimum hallelujah maximum taxation wigwam effigy pajamas voodoo cherub hothead kinks bubbles queue".split(
+    " ",
+  );
+
+/** Reads the board, and picks the word that locks the most, so that the game ends soon. */
+async function bestWord(page: Page): Promise<string> {
+  const countries = await page.getByRole("region", { name: /^(?!Your word)/ }).all();
+  const board: Tile[] = [];
+  for (const [home, country] of countries.entries()) {
+    const labels = await tiles(country).evaluateAll((all) => all.map((e) => e.ariaLabel ?? ""));
+    for (const label of labels) {
+      board.push({ letter: label.charAt(0).toLowerCase(), home, locked: label.includes("locked") });
+    }
+  }
+  // A player's own country comes first. Claiming counts for less, or two players could take
+  // the same tiles from each other for ever.
+  const worth = (word: string) =>
+    travel(board, 0, word).reduce(
+      (sum, { effect }) => sum + (effect === "lock" ? 2 : effect === "claim" ? 1 : 0),
+      0,
+    );
+  return WORDS.toSorted((a, b) => worth(b) - worth(a))[0] as string;
+}
+
+test("two play a full game while a third watches, then rematch", async ({ browser }) => {
+  test.slow();
+  const pages = await room(browser, "Bob");
+  const [ann] = pages as [Page];
+  await ann.getByRole("button", { name: `Start ${GAME}` }).click();
+  await expect(heading(ann)).toBeVisible();
+  const cat = await phone(browser);
+  await cat.goto(ann.url());
+  await cat.getByLabel("Your name").fill("Cat");
+  await cat.getByRole("button", { name: "Join", exact: true }).click();
+  pages.push(cat);
+  // Skips the replay of each word, which would take minutes over a whole game.
+  for (const page of pages) await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(cat.getByText("You're watching.")).toBeVisible();
+  await expect(tiles(cat)).toHaveCount(26);
+  await expect(tiles(cat).first()).toBeDisabled();
+
+  const again = ann.getByRole("button", { name: "Play again" });
+  while (!(await again.isVisible())) {
+    const page = await current(pages.slice(0, 2));
+    await type(page, await bestWord(page));
+    await go(page).click();
+    await expect(heading(page)).not.toHaveText("Your turn");
+    await expect(heading(cat)).toHaveText(/turn$|wins!$|tie$/);
+    // The room adds the button in the same update as the result.
+    if (!(await heading(page).textContent())?.endsWith("turn")) await expect(again).toBeVisible();
+  }
+  await expect(heading(cat)).toHaveText(/wins!|tie/);
+
+  await again.click();
+  for (const page of pages) await expect(heading(page)).toContainText("turn");
+});
+
+test("a wrong word can be fixed, and a word is replayed and stamped", async ({ browser }) => {
+  const pages = await room(browser, "Bob");
+  const [ann, bob] = pages as [Page, Page];
+  await ann.getByRole("button", { name: `Start ${GAME}` }).click();
+  const page = await current(pages);
+  const other = page === ann ? bob : ann;
+
+  await type(page, "taxx");
+  await go(page).click();
+  for (const each of pages) {
+    await expect(each.getByText("“TAXX” isn't in the word list.")).toBeVisible();
+  }
+  await expect(go(page)).toBeDisabled();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await type(page, "i");
+  await go(page).click();
+  await expect(heading(other)).toHaveText(/^(Ann|Bob) sets off$/);
+  await expect(heading(other)).toHaveText("Your turn");
+  await expect(other.getByText(/^(Ann|Bob) spelled TAXI for \d points?\.$/)).toBeVisible();
+
+  await other.getByRole("button", { name: /^Passport of (Ann|Bob): [1-4] stamp/ }).click();
+  await expect(other.getByText("No stamps yet")).toBeHidden();
+
+  // A reload returns to the same turn without replaying it.
+  await other.reload();
+  await expect(heading(other)).toHaveText("Your turn");
+});
+
+test("the world fits a narrow phone with a full table", async ({ browser }) => {
+  const pages = await room(browser, "W".repeat(16), "Cat", "Dan", "Eve", "Fay");
+  for (const page of pages) await page.setViewportSize({ width: 360, height: 640 });
+  await (pages[0] as Page).getByRole("button", { name: `Start ${GAME}` }).click();
+  const page = await current(pages);
+  await expect(tiles(page)).toHaveCount(26);
+  await type(page, "internationalization");
+  await expectFits(page);
+  await go(page).click();
+  await expect(heading(page)).toHaveText("You set off");
+  await expectFits(page);
+});

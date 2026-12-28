@@ -1,0 +1,369 @@
+import type { GameUiProps } from "@gaggle/game-kit/client";
+import { Button, Countdown, useTimeUp } from "@gaggle/game-kit/ui";
+import { useEffect, useState } from "react";
+import { KindIcon, Lock, PassportCover } from "./art.tsx";
+import { attractionAt } from "./countries.ts";
+import {
+  type Action,
+  type Effect,
+  MAX_WORD,
+  STEP_MS,
+  type Stamp,
+  type Step,
+  scoreOf,
+  stamped,
+  type Tile,
+  travel,
+  type View,
+} from "./shared.ts";
+
+type Props = GameUiProps<View, Action>;
+
+export function AroundTheWord({ view, you, players, online, endsAt, act }: Props) {
+  const replayed = useReplay(view);
+  // A word belongs to one turn, so the next turn starts empty.
+  const [draft, setDraft] = useState({ turns: view.turns, word: "" });
+
+  const { countries, last, result, turn } = view;
+  const isReplaying = replayed !== null;
+  const yourSeat = you === null ? null : view.players.indexOf(you);
+  const yourTurn = turn !== null && turn === yourSeat;
+  const canSpell = yourTurn && online && !isReplaying;
+  const word = yourTurn && draft.turns === view.turns ? draft.word : "";
+  const setWord = (next: string) => setDraft({ turns: view.turns, word: next });
+  const steps = yourTurn ? travel(view.tiles, turn, word) : [];
+  const tiles = isReplaying && last ? last.before : view.tiles;
+  const step = isReplaying ? last?.steps[replayed] : undefined;
+
+  useTimeUp(yourTurn ? endsAt : null, () => {
+    if (word && word !== view.rejected) act({ word });
+  });
+
+  const nameOf = (seat: number) =>
+    players.find((p) => p.id === view.players[seat])?.name ?? "Someone";
+  const who = (seat: number) => (seat === yourSeat ? "You" : nameOf(seat));
+
+  // Your own country comes first, then the others in turn order, and then the empty one.
+  const seats = [...view.players.keys()];
+  const from = Math.max(yourSeat ?? 0, 0);
+  const homes = [...seats.slice(from), ...seats.slice(0, from), seats.length];
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div
+        className={`flex min-h-28 flex-col items-center justify-center gap-1 bg-white text-center ${isReplaying ? "sticky top-0 z-10 border-navy border-b-2 py-2" : ""}`}
+      >
+        <div aria-live="polite">
+          <h2 className="font-extrabold text-3xl">{headline()}</h2>
+          {step && last ? (
+            <Journey steps={last.steps} at={replayed ?? 0} />
+          ) : (
+            <p className="font-medium">{note()}</p>
+          )}
+          {step && <p>{describe(step)}</p>}
+        </div>
+        {!isReplaying && turn !== null && (
+          <div className="flex items-center gap-2">
+            {endsAt !== null && <Countdown endsAt={endsAt} />}
+            {view.lastRound && (
+              <strong className="rounded-lg bg-yellow px-3 py-1">Last round</strong>
+            )}
+          </div>
+        )}
+      </div>
+
+      {homes.map((home) => (
+        <Country
+          key={home}
+          name={countries[home] ?? ""}
+          owner={home < seats.length ? ownerOf(home) : null}
+          tiles={tiles.filter((tile) => tile.home === home)}
+          score={home < seats.length ? scoreOf(tiles, home).total : null}
+          stamps={stampsOf(home)}
+          countries={countries}
+          active={!isReplaying && turn === home}
+          word={word}
+          step={step}
+          disabled={!canSpell || word.length >= MAX_WORD}
+          onTap={(letter) => setWord(word + letter)}
+        />
+      ))}
+
+      {yourTurn && !isReplaying && (
+        <section
+          aria-label="Your word"
+          className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-2 border-navy border-t-2 bg-white px-1 py-2"
+        >
+          <div className="flex min-h-11 items-center justify-center">
+            {word ? <Journey steps={steps} /> : <p>Tap letters to spell a word.</p>}
+          </div>
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              aria-label="Delete the last letter"
+              disabled={!canSpell || !word}
+              onClick={() => setWord(word.slice(0, -1))}
+            >
+              Delete
+            </Button>
+            <Button
+              className="flex-1"
+              disabled={!canSpell || !word || word === view.rejected}
+              onClick={() => act({ word })}
+            >
+              {word ? `Go for +${stamped(steps).length}` : "Go"}
+            </Button>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+
+  /** Leaves out the stamps that the replay has not reached. */
+  function stampsOf(seat: number): readonly Stamp[] {
+    const stamps = view.stamps[seat] ?? [];
+    if (!isReplaying || last?.seat !== seat) return stamps;
+    return stamps.slice(0, stamps.length - stamped(last.steps.slice(replayed + 1)).length);
+  }
+
+  function ownerOf(seat: number): string {
+    if (view.left.includes(seat)) return `${nameOf(seat)} (left)`;
+    return seat === yourSeat ? `${nameOf(seat)} (you)` : nameOf(seat);
+  }
+
+  function headline(): string {
+    if (isReplaying && last) {
+      return last.seat === yourSeat ? "You set off" : `${nameOf(last.seat)} sets off`;
+    }
+    if (result) {
+      const [first] = result.winners;
+      if (result.winners.length > 1) return `${list(result.winners.map(who))} tie`;
+      return first === yourSeat ? "You win!" : `${nameOf(first ?? 0)} wins!`;
+    }
+    if (turn === null) return "";
+    return yourTurn ? "Your turn" : `${nameOf(turn)}'s turn`;
+  }
+
+  function note(): string {
+    if (result?.forfeit) return "Everyone else left.";
+    if (view.rejected) return `“${view.rejected.toUpperCase()}” isn't in the word list.`;
+    if (!last) return "";
+    if (last.word === null) return `${who(last.seat)} ran out of time.`;
+    const points = stamped(last.steps).length;
+    return `${who(last.seat)} spelled ${last.word.toUpperCase()} for ${points} ${points === 1 ? "point" : "points"}.`;
+  }
+
+  function describe({ letter, home, effect }: Step): string {
+    const country = countries[home] ?? "";
+    if (effect === "stay") return `Still in ${country}`;
+    if (effect === "blocked") return `${country}: already locked`;
+    const { name } = attractionAt(country, letter);
+    return `${name}, ${country}: ${effect === "claim" ? "claimed" : "locked"}!`;
+  }
+}
+
+const list = (names: readonly string[]) =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+
+/** Steps through each new word. Returns the current letter's position, or null when done. */
+function useReplay({ turns, last }: View): number | null {
+  const [played, setPlayed] = useState({ turns, steps: Infinity });
+  const done = played.turns === turns ? played.steps : 0;
+  const isReplaying =
+    last !== null &&
+    done < last.steps.length &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  useEffect(() => {
+    if (!isReplaying) return;
+    const timer = setTimeout(() => setPlayed({ turns, steps: done + 1 }), STEP_MS);
+    return () => clearTimeout(timer);
+  }, [isReplaying, turns, done]);
+
+  return isReplaying ? done : null;
+}
+
+const MARKS: Record<Effect, string> = {
+  claim: "claims it",
+  lock: "locks it",
+  blocked: "already locked",
+  stay: "same country",
+};
+
+/** A word, with what each letter does underneath. `at` points out one letter. */
+function Journey({ steps, at }: { steps: readonly Step[]; at?: number }) {
+  return (
+    <ol className="flex flex-wrap justify-center gap-1">
+      {steps.map(({ letter, effect }, i) => (
+        <li
+          // biome-ignore lint/suspicious/noArrayIndexKey: letters repeat, and never move
+          key={i}
+          aria-label={`${letter.toUpperCase()}: ${MARKS[effect]}`}
+          className={`flex h-11 w-7 flex-col items-center rounded-md border-2 ${i === at ? "border-navy" : "border-transparent"} ${effect === "claim" ? "bg-yellow" : effect === "lock" ? "bg-teal" : ""}`}
+        >
+          <span className="font-extrabold text-lg uppercase leading-6">{letter}</span>
+          <span aria-hidden="true" className="flex h-4 items-center font-bold text-sm leading-4">
+            {effect === "claim" ? "+1" : effect === "lock" ? <Lock className="size-3.5" /> : "·"}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Country({
+  name,
+  owner,
+  tiles,
+  score,
+  stamps,
+  countries,
+  active,
+  word,
+  step,
+  disabled,
+  onTap,
+}: {
+  name: string;
+  /** Null for the country where nobody lives. */
+  owner: string | null;
+  tiles: readonly Tile[];
+  score: number | null;
+  stamps: readonly Stamp[];
+  countries: readonly string[];
+  active: boolean;
+  word: string;
+  /** The letter being replayed. */
+  step: Step | undefined;
+  disabled: boolean;
+  onTap(letter: string): void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const locked = tiles.filter((tile) => tile.locked);
+  const row = (some: readonly Tile[]) =>
+    some.map((tile) => (
+      <TileButton
+        key={tile.letter}
+        tile={tile}
+        country={name}
+        used={word.includes(tile.letter)}
+        effect={step?.letter === tile.letter ? step.effect : null}
+        disabled={disabled}
+        onTap={() => onTap(tile.letter)}
+      />
+    ));
+
+  return (
+    <section
+      aria-label={owner === null ? name : `${name}, ${owner}`}
+      className={`flex flex-col gap-2 rounded-xl border-2 border-navy px-2.5 py-2 ${active ? "bg-yellow/30" : owner === null ? "border-dashed" : ""}`}
+    >
+      <div className="flex items-center gap-2">
+        <h3 className="min-w-0 flex-1 truncate">
+          <strong>{name}</strong> · {owner ?? "nobody lives here"}
+        </h3>
+        {score !== null && (
+          <span className="shrink-0">
+            <strong className="font-extrabold text-xl">{score}</strong>{" "}
+            {score === 1 ? "point" : "points"}
+          </span>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {row(tiles.filter((tile) => !tile.locked))}
+        {tiles.length === locked.length && <p className="py-2">No unlocked tiles</p>}
+      </div>
+      {owner !== null && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            aria-expanded={isOpen}
+            aria-label={`Passport of ${owner}: ${stamps.length} ${stamps.length === 1 ? "stamp" : "stamps"}`}
+            onClick={() => setIsOpen(!isOpen)}
+            className="flex min-h-11 items-center gap-1.5 rounded-lg pr-2 font-bold underline"
+          >
+            <PassportCover className="h-10" />
+            {stamps.length}
+          </button>
+          {row(locked)}
+        </div>
+      )}
+      {isOpen && (
+        <ul className="grid grid-cols-2 gap-2 rounded-lg bg-teal/15 p-2">
+          {stamps.length === 0 && <li className="col-span-2 text-center">No stamps yet</li>}
+          {stamps.map((stamp, i) => (
+            <StampMark
+              // biome-ignore lint/suspicious/noArrayIndexKey: stamps are only ever added
+              key={i}
+              letter={stamp.letter}
+              country={countries[stamp.home] ?? ""}
+              tilt={(i % 3) - 1}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** A letter on one side and a stamp on the other, which shows as a journey lands on it. */
+function TileButton({
+  tile: { letter, locked },
+  country,
+  used,
+  effect,
+  disabled,
+  onTap,
+}: {
+  tile: Tile;
+  country: string;
+  used: boolean;
+  effect: Effect | null;
+  disabled: boolean;
+  onTap(): void;
+}) {
+  const flipped = effect === "claim" || effect === "lock";
+  const side =
+    "absolute inset-0 flex items-center justify-center rounded-lg border-2 border-navy backface-hidden";
+  return (
+    <button
+      type="button"
+      aria-label={`${letter.toUpperCase()}${locked ? ", locked" : ""}`}
+      disabled={disabled}
+      onClick={onTap}
+      className={`size-11 rounded-lg ${effect ? "ring-4 ring-coral" : used ? "ring-4 ring-yellow" : ""}`}
+    >
+      <span
+        className={`relative block size-full transition-transform duration-300 transform-3d motion-reduce:transition-none ${flipped ? "rotate-y-180" : ""}`}
+      >
+        <span
+          className={`${side} font-extrabold text-2xl uppercase ${locked ? "bg-teal" : "bg-white"}`}
+        >
+          {letter}
+          {locked && <Lock className="absolute right-0.5 bottom-0.5 size-3" />}
+        </span>
+        <span className={`${side} rotate-y-180 bg-white text-coral-deep`}>
+          <KindIcon kind={attractionAt(country, letter).kind} className="size-8" />
+        </span>
+      </span>
+    </button>
+  );
+}
+
+const TILTS = ["-rotate-3", "", "rotate-3"];
+
+function StampMark({ letter, country, tilt }: { letter: string; country: string; tilt: number }) {
+  const { name, kind } = attractionAt(country, letter);
+  return (
+    <li
+      className={`flex flex-col items-center rounded-lg border-2 border-coral-deep border-dashed bg-white p-1 text-center text-coral-deep text-xs ${TILTS[tilt + 1]}`}
+    >
+      <span className="flex items-center gap-1 font-extrabold text-lg uppercase leading-none">
+        <KindIcon kind={kind} className="size-8" />
+        {letter}
+      </span>
+      <span className="font-bold">{name}</span>
+      <span>{country}</span>
+    </li>
+  );
+}

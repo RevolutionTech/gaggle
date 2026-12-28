@@ -23,6 +23,9 @@
 8. **Skipping Rocks** (code complete, needs testing on real phones): a competitive game for two.
    Players skip stones across a pond of double-sided cards to collect matching ones.
    _Done when two people finish a game on their own phones and want another._
+9. **Around the Word** (code complete, needs testing on real phones): a competitive spelling
+   game. Players spell words that hop between countries to claim and lock letter tiles.
+   _Done when a group finishes a game on their own phones and wants another._
 
 ## Not planned
 

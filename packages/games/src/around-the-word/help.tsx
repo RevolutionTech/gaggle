@@ -1,0 +1,61 @@
+import { HelpExample, HelpIntro, HelpSection } from "@gaggle/game-kit/ui";
+import { Lock } from "./art.tsx";
+import { CLAIMED_POINTS, LOCKED_POINTS, TURN_SECONDS } from "./shared.ts";
+
+export function AroundTheWordHelp() {
+  return (
+    <>
+      <HelpIntro>
+        The alphabet is scattered around the world. Spell words that hop from country to country,
+        and collect a tile each time you cross a border.
+      </HelpIntro>
+      <HelpSection title="The world">
+        <li>There is one tile for each letter, dealt out evenly between the players.</li>
+        <li>
+          Everyone has a passport from a different country, and the tiles in front of you are in
+          your country.
+        </li>
+        <li>The tiles left over are in one more country, where nobody lives.</li>
+      </HelpSection>
+      <HelpSection title="On your turn">
+        <li>
+          Spell any word by tapping its letters, wherever they are. You have {TURN_SECONDS} seconds,
+          and can use a letter more than once.
+        </li>
+        <li>
+          Your word is a journey from tile to tile. Each time you cross into a country, starting
+          with the first letter, stamp your passport with the tile you land on.
+        </li>
+        <li>
+          <strong>Claim:</strong> if the tile wasn't yours, it is now.
+        </li>
+        <li>
+          <strong>Lock:</strong> if it was yours already, lock it <Lock className="inline size-4" />
+          . Nobody can take a locked tile, but everyone can still spell with it.
+        </li>
+        <li>Letters that stay in the same country do nothing, and nor do tiles already locked.</li>
+        <li>
+          Tiles move when the word is finished. Landing on the same tile twice in one word claims it
+          and then locks it.
+        </li>
+      </HelpSection>
+      <HelpSection title="End and score">
+        <li>
+          When a player has no unlocked tiles left, finish the round so that everyone has had the
+          same number of turns.
+        </li>
+        <li>
+          Score {CLAIMED_POINTS} point for each unlocked tile in your country, including those you
+          started with, and {LOCKED_POINTS} for each locked one. The most points wins.
+        </li>
+      </HelpSection>
+      <HelpExample>
+        <p>You have T. Bob has A and I. X is in the country where nobody lives.</p>
+        <p>
+          You spell TAXI. You start at your own T, so you lock it. You cross to Bob's country and
+          claim A, then claim X, then cross back to Bob's and claim I. That's 4 more points.
+        </p>
+      </HelpExample>
+    </>
+  );
+}
