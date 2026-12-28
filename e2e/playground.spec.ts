@@ -55,21 +55,6 @@ test("the playground is listed only with ?labs", async ({ browser }) => {
   await expect(page.getByRole("button", { name: "Playground" })).toBeVisible();
 });
 
-test("the host changes the game for everyone", async ({ browser }) => {
-  const [ann, bob] = [await phone(browser), await phone(browser)];
-  await ann.goto("/?labs");
-  const code = await startRoom(ann, "Ann");
-  await bob.goto(`/${code}`);
-  await expect(bob.getByText("Skipping Stones")).toBeVisible();
-  await join(bob, "Bob");
-  await expect(bob.getByRole("button", { name: "Change game" })).toBeHidden();
-
-  await ann.getByRole("button", { name: "Change game" }).click();
-  await ann.getByRole("button", { name: "Playground" }).click();
-  await expect(bob.getByText("Playground")).toBeVisible();
-  await expect(ann.getByRole("button", { name: "Start Playground" })).toBeEnabled();
-});
-
 test("a drawing appears live and survives reloads and the lobby", async ({ browser }) => {
   const [artist, guesser] = await startPlayground(await phone(browser), await phone(browser));
   await expect(artist.getByRole("timer")).toBeVisible();

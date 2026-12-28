@@ -40,7 +40,7 @@ export function GameButton({
   );
 }
 
-/** Shows which game the room has chosen. */
+/** Shows which game a room plays. */
 export function GameBanner({ game }: { game: ClientGame }) {
   return (
     <div className={FRAME}>

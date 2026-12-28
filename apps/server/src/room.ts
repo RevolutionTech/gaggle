@@ -77,12 +77,11 @@ export class Room {
   #hostTimer: NodeJS.Timeout | undefined;
   #matchTimer: NodeJS.Timeout | undefined;
   #noTimeoutBefore = 0;
-  readonly #games: readonly Game[];
   /** Kept after it ends, so everyone can see the result until the host moves on. */
   #current: CurrentMatch | null = null;
 
-  /** The host's choice for the next match. */
-  #game: Game;
+  /** What every match in this room plays. */
+  readonly #game: Game;
   /** Called after every change that is worth saving. */
   readonly #onChange: () => void;
   readonly #notifyTurn: NotifyTurn;
@@ -91,13 +90,11 @@ export class Room {
 
   constructor(
     code: string,
-    games: readonly Game[],
     game: Game,
     onChange: () => void = () => {},
     notifyTurn: NotifyTurn = async () => true,
   ) {
     this.code = code;
-    this.#games = games;
     this.#game = game;
     this.#onChange = onChange;
     this.#notifyTurn = notifyTurn;
@@ -112,10 +109,10 @@ export class Room {
   ): Room {
     const { match } = saved;
     const chosenId = saved.gameId ?? match?.gameId;
-    // The chosen game may have been withdrawn since.
+    // The game may have been withdrawn since.
     const chosen = games.find((g) => g.meta.id === chosenId) ?? games[0];
     if (!chosen) throw new Error("There are no games");
-    const room = new Room(saved.code, games, chosen, onChange, notifyTurn);
+    const room = new Room(saved.code, chosen, onChange, notifyTurn);
     room.#players = saved.players.map((player) => ({ ...player, awaySince: Date.now() }));
     room.#hostId = saved.hostId;
     const game = games.find((g) => g.meta.id === match?.gameId);
@@ -234,11 +231,6 @@ export class Room {
   ): void {
     if (message.type === "resolveClaim") {
       this.#resolveClaim(message.claimId, message.approve);
-      return;
-    }
-    if (message.type === "chooseGame") {
-      const game = this.#games.find((g) => g.meta.id === message.gameId);
-      if (game && !this.#current) this.#game = game;
       return;
     }
     if (message.type === "startGame") {

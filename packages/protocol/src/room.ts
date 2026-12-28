@@ -52,7 +52,7 @@ export const roomViewSchema = z.object({
   /** The viewer's own seat, or null if they have not joined. */
   you: playerIdSchema.nullable(),
   hostId: playerIdSchema.nullable(),
-  /** The game that the host has chosen, which may not have started. */
+  /** The game this room was created for, which may not have started. */
   gameId: gameIdSchema,
   /** In the order they joined. */
   players: z.array(z.object({ id: playerIdSchema, name: z.string(), connected: z.boolean() })),

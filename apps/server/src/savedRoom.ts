@@ -6,7 +6,7 @@ export const savedRoomSchema = z.object({
   version: z.literal(1),
   code: roomCodeSchema,
   hostId: playerIdSchema.nullable(),
-  /** The chosen game. Missing from files saved before December 29, 2026. */
+  /** The game this room plays. Missing from files saved before December 29, 2026. */
   gameId: z.string().optional(),
   players: z.array(
     z.object({

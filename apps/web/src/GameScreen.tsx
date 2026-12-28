@@ -93,7 +93,7 @@ export function GameScreen({
               disabled={!online}
               onClick={() => send({ type: "endGame" })}
             >
-              Change game or players
+              Change players
             </Button>
           </div>
         ) : (

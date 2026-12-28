@@ -3,7 +3,7 @@ import { useState } from "react";
 import { findGame } from "./GameCard.tsx";
 import type { SeatedProps } from "./RoomScreen.tsx";
 
-/** Lets the host start the chosen game, and pick who plays when not everyone can. */
+/** Lets the host start the game, and pick who plays when not everyone can. */
 export function StartGame(props: SeatedProps) {
   const { view, online, send } = props;
   const [choosing, setChoosing] = useState(false);

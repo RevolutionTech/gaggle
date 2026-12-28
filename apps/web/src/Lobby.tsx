@@ -2,7 +2,7 @@ import { Button } from "@gaggle/game-kit/ui";
 import { MAX_PLAYERS } from "@gaggle/protocol";
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { findGame, GameBanner, GameButton, listedGames } from "./GameCard.tsx";
+import { findGame, GameBanner } from "./GameCard.tsx";
 import { HelpButton } from "./Help.tsx";
 import { QrCode } from "./QrCode.tsx";
 import type { SeatedProps } from "./RoomScreen.tsx";
@@ -36,7 +36,7 @@ export function Lobby({ notifications, onReturnToGame, ...props }: Props) {
         </div>
       )}
 
-      <ChosenGame {...props} canChange={isHost && !view.match} />
+      <ChosenGame gameId={view.gameId} />
       <Invite code={view.code} />
 
       <section className="flex flex-col gap-2">
@@ -96,7 +96,7 @@ export function Lobby({ notifications, onReturnToGame, ...props }: Props) {
 
       {!view.match &&
         (isHost ? (
-          <StartGame key={view.gameId} {...props} />
+          <StartGame {...props} />
         ) : (
           <p className="text-center">Waiting for {hostName ?? "the host"} to start the game.</p>
         ))}
@@ -118,32 +118,8 @@ export function Lobby({ notifications, onReturnToGame, ...props }: Props) {
   );
 }
 
-function ChosenGame({ view, online, send, canChange }: SeatedProps & { canChange: boolean }) {
-  const [changing, setChanging] = useState(false);
-  const game = findGame(view.gameId);
-  const others = listedGames().filter((g) => g !== game);
-
-  if (canChange && changing) {
-    return (
-      <section className="flex flex-col gap-3">
-        <h2 className="font-bold text-xl">Change game</h2>
-        {others.map((other) => (
-          <GameButton
-            key={other.meta.id}
-            game={other}
-            disabled={!online}
-            onClick={() => {
-              send({ type: "chooseGame", gameId: other.meta.id });
-              setChanging(false);
-            }}
-          />
-        ))}
-        <Button variant="secondary" onClick={() => setChanging(false)}>
-          Keep {game.meta.name}
-        </Button>
-      </section>
-    );
-  }
+function ChosenGame({ gameId }: { gameId: string }) {
+  const game = findGame(gameId);
   return (
     <section className="flex flex-col gap-3">
       <GameBanner game={game} />
@@ -151,11 +127,6 @@ function ChosenGame({ view, online, send, canChange }: SeatedProps & { canChange
       <div className="flex justify-center empty:hidden">
         <HelpButton game={game} label="How to play" />
       </div>
-      {canChange && others.length > 0 && (
-        <Button variant="secondary" onClick={() => setChanging(true)}>
-          Change game
-        </Button>
-      )}
     </section>
   );
 }

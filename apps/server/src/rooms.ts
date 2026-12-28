@@ -55,7 +55,7 @@ export class RoomRegistry {
     let code: string;
     do code = randomCode();
     while (this.#rooms.has(code));
-    const room = new Room(code, this.#games, game, () => this.#changed(code), this.#notifyTurn);
+    const room = new Room(code, game, () => this.#changed(code), this.#notifyTurn);
     this.#rooms.set(code, room);
     this.#expireLater(room);
     this.#changed(code);

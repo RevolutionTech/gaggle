@@ -99,7 +99,7 @@ const names = (phone: Phone) => phone.view.players.map((p) => p.name);
 
 beforeEach(() => {
   vi.useFakeTimers();
-  room = new Room("BCDF", [secretsGame], secretsGame);
+  room = new Room("BCDF", secretsGame);
 });
 afterEach(() => vi.useRealTimers());
 
@@ -329,23 +329,14 @@ test("only the host starts a game, and only with enough connected players", () =
   expect(ann.view.match).toBeNull();
 });
 
-test("only the host changes the game, and not during a match", () => {
+test("a restored room keeps its game, unless that was withdrawn", () => {
   const other = { ...secretsGame, meta: { ...secretsGame.meta, id: "other" } };
-  room = new Room("BCDF", [secretsGame, other], secretsGame);
+  room = new Room("BCDF", other);
   const [ann, bob] = [join("Ann"), join("Bob")];
-  room.handle(bob, { type: "chooseGame", gameId: "other" });
-  room.handle(ann, { type: "chooseGame", gameId: "nope" });
-  expect(bob.view.gameId).toBe("secrets");
-  room.handle(ann, { type: "chooseGame", gameId: "other" });
-  expect(bob.view.gameId).toBe("other");
-
   start(ann, [ann, bob]);
   expect(bob.view.match?.gameId).toBe("other");
-  room.handle(ann, { type: "chooseGame", gameId: "secrets" });
-  expect(bob.view.gameId).toBe("other");
   reload([secretsGame, other]);
   expect(visit(ann.token).view.gameId).toBe("other");
-  // As when a game is withdrawn.
   reload([secretsGame]);
   expect(visit(ann.token).view).toMatchObject({ gameId: "secrets", match: null });
 });
@@ -477,7 +468,7 @@ const timedGame = defineGame<
 });
 
 function startTimed(...names: string[]): Phone[] {
-  room = new Room("BCDF", [timedGame], timedGame);
+  room = new Room("BCDF", timedGame);
   const phones = names.map(join);
   const [ann, bob] = phones as [Phone, Phone];
   room.handle(ann, { type: "startGame", playerIds: [idOf(ann), idOf(bob)] });
@@ -533,7 +524,7 @@ test("a game that breaks when its time runs out returns the room to its lobby", 
     isOver: () => false,
     timer: { deadline: () => 1, expire: (state) => state },
   });
-  room = new Room("BCDF", [stuck], stuck);
+  room = new Room("BCDF", stuck);
   const [ann, bob] = [join("Ann"), join("Bob")];
   room.handle(ann, { type: "startGame", playerIds: [idOf(ann), idOf(bob)] });
   expect(ann.view.match).not.toBeNull();
@@ -584,7 +575,7 @@ function startNotifying(game: Game, ...names: string[]) {
     pushed.push(endpoint);
     return true;
   });
-  room = new Room("BCDF", [game], game, () => {}, notifyTurn);
+  room = new Room("BCDF", game, () => {}, notifyTurn);
   const phones = names.map(join);
   phones.forEach((phone, i) => {
     room.handle(phone, { type: "notify", endpoint: names[i] ?? null });

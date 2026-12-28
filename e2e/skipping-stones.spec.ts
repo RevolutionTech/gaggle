@@ -113,7 +113,7 @@ test("leaving forfeits, and the host can open the room during a game", async ({ 
   await expect(headline(ann)).toHaveText("You win!");
   await expect(ann.getByText("Bob left.")).toBeVisible();
   await expect(ann.getByRole("button", { name: "Play again" })).toBeHidden();
-  await ann.getByRole("button", { name: "Change game or players" }).click();
+  await ann.getByRole("button", { name: "Change players" }).click();
   await expect(ann.getByRole("button", { name: "Needs 1 more player" })).toBeDisabled();
 });
 

@@ -25,8 +25,8 @@ sockets that send no `hello` within 10 seconds, and sockets opened by other site
 
 ## Rooms
 
-Creating a room means choosing its first game. The room remembers the choice and shows it
-to everyone, and the host can change it whenever no match is open.
+Creating a room means choosing its game, which never changes. To play something else, people
+create another room.
 
 `POST /api/rooms` creates an empty room and returns its code. The page for a room,
 `/:code`, then opens a socket. The home page has none.
@@ -56,7 +56,7 @@ finds and expires rooms. `sockets.ts` connects them to the network.
 
 ## Games
 
-The host picks a game and, if there are more people than it allows, who plays. Everyone
+If there are more people than the game allows, the host picks who plays. Everyone
 else with a seat watches. People who have not joined the room see nothing of the game.
 
 - `packages/game-kit` defines what a game is. `defineGame` turns a game's rules into a
