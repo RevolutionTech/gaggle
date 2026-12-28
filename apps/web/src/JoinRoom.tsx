@@ -5,7 +5,8 @@ import {
   type RoomMessage,
   type RoomView,
 } from "@gaggle/protocol";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useCreatedHere } from "./createdState.ts";
 import { findGame, GameBanner } from "./GameCard.tsx";
 import { savedName, saveName } from "./identity.ts";
 
@@ -19,6 +20,16 @@ export function JoinRoom({ view, online, send }: Props) {
   const [name, setName] = useState(savedName);
   const parsed = playerNameSchema.safeParse(name);
   const claimed = view.players.find((p) => p.id === view.pendingClaim);
+
+  // Once someone has joined, the room is no longer this person's to set up.
+  const creating = useCreatedHere() && view.players.length === 0;
+  const [knownName] = useState(() => playerNameSchema.safeParse(savedName()).data);
+  const skip = creating && knownName !== undefined;
+  // Runs again after reconnecting, in case the first attempt was lost.
+  useEffect(() => {
+    if (skip && online) send({ type: "join", name: knownName });
+  }, [skip, online, knownName, send]);
+  if (skip) return null;
 
   if (claimed) {
     return (
@@ -44,7 +55,9 @@ export function JoinRoom({ view, online, send }: Props) {
   return (
     <>
       <GameBanner game={findGame(view.gameId)} />
-      <h1 className="text-center font-extrabold text-3xl">Join room {view.code}</h1>
+      <h1 className="text-center font-extrabold text-3xl">
+        {creating ? "Create room" : `Join room ${view.code}`}
+      </h1>
       <form
         className="flex flex-col gap-3"
         onSubmit={(event) => {
@@ -62,7 +75,7 @@ export function JoinRoom({ view, online, send }: Props) {
           enterKeyHint="go"
         />
         <Button type="submit" disabled={!online || !parsed.success}>
-          Join
+          {creating ? "Create" : "Join"}
         </Button>
       </form>
 

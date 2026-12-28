@@ -16,6 +16,22 @@ test("a friend joins by typing the code", async ({ browser }) => {
   await expect(player(bob, "Ann")).toContainText("Host");
 });
 
+test("a player with a name goes straight into a room they create", async ({ browser }) => {
+  const ann = await phone(browser);
+  const bob = await phone(browser);
+  const first = await startRoom(ann, "Ann");
+  await ann.getByRole("button", { name: "Leave room" }).click();
+  await ann.getByRole("button", { name: "Surfwords" }).click();
+  await expect(player(ann, "Ann")).toContainText("Host");
+  await expect(ann).not.toHaveURL(new RegExp(first));
+
+  // Joining someone else's room still asks, with the name filled in.
+  const code = await startRoom(bob, "Bob");
+  await ann.goto(`/${code}`);
+  await expect(ann.getByRole("heading", { name: `Join room ${code}` })).toBeVisible();
+  await expect(ann.getByLabel("Your name")).toHaveValue("Ann");
+});
+
 test("a phone that drops off returns to its seat", async ({ browser }) => {
   const ann = await phone(browser);
   const code = await startRoom(ann, "Ann");
@@ -126,7 +142,7 @@ test("every screen fits a narrow phone", async ({ browser, page }) => {
   await expect(page.getByLabel("Your name")).toBeVisible();
   await expectFits();
   const longName = "W".repeat(16);
-  await join(page, longName);
+  await join(page, longName, "Create");
   await expectFits();
 
   // A second player, so that the long name is listed for a visitor to claim.

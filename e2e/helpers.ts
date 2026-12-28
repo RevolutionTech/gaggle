@@ -12,9 +12,9 @@ export async function phone(browser: Browser, baseURL?: string): Promise<Page> {
   return context.newPage();
 }
 
-export async function join(page: Page, name: string) {
+export async function join(page: Page, name: string, button: "Join" | "Create" = "Join") {
   await page.getByLabel("Your name").fill(name);
-  await page.getByRole("button", { name: "Join", exact: true }).click();
+  await page.getByRole("button", { name: button, exact: true }).click();
   await expect(player(page, name)).toContainText("(you)");
 }
 
@@ -27,7 +27,8 @@ export async function startRoom(
   await page.goto("/");
   await page.getByRole("button", { name: game }).click();
   await expect(page).toHaveURL(/\/[A-Z]{4}$/);
-  await join(page, name);
+  await expect(page.getByRole("heading", { name: "Create room" })).toBeVisible();
+  await join(page, name, "Create");
   return page.url().slice(-4);
 }
 

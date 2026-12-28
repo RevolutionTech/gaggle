@@ -2,6 +2,7 @@ import { Button, TextField } from "@gaggle/game-kit/ui";
 import { createRoomResponseSchema, ROOM_CODE_LENGTH, ROOMS_PATH } from "@gaggle/protocol";
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { CREATED_STATE } from "./createdState.ts";
 import { GameButton, listedGames } from "./GameCard.tsx";
 import { Screen } from "./Screen.tsx";
 import { Tag } from "./Tag.tsx";
@@ -23,7 +24,7 @@ export function Home() {
       });
       if (!response.ok) throw new Error(`Creating a room failed: ${response.status}`);
       const room = createRoomResponseSchema.parse(await response.json());
-      navigate(`/${room.code}`);
+      navigate(`/${room.code}`, { state: CREATED_STATE });
     } catch {
       setFailed(true);
       setCreating(false);

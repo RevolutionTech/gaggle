@@ -35,6 +35,7 @@ create another room.
 2. The server replies `noRoom`, or `room` with the full view for that client. It
    sends every client a fresh view after every change.
 3. A client without a seat sends `join` with a name. The first player to join is host.
+   Whoever created the room joins without being asked if their phone remembers a name.
 
 **Seats.** Each device makes a random token, keeps it in `localStorage` and never
 shows it. Whoever holds the token holds the seat, so entering again after a dropped
