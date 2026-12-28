@@ -32,14 +32,14 @@ export interface State extends Omit<View, "turn"> {
 export const HANDS: Readonly<Record<number, readonly number[]>> = {
   2: [8, 15],
   3: [3, 7, 11],
-  4: [2, 5, 7, 10],
+  4: [1, 4, 6, 9],
   5: [1, 3, 5, 7, 9],
   6: [1, 2, 3, 5, 6, 8],
 };
 
 export const aroundTheWord = defineGame<State, Action, View>({
   meta,
-  stateVersion: 1,
+  stateVersion: 2,
   actionSchema,
 
   setup(players, { random, now }) {
@@ -61,7 +61,7 @@ export const aroundTheWord = defineGame<State, Action, View>({
       seat: 0,
       last: null,
       rejected: null,
-      lastRound: false,
+      finalRound: null,
       result: null,
       idle: 0,
       deadline: now + TURN_SECONDS * 1000,
@@ -86,7 +86,11 @@ export const aroundTheWord = defineGame<State, Action, View>({
     const ranOut = seatsLeft(next).some(
       (s) => !next.tiles.some((tile) => tile.home === s && !tile.locked),
     );
-    return endTurn({ ...next, lastRound: state.lastRound || ranOut }, ctx, steps.length * STEP_MS);
+    return endTurn(
+      { ...next, finalRound: state.finalRound ?? (ranOut ? "next" : null) },
+      ctx,
+      steps.length * STEP_MS,
+    );
   },
 
   // Nothing in the state is secret, so everyone gets the same view.
@@ -124,12 +128,12 @@ export const aroundTheWord = defineGame<State, Action, View>({
 const seatsLeft = ({ players, left }: { players: readonly PlayerId[]; left: readonly number[] }) =>
   [...players.keys()].filter((seat) => !left.includes(seat));
 
-/** Passes the turn on, or ends the game after the last round. */
+/** Passes the turn on, or ends the game after the final round. */
 function endTurn(state: State, { now }: GameContext, replayMs = 0): State {
   const seats = seatsLeft(state);
   const next = seats.find((seat) => seat > state.seat);
   const ended = { ...state, turns: state.turns + 1, rejected: null };
-  if (next === undefined && state.lastRound) {
+  if (next === undefined && state.finalRound === "now") {
     const totals = seats.map(
       (seat) => scoreOf(state.tiles, seat, state.stamps[seat]?.length ?? 0).total,
     );
@@ -138,6 +142,7 @@ function endTurn(state: State, { now }: GameContext, replayMs = 0): State {
   }
   return {
     ...ended,
+    finalRound: next === undefined && state.finalRound ? "now" : state.finalRound,
     seat: next ?? (seats[0] as number),
     // Once a whole round has gone by without a word, the group is on a break. Wait for them
     // instead of passing turns, and sending notifications, for ever.

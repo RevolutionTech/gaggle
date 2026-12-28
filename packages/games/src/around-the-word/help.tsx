@@ -47,8 +47,8 @@ export function AroundTheWordHelp() {
       </HelpSection>
       <HelpSection title="End and score">
         <li>
-          When a player has no unlocked tiles left, finish the round so that everyone has had the
-          same number of turns.
+          When a player has no unlocked tiles left, finish the round. Then everyone gets one more
+          turn, in a final round.
         </li>
         <li>
           Score {LOCKED_POINTS} points for each locked tile in your country, {CLAIMED_POINTS} point
