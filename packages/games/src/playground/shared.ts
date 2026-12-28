@@ -13,6 +13,7 @@ export const meta: GameMeta = {
   id: "playground",
   name: "Playground",
   description: "Draw a secret word, make up fake titles, then spot the real one.",
+  genres: [],
   minPlayers: 2,
   maxPlayers: 12,
   labs: true,

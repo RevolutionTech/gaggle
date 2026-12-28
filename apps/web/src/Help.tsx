@@ -7,8 +7,6 @@ import { GameBanner } from "./GameCard.tsx";
 import { RoomMissing } from "./RoomPage.tsx";
 import { Screen } from "./Screen.tsx";
 
-export const helpPath = (game: ClientGame) => `/help/${game.meta.id}`;
-
 /** How to play a game, at an address of its own. */
 export function HelpPage({ gameId }: { gameId: string }) {
   const game = clientGames.find((g) => g.meta.id === gameId);

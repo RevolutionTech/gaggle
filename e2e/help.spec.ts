@@ -14,14 +14,12 @@ for (const { id, name } of [
   { id: "around-the-word", name: "Around the Word" },
   { id: "playground", name: "Playground" },
 ]) {
-  test(`help for ${name} opens from the start page, the lobby and the game`, async ({
+  test(`help for ${name} has its own page, and opens from the lobby and the game`, async ({
     browser,
   }) => {
     const ann = await phone(browser);
     await ann.setViewportSize({ width: 360, height: 640 });
-    await ann.goto("/?labs");
-    await ann.getByRole("link", { name: `How to play ${name}` }).click();
-    await expect(ann).toHaveURL(new RegExp(`/help/${id}$`));
+    await ann.goto(`/help/${id}?labs`);
     await expect(ann.getByRole("heading", { name: "How to play" })).toBeVisible();
     await expect(ann.getByRole("heading", { name: "Example" })).toBeVisible();
     await expectFits(ann);

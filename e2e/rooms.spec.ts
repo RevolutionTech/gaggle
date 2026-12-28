@@ -89,6 +89,17 @@ test("leaving frees the seat", async ({ browser }) => {
   await expect(player(ann, "Bob")).toBeHidden();
 });
 
+test("the home page lists games alphabetically with their genres", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /players$/ })).toHaveText([
+    /^Around the Word/,
+    /^Skipping Stones/,
+    /^Surfwords/,
+  ]);
+  const genres = page.getByRole("list", { name: "Genres of Surfwords" }).getByRole("listitem");
+  await expect(genres).toHaveText(["Cooperative", "Word Association"]);
+});
+
 test("an unknown code leads back to the start", async ({ page }) => {
   for (const path of ["/BCDF", "/hello"]) {
     await page.goto(path);

@@ -16,7 +16,7 @@ import { meta as surfwords } from "./surfwords/shared.ts";
 import surfwordsSplash from "./surfwords/splash.svg";
 import { Surfwords } from "./surfwords/ui.tsx";
 
-/** Every playable game, in the order the host sees them. */
+/** Every playable game. */
 export const clientGames: readonly ClientGame[] = [
   defineClientGame(surfwords, surfwordsSplash, Surfwords, SurfwordsHelp),
   defineClientGame(skippingStones, skippingStonesSplash, SkippingStones, SkippingStonesHelp),

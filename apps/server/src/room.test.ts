@@ -44,7 +44,14 @@ const secretsGame = defineGame<
   { secret: string },
   { yours: string | null; done: number }
 >({
-  meta: { id: "secrets", name: "Secrets", description: "", minPlayers: 2, maxPlayers: 3 },
+  meta: {
+    id: "secrets",
+    name: "Secrets",
+    description: "",
+    genres: [],
+    minPlayers: 2,
+    maxPlayers: 3,
+  },
   stateVersion: 1,
   actionSchema: z.object({ secret: z.string() }),
   setup: (players) => ({ waiting: [...players], secrets: {} }),
@@ -449,7 +456,7 @@ const timedGame = defineGame<
   "finish",
   { phase: number }
 >({
-  meta: { id: "timed", name: "Timed", description: "", minPlayers: 2, maxPlayers: 3 },
+  meta: { id: "timed", name: "Timed", description: "", genres: [], minPlayers: 2, maxPlayers: 3 },
   stateVersion: 1,
   actionSchema: z.literal("finish"),
   setup: (players, { now }) => ({ phase: 0, deadline: now + 10_000, players: [...players] }),

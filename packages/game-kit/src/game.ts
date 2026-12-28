@@ -7,8 +7,10 @@ export interface GameMeta {
   /** Appears in messages, so never change it. */
   id: string;
   name: string;
-  /** One short sentence for the game list. */
+  /** One short sentence for the lobby. */
   description: string;
+  /** Tags shown on the home page, such as "Cooperative". */
+  genres: readonly string[];
   minPlayers: number;
   maxPlayers: number;
   /** Listed only for a host who opened the site with ?labs. */

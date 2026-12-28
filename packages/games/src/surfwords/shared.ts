@@ -5,6 +5,7 @@ export const meta: GameMeta = {
   id: "surfwords",
   name: "Surfwords",
   description: "Sort words onto boards together, then all try to name each board the same way.",
+  genres: ["Cooperative", "Word Association"],
   minPlayers: 2,
   maxPlayers: 12,
 };

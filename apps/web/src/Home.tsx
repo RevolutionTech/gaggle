@@ -1,10 +1,10 @@
 import { Button, TextField } from "@gaggle/game-kit/ui";
 import { createRoomResponseSchema, ROOM_CODE_LENGTH, ROOMS_PATH } from "@gaggle/protocol";
 import { useState } from "react";
-import { Link, useLocation } from "wouter";
+import { useLocation } from "wouter";
 import { GameButton, listedGames } from "./GameCard.tsx";
-import { helpPath } from "./Help.tsx";
 import { Screen } from "./Screen.tsx";
+import { Tag } from "./Tag.tsx";
 
 export function Home() {
   const [, navigate] = useLocation();
@@ -85,12 +85,16 @@ export function Home() {
           </p>
         )}
         {listedGames().map((game) => (
-          <div key={game.meta.id} className="flex flex-col items-center gap-1">
+          <div key={game.meta.id} className="flex flex-col gap-2 pb-2">
             <GameButton game={game} disabled={creating} onClick={() => createRoom(game.meta.id)} />
-            {game.Help && (
-              <Link href={helpPath(game)} className="px-3 py-2.5 font-bold underline">
-                How to play {game.meta.name}
-              </Link>
+            {game.meta.genres.length > 0 && (
+              <ul aria-label={`Genres of ${game.meta.name}`} className="flex flex-wrap gap-2">
+                {game.meta.genres.map((genre) => (
+                  <li key={genre} className="flex">
+                    <Tag>{genre}</Tag>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
         ))}

@@ -8,9 +8,11 @@ export function findGame(id: string): ClientGame {
   return game;
 }
 
-/** The games this player may choose from. */
+/** The games this player may choose from, in alphabetical order. */
 export function listedGames(): ClientGame[] {
-  return clientGames.filter((game) => !game.meta.labs || labsEnabled());
+  return clientGames
+    .filter((game) => !game.meta.labs || labsEnabled())
+    .sort((a, b) => a.meta.name.localeCompare(b.meta.name));
 }
 
 const FRAME =

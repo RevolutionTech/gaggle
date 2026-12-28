@@ -89,7 +89,7 @@ whether the phone is online, when time runs out, the live `stream`, and `act`. T
 
 Write a component in `help.tsx` from `<HelpIntro>`, `<HelpSection>` and `<HelpExample>`, all
 in `@gaggle/game-kit/ui`. Once it is registered, the app gives the game a page at
-`/help/<id>`, a link on the start page, and buttons in the lobby and during play. It opens over
+`/help/<id>`, and buttons in the lobby and during play. It opens over
 the game, so nobody loses their place.
 
 Import numbers such as round counts from `shared.ts` instead of repeating them. Phones

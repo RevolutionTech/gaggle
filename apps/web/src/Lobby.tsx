@@ -7,6 +7,7 @@ import { HelpButton } from "./Help.tsx";
 import { QrCode } from "./QrCode.tsx";
 import type { SeatedProps } from "./RoomScreen.tsx";
 import { StartGame } from "./StartGame.tsx";
+import { Tag } from "./Tag.tsx";
 import { TurnNotifications } from "./TurnNotifications.tsx";
 import type { TurnNotificationControls } from "./useTurnNotifications.ts";
 
@@ -156,14 +157,6 @@ function ChosenGame({ view, online, send, canChange }: SeatedProps & { canChange
         </Button>
       )}
     </section>
-  );
-}
-
-function Tag({ children }: { children: string }) {
-  return (
-    <span className="shrink-0 rounded-full bg-teal/25 px-3 py-1 font-medium text-sm">
-      {children}
-    </span>
   );
 }
 
