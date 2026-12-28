@@ -1,6 +1,6 @@
 import type { ClientGame } from "@gaggle/game-kit/client";
 import { clientGames } from "@gaggle/games/client";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Link } from "wouter";
 import { FullScreenDialog } from "./FullScreenDialog.tsx";
 import { GameBanner } from "./GameCard.tsx";
@@ -25,7 +25,7 @@ export function HelpPage({ gameId }: { gameId: string }) {
 }
 
 /** Shows the same help on top of a room, which stays connected underneath. */
-export function HelpButton({ game, label }: { game: ClientGame; label: string }) {
+export function HelpButton({ game, children }: { game: ClientGame; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   if (!game.Help) return null;
   return (
@@ -33,9 +33,9 @@ export function HelpButton({ game, label }: { game: ClientGame; label: string })
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="min-h-11 rounded-lg px-3 font-bold underline"
+        className="flex min-h-11 items-center gap-2 rounded-lg px-3 font-bold underline"
       >
-        {label}
+        {children}
       </button>
       {open && (
         <FullScreenDialog label={`How to play ${game.meta.name}`} onClose={() => setOpen(false)}>

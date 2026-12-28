@@ -18,6 +18,29 @@ function Icon({ children }: { children: ReactNode }) {
   );
 }
 
+export function HelpIcon() {
+  return (
+    <Icon>
+      <circle cx={12} cy={12} r={10} />
+      <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-2.9 2.6-2.9 4M12 17.5v0" />
+    </Icon>
+  );
+}
+
+/** Three joined dots, which mean sharing on most phones and sites. */
+export function ShareIcon() {
+  return (
+    <Icon>
+      <path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4" />
+      <g fill="currentColor">
+        <circle cx={18} cy={5} r={2.5} />
+        <circle cx={6} cy={12} r={2.5} />
+        <circle cx={18} cy={19} r={2.5} />
+      </g>
+    </Icon>
+  );
+}
+
 const TOOTH_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
 
 export function SettingsIcon() {

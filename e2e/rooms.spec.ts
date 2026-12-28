@@ -122,6 +122,19 @@ test("a player changes their name in the settings", async ({ browser }) => {
   await expect(player(bob, "Rob")).toContainText("Host");
 });
 
+test("the share button copies the link where there is no share sheet", async ({ browser }) => {
+  const ann = await phone(browser);
+  await ann.addInitScript(() => {
+    Reflect.deleteProperty(Navigator.prototype, "share");
+    const writeText = async (text: string) => void Object.assign(window, { copied: text });
+    Object.defineProperty(navigator, "clipboard", { value: { writeText } });
+  });
+  await startRoom(ann, "Ann");
+  await ann.getByRole("button", { name: "Copy link" }).click();
+  await expect(ann.getByRole("status")).toHaveText("Link copied");
+  expect(await ann.evaluate(() => Reflect.get(window, "copied"))).toBe(ann.url());
+});
+
 test("leaving frees the seat", async ({ browser }) => {
   const ann = await phone(browser);
   const bob = await phone(browser);

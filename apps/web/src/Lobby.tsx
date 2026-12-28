@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { findGame, GameBanner } from "./GameCard.tsx";
 import { HelpButton } from "./Help.tsx";
+import { HelpIcon, ShareIcon } from "./icons.tsx";
 import { QrCode } from "./QrCode.tsx";
 import type { SeatedProps } from "./RoomScreen.tsx";
 import { SettingsButton } from "./Settings.tsx";
@@ -126,7 +127,10 @@ function ChosenGame({ gameId }: { gameId: string }) {
       <GameBanner game={game} />
       <p className="text-center">{game.meta.description}</p>
       <div className="flex justify-center empty:hidden">
-        <HelpButton game={game} label="How to play" />
+        <HelpButton game={game}>
+          <HelpIcon />
+          How to play
+        </HelpButton>
       </div>
     </section>
   );
@@ -168,10 +172,16 @@ function Invite({ code }: { code: string }) {
         Scan to join, or go to <strong>{location.host}</strong> and type the code.
       </p>
       {(canShare || canCopy) && (
-        <Button variant="secondary" onClick={share}>
-          {canShare ? "Share link" : copied ? "Copied" : "Copy link"}
+        <Button
+          variant="secondary"
+          className="flex items-center"
+          aria-label={canShare ? "Share link" : "Copy link"}
+          onClick={share}
+        >
+          <ShareIcon />
         </Button>
       )}
+      {copied && <p role="status">Link copied</p>}
     </section>
   );
 }

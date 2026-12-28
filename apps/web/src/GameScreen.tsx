@@ -39,7 +39,7 @@ export function GameScreen({
       <header className="flex items-center justify-between gap-3">
         <h1 className="font-bold text-lg">{game.meta.name}</h1>
         <div className="flex shrink-0">
-          <HelpButton game={game} label="Help" />
+          <HelpButton game={game}>Help</HelpButton>
           <button
             type="button"
             onClick={onOpenLobby}
