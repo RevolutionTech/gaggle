@@ -85,7 +85,17 @@ whether the phone is online, when time runs out, the live `stream`, and `act`. T
 - Disable actions while `online` is false.
 - Fit 360 px wide, and never rely on colour alone.
 
-## 4. Draw the splash image
+## 4. Explain how to play
+
+Write a component in `help.tsx` from `<HelpIntro>`, `<HelpSection>` and `<HelpExample>`, all
+in `@gaggle/game-kit/ui`. Once it is registered, the app gives the game a page at
+`/help/<id>`, a link on the start page, and buttons in the lobby and during play. It opens over
+the game, so nobody loses their place.
+
+Import numbers such as round counts from `shared.ts` instead of repeating them. Phones
+receive this file, so keep secrets out of it. A game that everyone knows can leave help out.
+
+## 5. Draw the splash image
 
 Make it twice as wide as it is tall, such as 800 × 400. SVG is best, and WebP works too
 once `packages/games/src/assets.d.ts` declares it. Match the logo: flat colours, thick
@@ -93,12 +103,12 @@ navy outlines, and geese where they fit. Give it a coloured background so that i
 out from the white page. The game's name covers the bottom quarter, so keep that part
 simple.
 
-## 5. Register it
+## 6. Register it
 
 Add the rules to `packages/games/src/server.ts`, and the splash image, component and help to
 `packages/games/src/client.ts`. A test fails if the two lists differ.
 
-## 6. Test it
+## 7. Test it
 
 - **Rules:** start a match with `testEnv` from `@gaggle/game-kit/testing` and play through `match.act`. Cover every
   ending, moves out of turn, invalid actions and a player leaving.

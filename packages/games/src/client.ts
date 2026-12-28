@@ -1,4 +1,5 @@
 import { type ClientGame, defineClientGame } from "@gaggle/game-kit/client";
+import { PlaygroundHelp } from "./playground/help.tsx";
 import { meta as playground } from "./playground/shared.ts";
 import playgroundSplash from "./playground/splash.svg";
 import { Playground } from "./playground/ui.tsx";
@@ -14,5 +15,5 @@ import { TicTacToe } from "./tic-tac-toe/ui.tsx";
 export const clientGames: readonly ClientGame[] = [
   defineClientGame(surfwords, surfwordsSplash, Surfwords, SurfwordsHelp),
   defineClientGame(ticTacToe, ticTacToeSplash, TicTacToe),
-  defineClientGame(playground, playgroundSplash, Playground),
+  defineClientGame(playground, playgroundSplash, Playground, PlaygroundHelp),
 ];

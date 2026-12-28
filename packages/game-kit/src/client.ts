@@ -29,7 +29,10 @@ export interface ClientGame {
   /** The address of the splash image. */
   readonly splash: string;
   readonly Ui: ComponentType<GameUiProps<unknown, unknown>>;
-  /** Explains how to play, for games that need it. Its headings start at level 2. */
+  /**
+   * Explains how to play, made from the `Help` components in the kit's UI. The app adds the
+   * page, the buttons that open it and the title. Null if everyone knows the game.
+   */
   readonly Help: ComponentType | null;
 }
 

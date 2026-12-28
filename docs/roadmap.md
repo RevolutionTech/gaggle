@@ -11,8 +11,8 @@
    load test at 256 MB. Matches are saved with a state version per game.
    _Done when a deploy mid-game loses nothing._
 5. **Primitives and playground** (code complete, needs testing on real phones): hidden
-   information, text, drawing, timers, voting, teams and keeping the screen awake,
-   exercised by a game that is listed only for a host who opened gaggle.cc/?labs.
+   information, text, drawing, timers, voting, teams, help pages and keeping the screen
+   awake, exercised by a game that is listed only for a host who opened gaggle.cc/?labs.
    _Done when secrecy tests pass and drawing feels good on an iPhone and an Android phone._
 6. **Surfwords** (code complete, needs testing on real phones): the first party game.
    Players sort words onto six boards, then secretly try to name each board alike.

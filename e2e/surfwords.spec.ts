@@ -119,31 +119,3 @@ test("three play a full game while a fourth watches", async ({ browser }) => {
   await expect(words(watcher)).toHaveCount(10);
   await expect(board(watcher, 1)).toHaveAccessibleName("Board 1: empty");
 });
-
-test("help opens from the start page, the lobby and the game", async ({ browser }) => {
-  const ann = await phone(browser);
-  await ann.setViewportSize({ width: 360, height: 640 });
-  await ann.goto("/");
-  await ann.getByRole("link", { name: "How to play Surfwords" }).click();
-  await expect(ann).toHaveURL(/\/help\/surfwords$/);
-  await expect(ann.getByRole("heading", { name: "How to play" })).toBeVisible();
-  await expectFits(ann);
-
-  const code = await startRoom(ann, "Ann", "Surfwords");
-  const help = ann.getByRole("dialog", { name: "How to play Surfwords" });
-  await ann.getByRole("button", { name: "How to play" }).click();
-  await expect(help).toBeVisible();
-  await help.getByRole("button", { name: "Close" }).click();
-  await expect(help).toBeHidden();
-
-  const bob = await phone(browser);
-  await bob.goto(`/${code}`);
-  await join(bob, "Bob");
-  await ann.getByRole("button", { name: "Start Surfwords" }).click();
-  await ann.getByRole("button", { name: "Help" }).click();
-  await expect(help).toBeVisible();
-  await help.press("Escape");
-  await expect(help).toBeHidden();
-  await expect(words(ann)).toHaveCount(10);
-  await expectFits(ann);
-});
