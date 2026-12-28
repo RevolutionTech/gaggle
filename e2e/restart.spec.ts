@@ -3,7 +3,13 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join as joinPath } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { join, phone, startRoom } from "./helpers.ts";
+import { headline, inTurnOrder, join, phone, skipStone, startRoom } from "./helpers.ts";
+
+/** What every card and stone is called, which says where it is. */
+const pond = (page: Page) =>
+  page
+    .getByRole("button", { name: /^Row / })
+    .evaluateAll((cards) => cards.map((card) => card.ariaLabel));
 
 let port: number;
 let dataDir: string;
@@ -50,19 +56,15 @@ for (const { name, signal } of [
     const code = await startRoom(ann, "Ann");
     await bob.goto(`/${code}`);
     await join(bob, "Bob");
-    await ann.getByRole("button", { name: "Start Tic-Tac-Toe" }).click();
+    await ann.getByRole("button", { name: "Start Skipping Rocks" }).click();
 
-    const headline = (page: Page) => page.getByRole("heading", { name: /turn|win/ });
-    const cell = (page: Page, row: number, column: number) =>
-      page.getByRole("button", { name: `Row ${row}, column ${column}` });
-    await expect(headline(ann)).toBeVisible();
-    const annIsFirst = (await headline(ann).textContent()) === "Your turn";
-    const [first, second] = annIsFirst ? [ann, bob] : [bob, ann];
+    const [first, second] = await inTurnOrder(ann, bob);
 
-    await cell(first, 1, 1).click();
-    await cell(second, 2, 1).click();
-    await cell(first, 1, 2).click();
-    await expect(cell(second, 1, 2)).toHaveAccessibleName(/X$/);
+    await skipStone(first);
+    await skipStone(second);
+    await skipStone(first);
+    await expect(headline(second)).toHaveText("Your turn");
+    const before = await pond(second);
     // Rooms are saved within a second of a change. A crash can lose anything newer.
     if (signal === "SIGKILL") await ann.waitForTimeout(1_500);
 
@@ -75,9 +77,8 @@ for (const { name, signal } of [
       await expect(page.getByRole("status")).toBeHidden({ timeout: 15_000 });
     }
 
-    await cell(second, 2, 2).click();
-    await cell(first, 1, 3).click();
-    await expect(headline(first)).toHaveText("You win!");
-    await expect(headline(second)).toContainText("wins!");
+    expect(await pond(second)).toEqual(before);
+    await skipStone(second);
+    await expect(headline(first)).toHaveText("Your turn");
   });
 }

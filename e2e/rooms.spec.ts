@@ -85,7 +85,7 @@ test("leaving frees the seat", async ({ browser }) => {
   await bob.goto(`/${code}`);
   await join(bob, "Bob");
   await bob.getByRole("button", { name: "Leave room" }).click();
-  await expect(bob.getByRole("button", { name: "Tic-Tac-Toe" })).toBeVisible();
+  await expect(bob.getByRole("button", { name: "Skipping Rocks" })).toBeVisible();
   await expect(player(ann, "Bob")).toBeHidden();
 });
 
@@ -95,7 +95,7 @@ test("an unknown code leads back to the start", async ({ page }) => {
     await expect(page.getByRole("heading")).toContainText("No room called");
   }
   await page.getByRole("link", { name: "Back to start" }).click();
-  await expect(page.getByRole("button", { name: "Tic-Tac-Toe" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Skipping Rocks" })).toBeVisible();
 });
 
 test("every screen fits a narrow phone", async ({ browser, page }) => {
@@ -111,7 +111,7 @@ test("every screen fits a narrow phone", async ({ browser, page }) => {
   const logo = page.getByRole("img", { name: /geese/ });
   await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(656);
   await expectFits();
-  await page.getByRole("button", { name: "Tic-Tac-Toe" }).click();
+  await page.getByRole("button", { name: "Skipping Rocks" }).click();
   await expect(page.getByLabel("Your name")).toBeVisible();
   await expectFits();
   const longName = "W".repeat(16);

@@ -4,7 +4,7 @@
    socket. _Done when a phone connects at the live URL._
 2. **Rooms** (done): create, join by code or QR, lobby, host controls and seat recovery.
    _Done when a locked phone returns to its seat._
-3. **Game contract and Tic-Tac-Toe** (live, needs testing on real phones):
+3. **Game contract and Tic-Tac-Toe** (done; Tic-Tac-Toe has since been removed):
    two play, others spectate, then rematch.
    _Done when a full game passes in Playwright and on real phones._
 4. **Recovery and limits** (done): save rooms to a Fly volume, rate limits and a
@@ -20,6 +20,9 @@
 7. **Turn notifications** (code complete, needs testing on real phones): a player who is not
    looking hears when it is their turn.
    _Done when a locked iPhone and a locked Android phone both get one._
+8. **Skipping Rocks** (code complete, needs testing on real phones): a competitive game for two.
+   Players skip stones across a pond of double-sided cards to collect matching ones.
+   _Done when two people finish a game on their own phones and want another._
 
 ## Not planned
 

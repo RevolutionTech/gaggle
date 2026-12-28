@@ -19,7 +19,11 @@ export async function join(page: Page, name: string) {
 }
 
 /** Starts a room as its host and returns the code. */
-export async function startRoom(page: Page, name: string, game = "Tic-Tac-Toe"): Promise<string> {
+export async function startRoom(
+  page: Page,
+  name: string,
+  game = "Skipping Rocks",
+): Promise<string> {
   await page.goto("/");
   await page.getByRole("button", { name: game }).click();
   await expect(page).toHaveURL(/\/[A-Z]{4}$/);
@@ -29,3 +33,24 @@ export async function startRoom(page: Page, name: string, game = "Tic-Tac-Toe"):
 
 export const player = (page: Page, name: string) =>
   page.getByRole("listitem").filter({ hasText: name });
+
+/** The heading that says whose turn it is or who won. */
+export const headline = (page: Page) =>
+  page.getByRole("heading", { name: /turn|wins?!|draw|skip/ });
+
+/** Returns two players' pages, with whoever goes first at the front. */
+export async function inTurnOrder(a: Page, b: Page): Promise<[Page, Page]> {
+  await expect(headline(a)).toContainText("turn");
+  return (await headline(a).textContent()) === "Your turn" ? [a, b] : [b, a];
+}
+
+/** Makes any one move in Skipping Rocks. `pick` chooses from a number of options. */
+export async function skipStone(page: Page, pick = (_options: number) => 0) {
+  await expect(headline(page)).toHaveText("Your turn");
+  // Before a stone is picked, only the player's own stones that can move are enabled.
+  const stones = page.getByRole("button", { name: /your (smooth|ripple) stone$/, disabled: false });
+  await stones.nth(pick(await stones.count())).click();
+  const cards = page.getByRole("button", { name: /^Row .* underneath$/, disabled: false });
+  await cards.nth(pick(await cards.count())).click();
+  await expect(headline(page)).not.toHaveText("Your turn");
+}

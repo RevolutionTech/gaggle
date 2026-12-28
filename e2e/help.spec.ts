@@ -10,6 +10,7 @@ async function expectFits(page: Page) {
 
 for (const { id, name } of [
   { id: "surfwords", name: "Surfwords" },
+  { id: "skipping-rocks", name: "Skipping Rocks" },
   { id: "playground", name: "Playground" },
 ]) {
   test(`help for ${name} opens from the start page, the lobby and the game`, async ({
@@ -44,10 +45,7 @@ for (const { id, name } of [
   });
 }
 
-test("a game without help has no button or page for it", async ({ browser }) => {
-  const ann = await phone(browser);
-  await ann.goto("/help/tic-tac-toe");
-  await expect(ann.getByRole("heading", { name: "Page not found" })).toBeVisible();
-  await startRoom(ann, "Ann");
-  await expect(ann.getByRole("button", { name: "How to play" })).toBeHidden();
+test("there is no help page for a game that does not exist", async ({ page }) => {
+  await page.goto("/help/tic-tac-toe");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 });

@@ -49,7 +49,7 @@ async function startPlayground(ann: Page, bob: Page): Promise<[artist: Page, gue
 test("the playground is listed only with ?labs", async ({ browser }) => {
   const page = await phone(browser);
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Tic-Tac-Toe" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Skipping Rocks" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Playground" })).toBeHidden();
   await page.goto("/?labs");
   await expect(page.getByRole("button", { name: "Playground" })).toBeVisible();
@@ -60,7 +60,7 @@ test("the host changes the game for everyone", async ({ browser }) => {
   await ann.goto("/?labs");
   const code = await startRoom(ann, "Ann");
   await bob.goto(`/${code}`);
-  await expect(bob.getByText("Tic-Tac-Toe")).toBeVisible();
+  await expect(bob.getByText("Skipping Rocks")).toBeVisible();
   await join(bob, "Bob");
   await expect(bob.getByRole("button", { name: "Change game" })).toBeHidden();
 

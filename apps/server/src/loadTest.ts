@@ -1,6 +1,6 @@
 /**
  * Fills a server with rooms of 12 people and reports how long updates take to reach
- * everyone. In each room, either two people play Tic-Tac-Toe or one draws live.
+ * everyone. In each room, either two people play Skipping Rocks or one draws live.
  *
  *   FLY_APP_NAME=load-test pnpm start          (in one terminal)
  *   node apps/server/src/loadTest.ts [rooms] [moves|drawing]   (in another)
@@ -18,6 +18,11 @@ import {
   SOCKET_PATH,
 } from "@gaggle/protocol";
 import { WebSocket } from "ws";
+import {
+  destinations,
+  type Stone,
+  type View,
+} from "../../../packages/games/src/skipping-rocks/shared.ts";
 
 const ROOMS = Number(process.argv[2] ?? 80);
 const DRAWING = process.argv[3] === "drawing";
@@ -91,7 +96,7 @@ async function openRoom(index: number): Promise<Phone[]> {
   const response = await fetch(`http://${HOST}${ROOMS_PATH}`, {
     method: "POST",
     headers: { "fly-client-ip": address, "content-type": "application/json" },
-    body: JSON.stringify({ gameId: DRAWING ? "playground" : "tic-tac-toe" }),
+    body: JSON.stringify({ gameId: DRAWING ? "playground" : "skipping-rocks" }),
   });
   if (!response.ok) throw new Error(`Creating a room failed: ${response.status}`);
   const { code } = (await response.json()) as { code: string };
@@ -109,14 +114,18 @@ async function play(phones: Phone[], until: number) {
     const started = everyoneSees(phones, (v) => v.match !== null && v.match.id !== previous);
     send(host, { type: "startGame", playerIds });
     await started;
-    for (let move = 0; host.view?.match && !host.view.match.isOver; move++) {
+    // A game can outlast the test.
+    for (let move = 0; Date.now() < until; move++) {
+      if (!host.view?.match || host.view.match.isOver) break;
       const { id: matchId, phaseKey, view } = host.view.match;
-      const { marks, board } = view as { marks: Record<string, string>; board: unknown[] };
-      const mover = marks[move % 2 === 0 ? "X" : "O"] === host.view.you ? host : guest;
-      const cell = board.indexOf(null);
+      const { players, pond } = view as Pick<View, "players" | "pond">;
+      const seat = move % 2;
+      const mover = players[seat] === host.view.you ? host : guest;
+      const stone = pond.stones.findIndex((s) => s.seat === seat && destinations(pond, s).length);
+      const [card] = destinations(pond, pond.stones[stone] as Stone);
       const sentAt = performance.now();
       const seen = everyoneSees(phones, (v) => v.match?.phaseKey !== phaseKey);
-      send(mover, { type: "act", matchId, phaseKey, action: { cell } });
+      send(mover, { type: "act", matchId, phaseKey, action: { stone, card: card?.id } });
       await seen;
       delays.push(performance.now() - sentAt);
       await sleep(MOVE_EVERY_MS);
