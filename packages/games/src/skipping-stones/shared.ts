@@ -5,7 +5,7 @@ export const meta: GameMeta = {
   id: "skipping-stones",
   name: "Skipping Stones",
   description: "Two geese skip stones across a pond to collect what floats in it.",
-  genres: ["Abstract"],
+  genres: ["Abstract", "Puzzle"],
   minPlayers: 2,
   maxPlayers: 2,
 };

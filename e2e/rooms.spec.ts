@@ -181,8 +181,8 @@ test("leaving frees the seat", async ({ browser }) => {
 test("the home page lists games alphabetically with their genres", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: /players/ })).toHaveText([
-    /^Around the Word.*Spelling$/,
-    /^Skipping Stones.*Abstract$/,
+    /^Around the Word.*Spelling.*Puzzle$/,
+    /^Skipping Stones.*Abstract.*Puzzle$/,
     /^Surfwords.*Cooperative.*Word Association$/,
   ]);
 });
