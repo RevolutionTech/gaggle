@@ -148,13 +148,11 @@ test("leaving frees the seat", async ({ browser }) => {
 
 test("the home page lists games alphabetically with their genres", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("button", { name: /players$/ })).toHaveText([
-    /^Around the Word/,
-    /^Skipping Stones/,
-    /^Surfwords/,
+  await expect(page.getByRole("button", { name: /players/ })).toHaveText([
+    /^Around the Word.*Spelling$/,
+    /^Skipping Stones.*Abstract$/,
+    /^Surfwords.*Cooperative.*Word Association$/,
   ]);
-  const genres = page.getByRole("list", { name: "Genres of Surfwords" }).getByRole("listitem");
-  await expect(genres).toHaveText(["Cooperative", "Word Association"]);
 });
 
 test("an unknown code leads back to the start", async ({ page }) => {

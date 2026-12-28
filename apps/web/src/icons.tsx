@@ -27,6 +27,15 @@ export function HelpIcon() {
   );
 }
 
+/** An arrow going out of a door. */
+export function LeaveIcon() {
+  return (
+    <Icon>
+      <path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M16 17l5-5-5-5M21 12H9" />
+    </Icon>
+  );
+}
+
 /** Three joined dots, which mean sharing on most phones and sites. */
 export function ShareIcon() {
   return (

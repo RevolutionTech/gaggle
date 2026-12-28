@@ -5,7 +5,6 @@ import { useLocation } from "wouter";
 import { CREATED_STATE } from "./createdState.ts";
 import { GameButton, listedGames } from "./GameCard.tsx";
 import { Screen } from "./Screen.tsx";
-import { Tag } from "./Tag.tsx";
 
 export function Home() {
   const [, navigate] = useLocation();
@@ -86,18 +85,12 @@ export function Home() {
           </p>
         )}
         {listedGames().map((game) => (
-          <div key={game.meta.id} className="flex flex-col gap-2 pb-2">
-            <GameButton game={game} disabled={creating} onClick={() => createRoom(game.meta.id)} />
-            {game.meta.genres.length > 0 && (
-              <ul aria-label={`Genres of ${game.meta.name}`} className="flex flex-wrap gap-2">
-                {game.meta.genres.map((genre) => (
-                  <li key={genre} className="flex">
-                    <Tag>{genre}</Tag>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          <GameButton
+            key={game.meta.id}
+            game={game}
+            disabled={creating}
+            onClick={() => createRoom(game.meta.id)}
+          />
         ))}
       </section>
     </Screen>

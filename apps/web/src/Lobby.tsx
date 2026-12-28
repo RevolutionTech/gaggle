@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { findGame, GameBanner } from "./GameCard.tsx";
 import { HelpButton } from "./Help.tsx";
-import { HelpIcon, ShareIcon } from "./icons.tsx";
+import { HelpIcon, LeaveIcon, ShareIcon } from "./icons.tsx";
 import { QrCode } from "./QrCode.tsx";
 import type { SeatedProps } from "./RoomScreen.tsx";
 import { SettingsButton } from "./Settings.tsx";
@@ -107,13 +107,14 @@ export function Lobby({ notifications, onReturnToGame, ...props }: Props) {
 
       <Button
         variant="secondary"
-        className="mt-auto"
+        className="mt-auto flex items-center justify-center gap-2"
         disabled={!online}
         onClick={() => {
           send({ type: "leave" });
           navigate("/");
         }}
       >
+        <LeaveIcon />
         Leave room
       </Button>
     </>
@@ -168,19 +169,21 @@ function Invite({ code }: { code: string }) {
       <div className="w-52">
         <QrCode text={url} label={`QR code to join room ${code}`} />
       </div>
-      <p>
-        Scan to join, or go to <strong>{location.host}</strong> and type the code.
-      </p>
-      {(canShare || canCopy) && (
-        <Button
-          variant="secondary"
-          className="flex items-center"
-          aria-label={canShare ? "Share link" : "Copy link"}
-          onClick={share}
-        >
-          <ShareIcon />
-        </Button>
-      )}
+      <div className="flex w-full items-center justify-between gap-4 text-left">
+        <p>
+          Scan to join, or go to <strong>{location.host}</strong> and type the code.
+        </p>
+        {(canShare || canCopy) && (
+          <Button
+            variant="secondary"
+            className="shrink-0"
+            aria-label={canShare ? "Share link" : "Copy link"}
+            onClick={share}
+          >
+            <ShareIcon />
+          </Button>
+        )}
+      </div>
       {copied && <p role="status">Link copied</p>}
     </section>
   );
