@@ -18,10 +18,13 @@ export interface TurnNotificationControls {
   change(on: boolean): void;
 }
 
-/** Notifies a player when it is their turn. The choice applies to every room on this device. */
+/**
+ * Notifies a player when it is their turn. The choice applies to every room on this device.
+ * Leave out `send` outside a room: each room is told when the player is next in it.
+ */
 export function useTurnNotifications(
   online: boolean,
-  send: (message: RoomMessage) => void,
+  send?: (message: RoomMessage) => void,
 ): TurnNotificationControls {
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -36,7 +39,7 @@ export function useTurnNotifications(
       .then(async (endpoint) => {
         if (stopped) return;
         setOn(endpoint !== null);
-        if (endpoint === null) return;
+        if (endpoint === null || !send) return;
         send({ type: "notify", endpoint });
         await rememberRoom();
       })
@@ -47,14 +50,16 @@ export function useTurnNotifications(
     };
   }, [online, send]);
 
+  const inRoom = send !== undefined;
   useEffect(() => {
+    if (!inRoom) return;
     const clear = () => {
       if (document.visibilityState === "visible") clearNotifications().catch(() => {});
     };
     clear();
     document.addEventListener("visibilitychange", clear);
     return () => document.removeEventListener("visibilitychange", clear);
-  }, []);
+  }, [inRoom]);
 
   async function change(turnOn: boolean) {
     setBusy(true);
@@ -63,8 +68,8 @@ export function useTurnNotifications(
       const endpoint = turnOn ? await turnOnPush() : null;
       if (!turnOn) await turnOffPush();
       setOn(endpoint !== null);
-      send({ type: "notify", endpoint });
-      if (endpoint !== null) await rememberRoom();
+      send?.({ type: "notify", endpoint });
+      if (endpoint !== null && inRoom) await rememberRoom();
     } catch {
       setFailed(true);
     } finally {

@@ -40,19 +40,40 @@ test("turn notifications can be turned on and off, and stay on after reloading",
       value: { permission: "granted", requestPermission: async () => "granted" },
     });
   });
-  await startRoom(ann, "Ann");
   const settings = ann.getByRole("button", { name: "Settings" });
+  const toggle = ann.getByRole("switch", { name: "Turn notifications" });
+  await startRoom(ann, "Ann");
+  const room = ann.url();
   await settings.click();
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await expect(toggle).toBeEnabled();
 
-  await ann.getByRole("button", { name: "Notify me when it's my turn" }).click();
-  await expect(ann.getByRole("button", { name: "Turn off notifications" })).toBeEnabled();
-  await ann.reload();
+  // The home page changes the same setting.
+  await ann.goto("/");
   await settings.click();
-  await ann.getByRole("button", { name: "Turn off notifications" }).click();
-  await expect(ann.getByRole("button", { name: "Notify me when it's my turn" })).toBeEnabled();
-  await ann.reload();
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await expect(toggle).toBeEnabled();
+  await ann.goto(room);
   await settings.click();
-  await expect(ann.getByRole("button", { name: "Notify me when it's my turn" })).toBeEnabled();
+  await expect(toggle).toBeEnabled();
+  await expect(toggle).not.toBeChecked();
   // The server disconnects anyone whose messages it does not understand.
   await expect(ann.getByText("Reconnecting…")).toBeHidden();
+});
+
+test("the toggle is off and disabled while notifications are blocked", async ({ browser }) => {
+  const ann = await phone(browser);
+  await ann.addInitScript(() => {
+    Object.defineProperty(window, "Notification", { value: { permission: "denied" } });
+  });
+  await ann.goto("/");
+  await ann.getByRole("button", { name: "Settings" }).click();
+  const toggle = ann.getByRole("switch", { name: "Turn notifications" });
+  await expect(toggle).toBeDisabled();
+  await expect(toggle).not.toBeChecked();
+  await expect(ann.getByText("Your browser is blocking them.")).toBeVisible();
 });

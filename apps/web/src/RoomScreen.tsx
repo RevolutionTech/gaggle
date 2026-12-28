@@ -36,6 +36,7 @@ export function RoomScreen({ endsAt, streams, ...props }: Props) {
       {match && match.id !== lobbyDuring ? (
         <GameScreen
           {...props}
+          notifications={notifications}
           match={match}
           endsAt={endsAt}
           streams={streams}

@@ -1,4 +1,5 @@
 import { seatTokenSchema } from "@gaggle/protocol";
+import { useSyncExternalStore } from "react";
 
 const TOKEN_KEY = "gaggle:token";
 const NAME_KEY = "gaggle:name";
@@ -22,6 +23,19 @@ export function savedName(): string {
 
 export function saveName(name: string): void {
   write(NAME_KEY + devIdentity(), name);
+  for (const listener of nameListeners) listener();
+}
+
+const nameListeners = new Set<() => void>();
+
+function onNameSaved(listener: () => void): () => void {
+  nameListeners.add(listener);
+  return () => nameListeners.delete(listener);
+}
+
+/** The saved name, kept up to date when it changes in the settings. */
+export function useSavedName(): string {
+  return useSyncExternalStore(onNameSaved, savedName);
 }
 
 /** In development, ?as=alice makes a tab act as a separate device. */

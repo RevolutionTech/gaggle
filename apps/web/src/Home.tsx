@@ -5,6 +5,7 @@ import { useLocation } from "wouter";
 import { CREATED_STATE } from "./createdState.ts";
 import { GameButton, listedGames } from "./GameCard.tsx";
 import { Screen } from "./Screen.tsx";
+import { SettingsButton } from "./Settings.tsx";
 
 export function Home() {
   const [, navigate] = useLocation();
@@ -32,7 +33,10 @@ export function Home() {
 
   return (
     <Screen>
-      <header className="flex flex-col items-center gap-2 text-center">
+      <header className="relative flex flex-col items-center gap-2 text-center">
+        <div className="absolute -top-3 -right-2">
+          <SettingsButton />
+        </div>
         <img
           src="/logo.svg"
           alt="Three laughing geese at a party"

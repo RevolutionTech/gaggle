@@ -4,6 +4,7 @@ import type { ConnectionStatus } from "./connection.ts";
 import { JoinRoom } from "./JoinRoom.tsx";
 import { RoomScreen } from "./RoomScreen.tsx";
 import { Screen } from "./Screen.tsx";
+import { SettingsBar } from "./Settings.tsx";
 import { useRoom } from "./useRoom.ts";
 
 const STATUS: Record<Exclude<ConnectionStatus, "connected">, string> = {
@@ -41,6 +42,7 @@ export function RoomPage({ code }: { code: string }) {
           {NOTICES[shownNotice]}
         </p>
       )}
+      {!view?.you && <SettingsBar />}
       {view &&
         (view.you ? (
           <RoomScreen
@@ -62,6 +64,7 @@ export function RoomPage({ code }: { code: string }) {
 export function RoomMissing({ code }: { code?: string }) {
   return (
     <Screen>
+      <SettingsBar />
       <div className="flex grow flex-col items-center justify-center gap-4 text-center">
         <h1 className="font-extrabold text-3xl">
           {code ? `No room called ${code}` : "Page not found"}

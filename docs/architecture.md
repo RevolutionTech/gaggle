@@ -91,7 +91,7 @@ restart, the artist's phone sends its whole drawing again.
 
 ## Turn notifications
 
-Players can turn on notifications in the lobby. A locked phone suspends the page, so these
+Players can turn on notifications in the settings, on any page. A locked phone suspends the page, so these
 use Web Push: the server asks the browser maker's push service to wake `sw.js`, which shows
 the notification.
 

@@ -8,7 +8,7 @@ import {
 import { useEffect, useState } from "react";
 import { useCreatedHere } from "./createdState.ts";
 import { findGame, GameBanner } from "./GameCard.tsx";
-import { savedName, saveName } from "./identity.ts";
+import { savedName, saveName, useSavedName } from "./identity.ts";
 
 interface Props {
   view: RoomView;
@@ -17,12 +17,15 @@ interface Props {
 }
 
 export function JoinRoom({ view, online, send }: Props) {
-  const [name, setName] = useState(savedName);
+  const remembered = useSavedName();
+  const [typed, setTyped] = useState<string | null>(null);
+  const name = typed ?? remembered;
   const parsed = playerNameSchema.safeParse(name);
   const claimed = view.players.find((p) => p.id === view.pendingClaim);
 
   // Once someone has joined, the room is no longer this person's to set up.
   const creating = useCreatedHere() && view.players.length === 0;
+  // Read once, so that saving a name in the settings does not create the room.
   const [knownName] = useState(() => playerNameSchema.safeParse(savedName()).data);
   const skip = creating && knownName !== undefined;
   // Runs again after reconnecting, in case the first attempt was lost.
@@ -70,7 +73,7 @@ export function JoinRoom({ view, online, send }: Props) {
         <TextField
           label="Your name"
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => setTyped(event.target.value)}
           maxLength={MAX_NAME_LENGTH}
           enterKeyHint="go"
         />

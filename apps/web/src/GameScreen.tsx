@@ -3,26 +3,19 @@ import type { MatchView } from "@gaggle/protocol";
 import { useMemo } from "react";
 import { findGame } from "./GameCard.tsx";
 import { HelpButton } from "./Help.tsx";
-import type { SeatedProps } from "./RoomScreen.tsx";
+import { HelpIcon } from "./icons.tsx";
+import { type RoomSettings, SettingsButton } from "./Settings.tsx";
 import type { StreamStore } from "./streams.ts";
 
-interface Props extends SeatedProps {
+interface Props extends RoomSettings {
   match: MatchView;
   endsAt: number | null;
   streams: StreamStore;
   onOpenLobby(): void;
 }
 
-export function GameScreen({
-  view,
-  match,
-  endsAt,
-  streams,
-  you,
-  online,
-  send,
-  onOpenLobby,
-}: Props) {
+export function GameScreen({ match, endsAt, streams, onOpenLobby, ...room }: Props) {
+  const { view, you, online, send } = room;
   const { id: matchId, phaseKey } = match;
   const stream = useMemo(() => streams.forPhase(matchId, phaseKey), [streams, matchId, phaseKey]);
   const game = findGame(match.gameId);
@@ -36,17 +29,21 @@ export function GameScreen({
 
   return (
     <>
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="font-bold text-lg">{game.meta.name}</h1>
-        <div className="flex shrink-0">
-          <HelpButton game={game}>Help</HelpButton>
+      <header className="flex items-center justify-between gap-1">
+        <h1 className="font-bold text-lg leading-tight">{game.meta.name}</h1>
+        <div className="-mr-2 flex shrink-0">
+          <HelpButton game={game}>
+            <HelpIcon />
+            <span className="sr-only">Help</span>
+          </HelpButton>
           <button
             type="button"
             onClick={onOpenLobby}
-            className="min-h-11 rounded-lg px-3 font-bold underline"
+            className="min-h-11 rounded-lg px-1 font-bold underline"
           >
             Room {view.code}
           </button>
+          <SettingsButton room={room} />
         </div>
       </header>
 

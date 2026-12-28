@@ -122,6 +122,38 @@ test("a player changes their name in the settings", async ({ browser }) => {
   await expect(player(bob, "Rob")).toContainText("Host");
 });
 
+test("the settings are on every page, and a name set outside a room is used in the next", async ({
+  browser,
+}) => {
+  const ann = await phone(browser);
+  const code = await startRoom(ann, "Ann");
+  const bob = await phone(browser);
+  const settings = bob.getByRole("button", { name: "Settings" });
+  for (const path of ["/help/surfwords", "/help/nothing", "/BCDF", `/${code}`, "/"]) {
+    await bob.goto(path);
+    await expect(settings).toBeVisible();
+  }
+  await settings.click();
+  await bob.getByLabel("Your name").fill("Bob");
+  await bob.getByRole("button", { name: "Save name" }).click();
+  await expect(bob.getByRole("status")).toHaveText("Saved");
+
+  // On the page for joining, the form follows the setting.
+  await bob.goto(`/${code}`);
+  await expect(bob.getByLabel("Your name")).toHaveValue("Bob");
+  await settings.click();
+  const dialog = bob.getByRole("dialog", { name: "Settings" });
+  await dialog.getByLabel("Your name").fill("Rob");
+  await dialog.getByRole("button", { name: "Save name" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await bob.getByRole("button", { name: "Join", exact: true }).click();
+  await expect(player(bob, "Rob")).toContainText("(you)");
+
+  await ann.getByRole("button", { name: "Start Skipping Stones" }).click();
+  await settings.click();
+  await expect(dialog.getByLabel("Your name")).toHaveValue("Rob");
+});
+
 test("the share button copies the link where there is no share sheet", async ({ browser }) => {
   const ann = await phone(browser);
   await ann.addInitScript(() => {

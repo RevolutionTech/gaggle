@@ -1,26 +1,32 @@
-import { Button } from "@gaggle/game-kit/ui";
 import type { TurnNotificationControls } from "./useTurnNotifications.ts";
 
+const EXPLANATIONS: Record<TurnNotificationControls["status"], string> = {
+  on: "We'll tell you when it's your turn and you're not looking.",
+  off: "We can tell you when it's your turn and you're not looking.",
+  blocked: "Your browser is blocking them. Allow notifications for Gaggle in its settings.",
+  "needs-install":
+    "To get them here, add Gaggle to your Home Screen from the Share menu. Then open it from there and join with the room code.",
+  none: "This browser doesn't support them.",
+};
+
 export function TurnNotifications({ status, failed, canChange, change }: TurnNotificationControls) {
-  if (status === "none") return null;
+  const available = status === "on" || status === "off";
   return (
-    <section className="flex flex-col gap-2 text-center">
-      <h2 className="font-bold text-xl">Turn notifications</h2>
-      {status === "blocked" && (
-        <p>Your browser is blocking them. Allow notifications for Gaggle in its settings.</p>
-      )}
-      {status === "needs-install" && (
-        <p>
-          To get them here, add Gaggle to your Home Screen from the Share menu. Then open it from
-          there and join with the room code.
-        </p>
-      )}
-      {status === "on" && <p>On. We'll tell you when it's your turn and you're not looking.</p>}
-      {(status === "on" || status === "off") && (
-        <Button variant="secondary" disabled={!canChange} onClick={() => change(status === "off")}>
-          {status === "on" ? "Turn off notifications" : "Notify me when it's my turn"}
-        </Button>
-      )}
+    <section className="flex flex-col gap-1">
+      <label className="flex min-h-11 items-center justify-between gap-4 font-medium">
+        Turn notifications
+        <input
+          type="checkbox"
+          role="switch"
+          aria-describedby="turn-notifications-explanation"
+          checked={status === "on"}
+          aria-checked={status === "on"}
+          disabled={!available || !canChange}
+          onChange={(event) => change(event.target.checked)}
+          className="relative h-8 w-14 shrink-0 appearance-none rounded-full border-2 border-navy bg-white before:absolute before:top-1 before:left-1 before:size-5 before:rounded-full before:bg-navy before:transition-transform checked:bg-yellow checked:before:translate-x-6 disabled:opacity-40"
+        />
+      </label>
+      <p id="turn-notifications-explanation">{EXPLANATIONS[status]}</p>
       {failed && (
         <p role="alert" className="font-medium text-coral-deep">
           That didn't work. Check your connection and try again.

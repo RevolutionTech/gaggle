@@ -7,7 +7,7 @@ import { HelpButton } from "./Help.tsx";
 import { HelpIcon, LeaveIcon, ShareIcon } from "./icons.tsx";
 import { QrCode } from "./QrCode.tsx";
 import type { SeatedProps } from "./RoomScreen.tsx";
-import { SettingsButton } from "./Settings.tsx";
+import { SettingsBar } from "./Settings.tsx";
 import { StartGame } from "./StartGame.tsx";
 import { Tag } from "./Tag.tsx";
 import type { TurnNotificationControls } from "./useTurnNotifications.ts";
@@ -26,9 +26,7 @@ export function Lobby({ notifications, onReturnToGame, ...props }: Props) {
 
   return (
     <>
-      <div className="-mt-3 -mr-2 -mb-4 flex justify-end">
-        <SettingsButton {...props} notifications={notifications} />
-      </div>
+      <SettingsBar room={{ ...props, notifications }} />
       {view.match && (
         <div className="flex flex-col gap-2">
           <Button onClick={onReturnToGame}>Back to the game</Button>

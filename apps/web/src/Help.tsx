@@ -6,6 +6,7 @@ import { FullScreenDialog } from "./FullScreenDialog.tsx";
 import { GameBanner } from "./GameCard.tsx";
 import { RoomMissing } from "./RoomPage.tsx";
 import { Screen } from "./Screen.tsx";
+import { SettingsBar } from "./Settings.tsx";
 
 /** How to play a game, at an address of its own. */
 export function HelpPage({ gameId }: { gameId: string }) {
@@ -13,6 +14,7 @@ export function HelpPage({ gameId }: { gameId: string }) {
   if (!game?.Help) return <RoomMissing />;
   return (
     <Screen>
+      <SettingsBar />
       <HelpContent game={game} />
       <Link
         href="/"
