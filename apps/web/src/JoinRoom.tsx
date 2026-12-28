@@ -1,3 +1,4 @@
+import { Button, TextField } from "@gaggle/game-kit/ui";
 import {
   MAX_NAME_LENGTH,
   playerNameSchema,
@@ -6,7 +7,6 @@ import {
 } from "@gaggle/protocol";
 import { useState } from "react";
 import { savedName, saveName } from "./identity.ts";
-import { Button, TextField } from "./ui.tsx";
 
 interface Props {
   view: RoomView;

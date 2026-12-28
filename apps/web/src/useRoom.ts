@@ -3,22 +3,39 @@ import { useEffect, useRef, useState } from "react";
 import { Connection, type ConnectionStatus } from "./connection.ts";
 import { deviceToken } from "./identity.ts";
 import { reloadForUpdate } from "./reloadForUpdate.ts";
+import { StreamStore } from "./streams.ts";
 
 export interface RoomState {
   status: ConnectionStatus;
   /** The latest view, kept on screen while reconnecting. */
   view: RoomView | null;
+  /** When the current phase times out, by this phone's `Date.now()`. */
+  endsAt: number | null;
   notice: NoticeReason | null;
   /** The room never existed or has expired. */
   missing: boolean;
 }
 
-const INITIAL: RoomState = { status: "connecting", view: null, notice: null, missing: false };
+const INITIAL: RoomState = {
+  status: "connecting",
+  view: null,
+  endsAt: null,
+  notice: null,
+  missing: false,
+};
+
+export interface RoomControls {
+  send(message: RoomMessage): void;
+  streams: StreamStore;
+}
 
 /** Stays in one room for as long as the component is mounted. Use a key to change rooms. */
-export function useRoom(code: string): RoomState & { send(message: RoomMessage): void } {
+export function useRoom(code: string): RoomState & RoomControls {
   const [state, setState] = useState(INITIAL);
   const connectionRef = useRef<Connection | null>(null);
+  const [streams] = useState(
+    () => new StreamStore((message) => connectionRef.current?.send(message)),
+  );
 
   useEffect(() => {
     const update = (change: Partial<RoomState>) => setState((s) => ({ ...s, ...change }));
@@ -33,7 +50,13 @@ export function useRoom(code: string): RoomState & { send(message: RoomMessage):
         if (status === "connected") connection.send({ type: "enter", code, token: deviceToken() });
       },
       onMessage: (message) => {
-        if (message.type === "room") update({ view: message.view, missing: false });
+        if (message.type === "room") {
+          const { view } = message;
+          const left = view.match?.timeLeftMs ?? null;
+          const endsAt = left === null ? null : Date.now() + left;
+          streams.setPhase(view.match?.id ?? "", view.match?.phaseKey ?? "", view.you);
+          update({ view, endsAt, missing: false });
+        } else if (message.type === "stream") streams.receive(message);
         else if (message.type === "notice") update({ notice: message.reason });
         else if (message.type === "noRoom") update({ missing: true });
       },
@@ -56,10 +79,11 @@ export function useRoom(code: string): RoomState & { send(message: RoomMessage):
       window.removeEventListener("online", onWake);
       connection.stop();
     };
-  }, [code]);
+  }, [code, streams]);
 
   return {
     ...state,
+    streams,
     send(message) {
       setState((s) => ({ ...s, notice: null }));
       connectionRef.current?.send(message);

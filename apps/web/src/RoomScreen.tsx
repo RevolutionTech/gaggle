@@ -3,6 +3,8 @@ import { useState } from "react";
 import { ClaimRequests } from "./ClaimRequests.tsx";
 import { GameScreen } from "./GameScreen.tsx";
 import { Lobby } from "./Lobby.tsx";
+import type { StreamStore } from "./streams.ts";
+import { useWakeLock } from "./useWakeLock.ts";
 
 export interface SeatedProps {
   view: RoomView;
@@ -12,17 +14,29 @@ export interface SeatedProps {
   send(message: RoomMessage): void;
 }
 
+interface Props extends SeatedProps {
+  endsAt: number | null;
+  streams: StreamStore;
+}
+
 /** What a player with a seat sees: the current game, or the lobby around it. */
-export function RoomScreen(props: SeatedProps) {
+export function RoomScreen({ endsAt, streams, ...props }: Props) {
   const { match } = props.view;
   // Remembering the match, rather than a flag, brings everyone into each new game.
+  useWakeLock(match !== null);
   const [lobbyDuring, setLobbyDuring] = useState<string | null>(null);
 
   return (
     <>
       <ClaimRequests {...props} />
       {match && match.id !== lobbyDuring ? (
-        <GameScreen {...props} match={match} onOpenLobby={() => setLobbyDuring(match.id)} />
+        <GameScreen
+          {...props}
+          match={match}
+          endsAt={endsAt}
+          streams={streams}
+          onOpenLobby={() => setLobbyDuring(match.id)}
+        />
       ) : (
         <Lobby {...props} onReturnToGame={() => setLobbyDuring(null)} />
       )}

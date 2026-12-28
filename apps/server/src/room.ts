@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
-import { createRandom, type Game, type Match, type PlayerId } from "@gaggle/game-kit";
+import { createRandom, type Game, type GameEnv, type Match, type PlayerId } from "@gaggle/game-kit";
 import {
   MAX_PLAYERS,
   type MatchView,
@@ -8,10 +8,18 @@ import {
   type RoomView,
   type ServerMessage,
 } from "@gaggle/protocol";
+import { logError } from "./logError.ts";
 import type { SavedRoom } from "./savedRoom.ts";
 
 /** How long a host may be away before someone else takes over. */
 export const HOST_AWAY_MS = 60_000;
+
+/** Lets a phone hand in what was on screen when its countdown reached zero. */
+export const TIMER_GRACE_MS = 1_500;
+/** After a restart, nothing times out until people have had a chance to reconnect. */
+export const RESTART_GRACE_MS = 15_000;
+/** How much streamed data a room keeps for people who arrive part way through. */
+export const MAX_STREAM_LENGTH = 128 * 1024;
 
 /** One open page. A player with two tabs open has two peers sharing a token. */
 export interface Peer {
@@ -35,10 +43,20 @@ interface CurrentMatch {
   readonly game: Game;
   readonly players: readonly { id: PlayerId; name: string }[];
   readonly match: Match;
+  readonly streams: Streams;
+}
+
+/** What players have streamed during the current phase. */
+interface Streams {
+  phaseKey: string;
+  bySender: Map<PlayerId, { length: number; chunks: unknown[] }>;
 }
 
 const RANDOM_RANGE = 2 ** 32;
-const random = createRandom(() => randomInt(RANDOM_RANGE) / RANDOM_RANGE);
+const env: GameEnv = {
+  random: createRandom(() => randomInt(RANDOM_RANGE) / RANDOM_RANGE),
+  now: () => Date.now(),
+};
 
 interface PeerState {
   readonly token: string;
@@ -52,6 +70,8 @@ export class Room {
   #players: Player[] = [];
   #hostId: string | null = null;
   #hostTimer: NodeJS.Timeout | undefined;
+  #matchTimer: NodeJS.Timeout | undefined;
+  #noTimeoutBefore = 0;
   readonly #games: readonly Game[];
   /** Kept after it ends, so everyone can see the result until the host moves on. */
   #current: CurrentMatch | null = null;
@@ -77,8 +97,11 @@ export class Room {
         id: match.id,
         game,
         players: match.players,
-        match: game.restore({ playing: match.playing, state: match.state }, random),
+        match: game.restore({ playing: match.playing, state: match.state }, env),
+        streams: noStreams(),
       };
+      room.#noTimeoutBefore = Date.now() + RESTART_GRACE_MS;
+      room.#updateMatchTimer();
     }
     return room;
   }
@@ -110,6 +133,7 @@ export class Room {
     if (this.#peers.size >= MAX_PEERS && !this.#playerWithToken(token)) return false;
     this.#peers.set(peer, { token, claim: null });
     this.#changed();
+    this.#sendStreams(peer);
     return true;
   }
 
@@ -119,6 +143,7 @@ export class Room {
 
   dispose(): void {
     clearTimeout(this.#hostTimer);
+    clearTimeout(this.#matchTimer);
   }
 
   /** Ignores anything the sender may not do: their page may simply be behind. */
@@ -126,6 +151,12 @@ export class Room {
     const state = this.#peers.get(peer);
     if (!state) return;
     const player = this.#playerWithToken(state.token);
+
+    // Streams are frequent and change nothing, so they skip the new views sent below.
+    if (message.type === "stream") {
+      if (player) this.#stream(peer, player.id, message);
+      return;
+    }
 
     switch (message.type) {
       case "join":
@@ -150,7 +181,7 @@ export class Room {
 
   #handleHost(
     host: Player,
-    message: Exclude<RoomMessage, { type: "join" | "leave" | "claim" | "act" }>,
+    message: Exclude<RoomMessage, { type: "join" | "leave" | "claim" | "act" | "stream" }>,
   ): void {
     if (message.type === "resolveClaim") {
       this.#resolveClaim(message.claimId, message.approve);
@@ -191,8 +222,9 @@ export class Room {
       players: players.map(({ id, name }) => ({ id, name })),
       match: game.start(
         players.map((p) => p.id),
-        random,
+        env,
       ),
+      streams: noStreams(),
     };
   }
 
@@ -208,6 +240,49 @@ export class Room {
     }
     this.#players.push({ id: randomUUID(), name, token, awaySince: null });
     this.#dropClaims((_, state) => state.token === token);
+    this.#sendStreamsTo(token);
+  }
+
+  #stream(
+    sender: Peer,
+    from: PlayerId,
+    { matchId, phaseKey, reset, chunk }: Extract<RoomMessage, { type: "stream" }>,
+  ): void {
+    if (!this.#current || matchId !== this.#current.id) return;
+    const { match, streams } = this.#current;
+    const checked = match.checkChunk(from, phaseKey, chunk);
+    if (!checked) return;
+
+    if (streams.phaseKey !== phaseKey) Object.assign(streams, noStreams(), { phaseKey });
+    if (reset) streams.bySender.delete(from);
+    const sent = streams.bySender.get(from) ?? { length: 0, chunks: [] };
+    const length = JSON.stringify(checked.chunk).length;
+    const total = [...streams.bySender.values()].reduce((sum, s) => sum + s.length, length);
+    if (total > MAX_STREAM_LENGTH) return;
+    sent.length += length;
+    sent.chunks.push(checked.chunk);
+    streams.bySender.set(from, sent);
+
+    for (const [peer, { token }] of this.#peers) {
+      if (peer === sender || !this.#playerWithToken(token)) continue;
+      peer.send({ type: "stream", matchId, phaseKey, from, reset, chunks: [checked.chunk] });
+    }
+  }
+
+  /** Catches up someone who arrived part way through a phase, or who reloaded the page. */
+  #sendStreams(peer: Peer): void {
+    const token = this.#peers.get(peer)?.token;
+    if (!this.#current || token === undefined || !this.#playerWithToken(token)) return;
+    const { id: matchId, match, streams } = this.#current;
+    if (match.isOver || streams.phaseKey !== match.phaseKey) return;
+    for (const [from, { chunks }] of streams.bySender) {
+      const { phaseKey } = streams;
+      peer.send({ type: "stream", matchId, phaseKey, from, reset: true, chunks });
+    }
+  }
+
+  #sendStreamsTo(token: string): void {
+    for (const [peer, state] of this.#peers) if (state.token === token) this.#sendStreams(peer);
   }
 
   #claim(state: PeerState, playerId: string | null): void {
@@ -227,6 +302,7 @@ export class Room {
         this.#dropClaims(
           (claim, other) => claim.playerId === target.id || other.token === state.token,
         );
+        this.#sendStreamsTo(state.token);
       } else {
         peer.send({ type: "notice", reason: "claim-denied" });
       }
@@ -260,9 +336,35 @@ export class Room {
       else player.awaySince ??= Date.now();
     }
     this.#updateHost();
+    this.#updateMatchTimer();
     for (const [peer, state] of this.#peers) {
       peer.send({ type: "room", view: this.#viewFor(state) });
     }
+  }
+
+  /** When the current phase times out as players see it, or null if it is not timed. */
+  #deadline(): number | null {
+    const deadline = this.#current?.match.deadline ?? null;
+    return deadline === null ? null : Math.max(deadline, this.#noTimeoutBefore);
+  }
+
+  #updateMatchTimer(): void {
+    clearTimeout(this.#matchTimer);
+    const deadline = this.#deadline();
+    if (deadline === null) return;
+    this.#matchTimer = setTimeout(
+      () => {
+        try {
+          this.#current?.match.expire();
+        } catch (error) {
+          logError("A game failed when its time ran out", error);
+          this.#current = null;
+        }
+        this.#changed();
+      },
+      Math.max(0, deadline + TIMER_GRACE_MS - Date.now()),
+    );
+    this.#matchTimer.unref();
   }
 
   #updateHost(): void {
@@ -302,12 +404,14 @@ export class Room {
   #matchViewFor(viewer: PlayerId | null): MatchView | null {
     if (!this.#current || viewer === null) return null;
     const { id, game, players, match } = this.#current;
+    const deadline = this.#deadline();
     return {
       id,
       gameId: game.meta.id,
       players: [...players],
       phaseKey: match.phaseKey,
       isOver: match.isOver,
+      timeLeftMs: deadline === null ? null : Math.max(0, deadline - Date.now()),
       view: match.view(viewer),
     };
   }
@@ -327,3 +431,5 @@ export class Room {
     }
   }
 }
+
+const noStreams = (): Streams => ({ phaseKey: "", bySender: new Map() });

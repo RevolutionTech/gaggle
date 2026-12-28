@@ -7,7 +7,14 @@ import {
 } from "@gaggle/protocol";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { z } from "zod";
-import { HOST_AWAY_MS, MAX_PEERS, Room } from "./room.ts";
+import {
+  HOST_AWAY_MS,
+  MAX_PEERS,
+  MAX_STREAM_LENGTH,
+  RESTART_GRACE_MS,
+  Room,
+  TIMER_GRACE_MS,
+} from "./room.ts";
 import { EMPTY_ROOM_TTL_MS, RoomRegistry } from "./rooms.ts";
 import { savedRoomSchema } from "./savedRoom.ts";
 
@@ -406,4 +413,129 @@ test("a match saved by an incompatible game returns the room to its lobby", () =
   start(ann, [ann, bob]);
   reload([{ ...secretsGame, stateVersion: 2 }]);
   expect(visit(ann.token).view).toMatchObject({ match: null, players: [{}, {}] });
+});
+
+/** Ann may stream until time runs out, which moves on to a second, untimed phase. */
+const timedGame = defineGame<
+  { phase: number; deadline: number | null; players: string[] },
+  "finish",
+  { phase: number }
+>({
+  meta: { id: "timed", name: "Timed", description: "", minPlayers: 2, maxPlayers: 3 },
+  stateVersion: 1,
+  actionSchema: z.literal("finish"),
+  setup: (players, { now }) => ({ phase: 0, deadline: now + 10_000, players: [...players] }),
+  act: (state) => ({ ...state, phase: 2, deadline: null }),
+  view: ({ phase }) => ({ phase }),
+  phaseKey: (state) => `phase-${state.phase}`,
+  removePlayer: (state) => state,
+  isOver: (state) => state.phase === 2,
+  timer: {
+    deadline: (state) => state.deadline,
+    expire: (state) => ({ ...state, phase: 1, deadline: null }),
+  },
+  stream: {
+    chunkSchema: z.string(),
+    maySend: (state, player) => player === state.players[0],
+  },
+});
+
+function startTimed(...names: string[]): Phone[] {
+  room = new Room("BCDF", [timedGame]);
+  const phones = names.map(join);
+  const [ann, bob] = phones as [Phone, Phone];
+  room.handle(ann, { type: "startGame", gameId: "timed", playerIds: [idOf(ann), idOf(bob)] });
+  return phones;
+}
+
+function stream(phone: Phone, chunk: unknown, reset = false) {
+  const { id: matchId = "", phaseKey = "" } = phone.view.match ?? {};
+  room.handle(phone, { type: "stream", matchId, phaseKey, reset, chunk });
+}
+
+const streamed = (phone: Phone) =>
+  phone.received.flatMap((m) => (m.type === "stream" ? [[m.reset, m.chunks]] : []));
+
+test("a phase times out shortly after its deadline", () => {
+  const [ann] = startTimed("Ann", "Bob") as [Phone];
+  expect(ann.view.match?.timeLeftMs).toBe(10_000);
+  vi.advanceTimersByTime(4_000);
+  const bob = visit("token-of-Bob");
+  expect(bob.view.match?.timeLeftMs).toBe(6_000);
+  vi.advanceTimersByTime(6_000 + TIMER_GRACE_MS - 1);
+  expect(ann.view.match?.phaseKey).toBe("phase-0");
+  vi.advanceTimersByTime(1);
+  expect(ann.view.match).toMatchObject({ phaseKey: "phase-1", timeLeftMs: null });
+});
+
+test("a restart gives everyone time to return before a phase times out", () => {
+  const [ann] = startTimed("Ann", "Bob") as [Phone];
+  vi.advanceTimersByTime(9_000);
+  reload([timedGame]);
+  vi.advanceTimersByTime(5_000);
+  const back = visit(ann.token);
+  expect(back.view.match).toMatchObject({
+    phaseKey: "phase-0",
+    timeLeftMs: RESTART_GRACE_MS - 5_000,
+  });
+  vi.advanceTimersByTime(RESTART_GRACE_MS);
+  expect(back.view.match?.phaseKey).toBe("phase-1");
+});
+
+test("a game that breaks when its time runs out returns the room to its lobby", () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const stuck = defineGame({
+    meta: timedGame.meta,
+    stateVersion: 1,
+    actionSchema: z.never(),
+    setup: () => ({}),
+    act: () => null,
+    view: () => ({}),
+    phaseKey: () => "",
+    removePlayer: (state) => state,
+    isOver: () => false,
+    timer: { deadline: () => 1, expire: (state) => state },
+  });
+  room = new Room("BCDF", [stuck]);
+  const [ann, bob] = [join("Ann"), join("Bob")];
+  room.handle(ann, { type: "startGame", gameId: "timed", playerIds: [idOf(ann), idOf(bob)] });
+  expect(ann.view.match).not.toBeNull();
+  vi.advanceTimersByTime(TIMER_GRACE_MS);
+  expect(ann.view.match).toBeNull();
+  expect(log).toHaveBeenCalledOnce();
+  log.mockRestore();
+});
+
+test("streams reach everyone with a seat, at once or on arrival", () => {
+  const [ann, bob, cat] = startTimed("Ann", "Bob", "Cat") as [Phone, Phone, Phone];
+  const visitor = visit("visitor");
+  stream(ann, "a");
+  stream(ann, "b");
+  stream(bob, "not allowed");
+  stream(ann, { not: "a string" });
+  for (const phone of [bob, cat])
+    expect(streamed(phone)).toEqual([
+      [false, ["a"]],
+      [false, ["b"]],
+    ]);
+  expect(streamed(ann)).toEqual([]);
+  expect(streamed(visitor)).toEqual([]);
+
+  expect(streamed(visit(bob.token))).toEqual([[true, ["a", "b"]]]);
+  stream(ann, "fresh", true);
+  expect(streamed(bob).at(-1)).toEqual([true, ["fresh"]]);
+  room.handle(visitor, { type: "join", name: "Dan" });
+  expect(streamed(visitor)).toEqual([[true, ["fresh"]]]);
+});
+
+test("streams are forgotten when the phase changes, and cannot grow without limit", () => {
+  const [ann, bob] = startTimed("Ann", "Bob") as [Phone, Phone];
+  const half = "x".repeat(MAX_STREAM_LENGTH / 2);
+  stream(ann, half);
+  stream(ann, half);
+  expect(streamed(bob)).toHaveLength(1);
+  stream(ann, half, true);
+  expect(streamed(bob)).toHaveLength(2);
+  vi.advanceTimersByTime(10_000 + TIMER_GRACE_MS);
+  expect(streamed(visit(bob.token))).toEqual([]);
 });

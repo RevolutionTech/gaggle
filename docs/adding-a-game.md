@@ -2,7 +2,8 @@
 
 A game is a set of pure rules that run on the server and a React component that runs
 on phones. The room handles joining, reconnecting, spectators and rematches, so a game
-never deals with them. Use `packages/games/src/tic-tac-toe` as the example.
+never deals with them. Use `packages/games/src/tic-tac-toe` as the example of a
+simple game, and `packages/games/src/playground` for secrets, drawing, timers and voting.
 
 ## 1. Create the files
 
@@ -16,7 +17,7 @@ In `packages/games/src/<your-game>/`:
 | `logic.test.ts` | Tests   | Tests of the rules                                        |
 
 Put word lists, answers and anything else secret in `logic.ts` or files only it imports.
-The web build fails if it reaches a `logic.ts` or `server.ts`, but it cannot recognise a
+The web build fails if it reaches a `logic.ts`, `words.ts` or `server.ts`, but it cannot recognise a
 secret kept in another file.
 
 ## 2. Write the rules
@@ -39,12 +40,39 @@ of the state changes**, or a match saved by the old code could break the new cod
 
 State must be plain JSON: no classes, `Map`, `Set`, `Date` or `undefined`. Return new
 state instead of changing the old one. Use `ctx.random` for randomness, never
-`Math.random()`.
+`Math.random()`, and `ctx.now` for the time.
+
+To try a game on real phones before it is ready for everyone, set `labs: true` in its
+`meta`. Only a host who opened gaggle.cc/?labs then sees it in the list.
+
+### Timers
+
+Store a deadline in the state, such as `ctx.now + 60_000`, and add `timer` to the rules.
+`expire` must move the deadline later or clear it. It must also cope with missing answers,
+because a phone may be locked or gone.
+
+The server waits 1.5 seconds past the deadline. In the component, use `useTimeUp` to hand
+in what is on screen during that time, and show `<Countdown>` whenever `endsAt` is set.
+
+### Text, votes and teams
+
+`playerTextSchema(maxLength)` cleans up typed text and rejects blanks. Store answers as
+`Answers<T>`, keyed by player, then use `waitingFor`, `countVotes` and `splitTeams`.
+
+### Drawing
+
+`<DrawingPad>` makes drawings and `<DrawingView>` shows them. A finished drawing is a
+normal action checked with `drawingSchema`. While it is being made, choose one:
+
+- **Others watch it live:** add `stream` to the rules with `drawingChunkSchema`, and use
+  `useLiveDrawing` for the artist and `useStreamedDrawing` for everyone else.
+- **It stays private:** keep it in `useState` and update it with `applyChunk`. Never stream
+  a secret: streams go to everyone in the room.
 
 ## 3. Write the component
 
 It receives `GameUiProps`: the view, who you are (`null` when watching), the players,
-whether the phone is online, and `act`. The room already shows who is away, the
+whether the phone is online, when time runs out, the live `stream`, and `act`. The room already shows who is away, the
 "Play again" button and the "You're watching" note.
 
 - Every phone must show the shared state, because there is no central screen.
@@ -59,7 +87,7 @@ Add the rules to `packages/games/src/server.ts` and the component to
 
 ## 5. Test it
 
-- **Rules:** start a match with `seededRandom` and play through `match.act`. Cover every
+- **Rules:** start a match with `testEnv` from `@gaggle/game-kit/testing` and play through `match.act`. Cover every
   ending, moves out of turn, invalid actions and a player leaving.
 - **Saving:** save a match part way, pass it through `JSON.parse(JSON.stringify(...))`,
   restore it and finish the game.

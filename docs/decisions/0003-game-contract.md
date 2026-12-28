@@ -12,5 +12,5 @@ let a match survive a restart. Whole views avoid the bugs that come with sending
 and are small at 12 players.
 
 **Consequences:** a phone shows a move only after the server confirms it. Very frequent
-updates, such as live drawing, will need a separate channel. Changing `GameRules` means
+updates, such as live drawing, use a separate `stream` that everyone can see. Changing `GameRules` means
 changing every game, which is acceptable while they all live in this repo.

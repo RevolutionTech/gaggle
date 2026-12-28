@@ -12,7 +12,7 @@ import {
 export * from "./room.ts";
 
 /** Bump whenever an older client could no longer talk to the server correctly. */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 export const SOCKET_PATH = "/ws";
 
@@ -49,6 +49,15 @@ const roomMessageSchema = z.discriminatedUnion("type", [
     phaseKey: z.string().max(200),
     action: z.unknown(),
   }),
+  /** A quick update, such as a pen stroke, passed on without changing the game. */
+  z.object({
+    type: z.literal("stream"),
+    matchId: z.string().max(64),
+    phaseKey: z.string().max(200),
+    /** Forget what this player sent before. */
+    reset: z.boolean(),
+    chunk: z.unknown(),
+  }),
   // Host only:
   z.object({
     type: z.literal("startGame"),
@@ -78,6 +87,14 @@ export const serverMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("reload") }),
   /** The full room as this client may see it, sent after every change. */
   z.object({ type: z.literal("room"), view: roomViewSchema }),
+  z.object({
+    type: z.literal("stream"),
+    matchId: z.string(),
+    phaseKey: z.string(),
+    from: playerIdSchema,
+    reset: z.boolean(),
+    chunks: z.array(z.unknown()),
+  }),
   z.object({ type: z.literal("noRoom") }),
   z.object({ type: z.literal("notice"), reason: noticeReasonSchema }),
 ]);

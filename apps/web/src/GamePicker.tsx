@@ -1,18 +1,20 @@
 import type { ClientGame } from "@gaggle/game-kit/client";
+import { Button } from "@gaggle/game-kit/ui";
 import { clientGames } from "@gaggle/games/client";
 import { useState } from "react";
+import { labsEnabled } from "./labs.ts";
 import type { SeatedProps } from "./RoomScreen.tsx";
-import { Button } from "./ui.tsx";
 
 /** Lets the host choose a game, and who plays when not everyone can. */
 export function GamePicker(props: SeatedProps) {
   const [choosing, setChoosing] = useState<string | null>(null);
   const connected = props.view.players.filter((p) => p.connected);
+  const games = clientGames.filter((game) => !game.meta.labs || labsEnabled());
 
   return (
     <section className="flex flex-col gap-2">
       <h2 className="font-bold text-xl">Games</h2>
-      {clientGames.map((game) => {
+      {games.map((game) => {
         const { id, name, description, minPlayers, maxPlayers } = game.meta;
         const missing = minPlayers - connected.length;
         const everyoneFits = connected.length <= maxPlayers;

@@ -1,6 +1,15 @@
 import type { ComponentType } from "react";
 import type { GameMeta, PlayerId } from "./game.ts";
 
+/** Quick updates that players send each other outside the game's state. */
+export interface Stream {
+  /** `reset` makes this chunk replace everything the sender sent before. */
+  send(chunk: unknown, options?: { reset?: boolean }): void;
+  subscribe(listener: () => void): () => void;
+  /** What one player, this one included, has sent during this phase. */
+  read(from: PlayerId): readonly unknown[];
+}
+
 export interface GameUiProps<View, Action> {
   view: View;
   /** Null when watching. */
@@ -9,6 +18,9 @@ export interface GameUiProps<View, Action> {
   players: readonly { id: PlayerId; name: string }[];
   /** False while disconnected, when actions cannot be sent. */
   online: boolean;
+  /** When time runs out, by this phone's `Date.now()`. Null if nothing is timed. */
+  endsAt: number | null;
+  stream: Stream;
   act(action: Action): void;
 }
 

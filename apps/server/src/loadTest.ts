@@ -1,9 +1,9 @@
 /**
- * Fills a server with rooms of 12 people, two of whom play Tic-Tac-Toe while the rest
- * watch, and reports how long moves take to reach everyone.
+ * Fills a server with rooms of 12 people and reports how long updates take to reach
+ * everyone. In each room, either two people play Tic-Tac-Toe or one draws live.
  *
  *   FLY_APP_NAME=load-test pnpm start          (in one terminal)
- *   node apps/server/src/loadTest.ts [rooms]   (in another)
+ *   node apps/server/src/loadTest.ts [rooms] [moves|drawing]   (in another)
  *
  * The server needs FLY_APP_NAME so that it believes the made-up addresses sent here.
  * Never point this at production: it would lock out real players.
@@ -20,15 +20,18 @@ import {
 import { WebSocket } from "ws";
 
 const ROOMS = Number(process.argv[2] ?? 80);
+const DRAWING = process.argv[3] === "drawing";
 const HOST = process.env.TARGET ?? "localhost:8080";
 const PLAYERS = 12;
 const MOVE_EVERY_MS = 1_000;
+const STROKE_EVERY_MS = 100;
 const DURATION_MS = 30_000;
 
 interface Phone {
   socket: WebSocket;
   view: RoomView | null;
   onView(view: RoomView): void;
+  onStream(chunk: unknown): void;
 }
 
 const delays: number[] = [];
@@ -44,7 +47,7 @@ function connect(code: string, name: string, address: string): Promise<Phone> {
     const socket = new WebSocket(`ws://${HOST}${SOCKET_PATH}`, {
       headers: { "fly-client-ip": address },
     });
-    const phone: Phone = { socket, view: null, onView: () => {} };
+    const phone: Phone = { socket, view: null, onView: () => {}, onStream: () => {} };
     socket.on("error", reject);
     socket.on("close", () => {
       if (!finished) dropped++;
@@ -56,6 +59,7 @@ function connect(code: string, name: string, address: string): Promise<Phone> {
     });
     socket.on("message", (data) => {
       const message = parseServerMessage(data.toString());
+      if (message?.type === "stream") for (const chunk of message.chunks) phone.onStream(chunk);
       if (message?.type !== "room") return;
       phone.view = message.view;
       phone.onView(message.view);
@@ -119,6 +123,39 @@ async function play(phones: Phone[], until: number) {
   }
 }
 
+async function draw(phones: Phone[], until: number) {
+  await sleep(Math.random() * STROKE_EVERY_MS);
+  const started = everyoneSees(phones, (v) => v.match !== null);
+  const playerIds = phones.flatMap((p) => p.view?.you ?? []);
+  send(phones[0] as Phone, { type: "startGame", gameId: "playground", playerIds });
+  await started;
+  const artist = phones.find((p) => {
+    const view = p.view?.match?.view as { artist: string } | undefined;
+    return view?.artist === p.view?.you;
+  }) as Phone;
+  const { id: matchId = "", phaseKey = "" } = artist.view?.match ?? {};
+  const watchers = phones.filter((p) => p !== artist);
+  for (let i = 0; Date.now() < until; i++) {
+    const points = Array.from({ length: 12 }, (_, j) => (i * 7 + j * 31) % 1000);
+    const chunk =
+      i % 20 === 0
+        ? { type: "start", stroke: { colour: 0, pen: 0, points } }
+        : { type: "extend", points };
+    const sentAt = performance.now();
+    let waiting = watchers.length;
+    await new Promise<void>((resolve) => {
+      for (const phone of watchers) {
+        phone.onStream = () => {
+          if (--waiting === 0) resolve();
+        };
+      }
+      send(artist, { type: "stream", matchId, phaseKey, reset: false, chunk });
+    });
+    delays.push(performance.now() - sentAt);
+    await sleep(Math.max(0, STROKE_EVERY_MS - (performance.now() - sentAt)));
+  }
+}
+
 const joinStarted = Date.now();
 const rooms: Phone[][] = [];
 for (let i = 0; i < ROOMS; i += 10) {
@@ -129,7 +166,7 @@ console.log(`${ROOMS * PLAYERS} people joined ${ROOMS} rooms in ${Date.now() - j
 
 const until = Date.now() + DURATION_MS;
 await Promise.race([
-  Promise.all(rooms.map((phones) => play(phones, until))),
+  Promise.all(rooms.map((phones) => (DRAWING ? draw : play)(phones, until))),
   sleep(DURATION_MS + 15_000).then(() => console.log("Some rooms stalled")),
 ]);
 finished = true;
@@ -137,7 +174,7 @@ finished = true;
 delays.sort((a, b) => a - b);
 const percentile = (p: number) => delays[Math.floor((delays.length - 1) * p)]?.toFixed(0);
 console.log(
-  `${delays.length} moves reached all ${PLAYERS} phones. Median ${percentile(0.5)} ms, ` +
+  `${delays.length} ${DRAWING ? "pen updates" : "moves"} reached all ${PLAYERS} phones. Median ${percentile(0.5)} ms, ` +
     `95% ${percentile(0.95)} ms, slowest ${percentile(1)} ms. Dropped connections: ${dropped}`,
 );
 process.exit(dropped > 0 ? 1 : 0);

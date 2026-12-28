@@ -1,7 +1,8 @@
+import { Button, TextField } from "@gaggle/game-kit/ui";
 import { createRoomResponseSchema, ROOM_CODE_LENGTH, ROOMS_PATH } from "@gaggle/protocol";
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { Button, Screen, TextField } from "./ui.tsx";
+import { Screen } from "./Screen.tsx";
 
 export function Home() {
   const [, navigate] = useLocation();

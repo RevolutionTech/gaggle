@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source "../../../packages/game-kit/src";
 @source "../../../packages/games/src";
 
 /* Taken from the logo. The deep shades are dark enough for text on white. */

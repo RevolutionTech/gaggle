@@ -71,6 +71,17 @@ game cannot start while one is in progress.
 
 See [Adding a game](adding-a-game.md).
 
+## Timers and streams
+
+**Timers.** A game keeps its deadline in its state and the room sets one timer for it.
+Phones receive the time left rather than a clock time, because their clocks differ. After
+a restart, nothing times out for 15 seconds, so that people can reconnect first.
+
+**Streams.** Live pen strokes go around the game state: the room checks each one with the
+game's schema and passes it on without sending new views. It keeps up to 128 KB for the
+current phase, to catch up anyone who arrives or reloads. Streams are never saved. After a
+restart, the artist's phone sends its whole drawing again.
+
 ## Surviving a restart
 
 Each room is saved as one JSON file under `DATA_DIR`, within a second of a change and
@@ -116,6 +127,14 @@ with 256 MB: 80 rooms of 12 people, each room making a move about every second.
 | -------------- | --------------------------------- | ------ |
 | One full core  | 95% within 1 ms                   | 52 MB  |
 | 1/16 of a core | 95% within 195 ms, slowest 799 ms | 61 MB  |
+
+With one person in each room drawing live for the other 11:
+
+| CPU            | Rooms | Pen strokes reach all 11 phones | Memory |
+| -------------- | ----- | ------------------------------- | ------ |
+| One full core  | 80    | 95% within 5 ms                 | 61 MB  |
+| 1/16 of a core | 10    | 95% within 17 ms                | 35 MB  |
+| 1/16 of a core | 30    | 95% within 298 ms               | 39 MB  |
 
 These exclude internet delay. Fly's proxy is set to allow 1,000 connections, which is
 therefore the limit that is reached first.

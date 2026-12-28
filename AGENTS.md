@@ -43,9 +43,10 @@ Create a new package only when there is code to put in it.
 
 Follow `docs/adding-a-game.md`. In short:
 
-- Rules are pure functions over plain JSON. Use `ctx.random`; never the clock or I/O.
+- Rules are pure functions over plain JSON. Use `ctx.random` and `ctx.now`; never the clock
+  or I/O.
 - Bump a game's `stateVersion` when the shape of its state changes, or saved matches break.
-- State leaves the server only through `view`. A game with secrets needs a test that
+- State leaves the server only through `view`, and `stream` reaches everyone. A game with secrets needs a test that
   changing one player's secret changes nobody else's view.
 - Nothing the web app imports may import a game's `logic.ts`. The web build enforces it.
 - Keep game-specific code out of `apps/server` and `apps/web`.

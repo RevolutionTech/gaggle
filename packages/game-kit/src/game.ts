@@ -11,15 +11,19 @@ export interface GameMeta {
   description: string;
   minPlayers: number;
   maxPlayers: number;
+  /** Listed only for a host who opened the site with ?labs. */
+  labs?: boolean;
 }
 
 export interface GameContext {
   random: Random;
+  /** The current time in milliseconds. */
+  now: number;
 }
 
 /**
  * The rules of a game, as pure functions over a state made of plain JSON. They must not
- * change the state they are given, read the clock, or use any randomness but `ctx.random`.
+ * change the state they are given, or use any clock or randomness but those in `ctx`.
  */
 export interface GameRules<State, Action, View> {
   meta: GameMeta;
@@ -37,8 +41,9 @@ export interface GameRules<State, Action, View> {
   act(state: State, action: Action, player: PlayerId, ctx: GameContext): State | null;
 
   /**
-   * What one viewer may know, with null for a spectator. This is the only way state leaves
-   * the server, so anything secret must be left out here and not merely hidden in the UI.
+   * What one viewer may know, with null for a spectator. Apart from `stream`, this is the
+   * only way state leaves the server, so anything secret must be left out here and not
+   * merely hidden in the UI.
    */
   view(state: State, viewer: PlayerId | null): View;
 
@@ -52,14 +57,46 @@ export interface GameRules<State, Action, View> {
   removePlayer(state: State, player: PlayerId, ctx: GameContext): State;
 
   isOver(state: State): boolean;
+
+  timer?: {
+    /** When time runs out, on the clock of `ctx.now`, or null while nothing is timed. */
+    deadline(state: State): number | null;
+    /**
+     * Time ran out. Must move the deadline later or clear it. The room waits a moment past
+     * the deadline first, so that phones can hand in what was on screen.
+     */
+    expire(state: State, ctx: GameContext): State;
+  };
+
+  /**
+   * Lets players send quick updates, such as pen strokes, without changing the state. They
+   * go to everyone in the room, so they must never hold a secret. They are kept only until
+   * the phase changes, and a restart loses them.
+   */
+  stream?: {
+    chunkSchema: z.ZodType<unknown>;
+    maySend(state: State, player: PlayerId): boolean;
+  };
+}
+
+/** The clock and randomness that a match runs on. */
+export interface GameEnv {
+  random: Random;
+  now(): number;
 }
 
 /** One play-through of a game. Hides the game's own types from the room that hosts it. */
 export interface Match {
   readonly phaseKey: string;
   readonly isOver: boolean;
+  /** Null while nothing is timed, and once the match is over. */
+  readonly deadline: number | null;
   /** Returns false if the action was invalid, late or not allowed. */
   act(player: PlayerId, phaseKey: string, action: unknown): boolean;
+  /** Does nothing before the deadline. */
+  expire(): void;
+  /** The chunk to pass on, or null if it was invalid, late or not allowed. */
+  checkChunk(player: PlayerId, phaseKey: string, chunk: unknown): { chunk: unknown } | null;
   /** Anyone who is not playing gets the spectator's view. */
   view(viewer: PlayerId): unknown;
   removePlayer(player: PlayerId): void;
@@ -76,15 +113,21 @@ export interface SavedMatch {
 export interface Game {
   readonly meta: GameMeta;
   readonly stateVersion: number;
-  start(players: readonly PlayerId[], random: Random): Match;
+  start(players: readonly PlayerId[], env: GameEnv): Match;
   /** Only for a match saved by a game with the same `stateVersion`. */
-  restore(saved: SavedMatch, random: Random): Match;
+  restore(saved: SavedMatch, env: GameEnv): Match;
 }
 
 export function defineGame<State, Action, View>(rules: GameRules<State, Action, View>): Game {
-  function createMatch(players: readonly PlayerId[], initial: State, ctx: GameContext): Match {
+  const contextOf = ({ random, now }: GameEnv): GameContext => ({ random, now: now() });
+
+  function createMatch(players: readonly PlayerId[], initial: State, env: GameEnv): Match {
     const playing = new Set(players);
     let state = initial;
+    const isCurrent = (player: PlayerId, phaseKey: string) =>
+      playing.has(player) && !rules.isOver(state) && phaseKey === rules.phaseKey(state);
+    const deadline = () => (rules.isOver(state) ? null : (rules.timer?.deadline(state) ?? null));
+
     return {
       get phaseKey() {
         return rules.phaseKey(state);
@@ -92,19 +135,36 @@ export function defineGame<State, Action, View>(rules: GameRules<State, Action, 
       get isOver() {
         return rules.isOver(state);
       },
+      get deadline() {
+        return deadline();
+      },
       act(player, phaseKey, action) {
-        if (!playing.has(player) || rules.isOver(state)) return false;
-        if (phaseKey !== rules.phaseKey(state)) return false;
+        if (!isCurrent(player, phaseKey)) return false;
         const parsed = rules.actionSchema.safeParse(action);
-        const next = parsed.success ? rules.act(state, parsed.data, player, ctx) : null;
+        const next = parsed.success ? rules.act(state, parsed.data, player, contextOf(env)) : null;
         if (next === null) return false;
         state = next;
         return true;
       },
+      expire() {
+        const due = deadline();
+        const ctx = contextOf(env);
+        if (rules.timer && due !== null && ctx.now >= due) {
+          state = rules.timer.expire(state, ctx);
+          const next = deadline();
+          // Otherwise the room would keep expiring the same moment for ever.
+          if (next !== null && next <= ctx.now) throw new Error("expire left the deadline passed");
+        }
+      },
+      checkChunk(player, phaseKey, chunk) {
+        if (!isCurrent(player, phaseKey) || !rules.stream?.maySend(state, player)) return null;
+        const parsed = rules.stream.chunkSchema.safeParse(chunk);
+        return parsed.success ? { chunk: parsed.data } : null;
+      },
       view: (viewer) => rules.view(state, playing.has(viewer) ? viewer : null),
       removePlayer(player) {
         if (!playing.delete(player) || rules.isOver(state)) return;
-        state = rules.removePlayer(state, player, ctx);
+        state = rules.removePlayer(state, player, contextOf(env));
       },
       save: () => ({ playing: [...playing], state }),
     };
@@ -113,7 +173,7 @@ export function defineGame<State, Action, View>(rules: GameRules<State, Action, 
   return {
     meta: rules.meta,
     stateVersion: rules.stateVersion,
-    start: (players, random) => createMatch(players, rules.setup(players, { random }), { random }),
-    restore: ({ playing, state }, random) => createMatch(playing, state as State, { random }),
+    start: (players, env) => createMatch(players, rules.setup(players, contextOf(env)), env),
+    restore: ({ playing, state }, env) => createMatch(playing, state as State, env),
   };
 }

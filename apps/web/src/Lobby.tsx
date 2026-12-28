@@ -1,10 +1,10 @@
+import { Button } from "@gaggle/game-kit/ui";
 import { MAX_PLAYERS } from "@gaggle/protocol";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { GamePicker } from "./GamePicker.tsx";
 import { QrCode } from "./QrCode.tsx";
 import type { SeatedProps } from "./RoomScreen.tsx";
-import { Button } from "./ui.tsx";
 
 interface Props extends SeatedProps {
   onReturnToGame(): void;

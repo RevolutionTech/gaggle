@@ -1,5 +1,5 @@
+import { Button } from "@gaggle/game-kit/ui";
 import type { SeatedProps } from "./RoomScreen.tsx";
-import { Button } from "./ui.tsx";
 
 /** Shown to the host when someone asks for a seat back from another device. */
 export function ClaimRequests({ view, online, send }: SeatedProps) {

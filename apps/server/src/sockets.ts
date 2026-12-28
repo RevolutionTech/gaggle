@@ -8,6 +8,7 @@ import {
 } from "@gaggle/protocol";
 import { type WebSocket, WebSocketServer } from "ws";
 import { type AddressLimits, clientAddress } from "./limits.ts";
+import { logError } from "./logError.ts";
 import { RateLimiter } from "./rateLimit.ts";
 import type { Peer, Room } from "./room.ts";
 import type { RoomRegistry } from "./rooms.ts";
@@ -159,10 +160,8 @@ function handleConnection(
     try {
       room?.handle(peer, message);
     } catch (error) {
-      // A bug in one game must not end every other room. Only the stack's locations are
-      // logged, because the message could quote player text.
-      const stack = error instanceof Error ? error.stack?.split("\n").slice(1).join("\n") : "";
-      console.error(`Handling "${message.type}" failed\n${stack}`);
+      // A bug in one game must not end every other room.
+      logError(`Handling "${message.type}" failed`, error);
     }
   });
 }

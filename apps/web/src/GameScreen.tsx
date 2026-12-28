@@ -1,14 +1,29 @@
+import { Button } from "@gaggle/game-kit/ui";
 import { clientGames } from "@gaggle/games/client";
 import type { MatchView } from "@gaggle/protocol";
+import { useMemo } from "react";
 import type { SeatedProps } from "./RoomScreen.tsx";
-import { Button } from "./ui.tsx";
+import type { StreamStore } from "./streams.ts";
 
 interface Props extends SeatedProps {
   match: MatchView;
+  endsAt: number | null;
+  streams: StreamStore;
   onOpenLobby(): void;
 }
 
-export function GameScreen({ view, match, you, online, send, onOpenLobby }: Props) {
+export function GameScreen({
+  view,
+  match,
+  endsAt,
+  streams,
+  you,
+  online,
+  send,
+  onOpenLobby,
+}: Props) {
+  const { id: matchId, phaseKey } = match;
+  const stream = useMemo(() => streams.forPhase(matchId, phaseKey), [streams, matchId, phaseKey]);
   const game = clientGames.find((g) => g.meta.id === match.gameId);
   if (!game) throw new Error(`Unknown game: ${match.gameId}`);
 
@@ -49,7 +64,9 @@ export function GameScreen({ view, match, you, online, send, onOpenLobby }: Prop
         you={isPlaying ? you : null}
         players={match.players}
         online={online}
-        act={(action) => send({ type: "act", matchId: match.id, phaseKey: match.phaseKey, action })}
+        endsAt={endsAt}
+        stream={stream}
+        act={(action) => send({ type: "act", matchId, phaseKey, action })}
       />
 
       {match.isOver &&

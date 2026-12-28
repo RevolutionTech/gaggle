@@ -10,14 +10,10 @@
 4. **Recovery and limits** (done): save rooms to a Fly volume, rate limits and a
    load test at 256 MB. Matches are saved with a state version per game.
    _Done when a deploy mid-game loses nothing._
-5. **Primitives and playground:** hidden information, text, drawing, timers, voting,
-   teams and keeping the screen awake, exercised by a development-only game.
+5. **Primitives and playground** (code complete, needs testing on real phones): hidden
+   information, text, drawing, timers, voting, teams and keeping the screen awake,
+   exercised by a game that is listed only for a host who opened gaggle.cc/?labs.
    _Done when secrecy tests pass and drawing feels good on an iPhone and an Android phone._
-
-## Decided for later milestones
-
-- Live drawing strokes are sent separately from game state and are not saved. A finished
-  drawing is a normal action.
 
 ## Not planned
 

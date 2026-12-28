@@ -1,3 +1,4 @@
+import { playerTextSchema } from "@gaggle/game-kit";
 import { z } from "zod";
 
 /** Consonants without Y, so codes rarely spell words. */
@@ -15,21 +16,7 @@ export const seatTokenSchema = z.string().regex(/^[0-9a-f]{32}$/);
 
 export const playerIdSchema = z.string().min(1).max(64);
 
-/** Removes invisible control and text-direction characters, and tidies whitespace. */
-export function cleanName(raw: string): string {
-  return raw
-    .normalize("NFC")
-    .replace(/\s+/g, " ")
-    .replace(/[\p{Cc}\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu, "")
-    .trim();
-}
-
-export const playerNameSchema = z
-  .string()
-  .max(200)
-  .transform(cleanName)
-  .refine((name) => /[\p{L}\p{N}\p{P}\p{S}]/u.test(name), "Name has no visible characters")
-  .refine((name) => name.length <= MAX_NAME_LENGTH, "Name is too long");
+export const playerNameSchema = playerTextSchema(MAX_NAME_LENGTH);
 
 export const matchViewSchema = z.object({
   /** New for every match, so a rematch cannot receive a move from the last one. */
@@ -39,6 +26,8 @@ export const matchViewSchema = z.object({
   players: z.array(z.object({ id: playerIdSchema, name: z.string() })),
   phaseKey: z.string(),
   isOver: z.boolean(),
+  /** Time left when this was sent, since clocks differ. Null while nothing is timed. */
+  timeLeftMs: z.number().nullable(),
   /** The game's own view for this viewer. Its shape depends on the game. */
   view: z.unknown(),
 });

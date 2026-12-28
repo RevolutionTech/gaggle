@@ -1,4 +1,5 @@
-import { type Match, seededRandom } from "@gaggle/game-kit";
+import type { Match } from "@gaggle/game-kit";
+import { testEnv } from "@gaggle/game-kit/testing";
 import { beforeEach, expect, test } from "vitest";
 import { ticTacToe } from "./logic.ts";
 import type { View } from "./shared.ts";
@@ -13,13 +14,13 @@ const play = (player: string, cell: number) => match.act(player, match.phaseKey,
 const playAll = (cells: number[]) => cells.map((cell, i) => play(i % 2 === 0 ? x : o, cell));
 
 beforeEach(() => {
-  match = ticTacToe.start(["ann", "bob"], seededRandom(1));
+  match = ticTacToe.start(["ann", "bob"], testEnv(1));
   ({ X: x, O: o } = view().marks);
 });
 
 test("either player can go first", () => {
   const first = (seed: number) =>
-    (ticTacToe.start(["ann", "bob"], seededRandom(seed)).view("") as View).marks.X;
+    (ticTacToe.start(["ann", "bob"], testEnv(seed)).view("") as View).marks.X;
   expect(new Set([1, 2, 3, 4, 5, 6, 7, 8].map(first))).toEqual(new Set(["ann", "bob"]));
 });
 
@@ -75,7 +76,7 @@ test("a player who leaves forfeits, but not after the game is over", () => {
 test("a saved match continues where it was", () => {
   playAll([0, 3, 1, 4]);
   const saved = JSON.parse(JSON.stringify(match.save()));
-  const restored = ticTacToe.restore(saved, seededRandom(2));
+  const restored = ticTacToe.restore(saved, testEnv(2));
   expect(restored.view("")).toEqual(view());
   expect(restored.act(x, restored.phaseKey, { cell: 2 })).toBe(true);
   expect(restored.isOver).toBe(true);

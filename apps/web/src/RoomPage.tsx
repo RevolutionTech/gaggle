@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import type { ConnectionStatus } from "./connection.ts";
 import { JoinRoom } from "./JoinRoom.tsx";
 import { RoomScreen } from "./RoomScreen.tsx";
-import { Screen } from "./ui.tsx";
+import { Screen } from "./Screen.tsx";
 import { useRoom } from "./useRoom.ts";
 
 const STATUS: Record<Exclude<ConnectionStatus, "connected">, string> = {
@@ -20,7 +20,7 @@ const NOTICES: Record<NoticeReason, string> = {
 };
 
 export function RoomPage({ code }: { code: string }) {
-  const { status, view, notice, missing, send } = useRoom(code);
+  const { status, view, notice, missing, endsAt, streams, send } = useRoom(code);
   if (missing) return <RoomMissing code={code} />;
 
   const online = status === "connected";
@@ -41,7 +41,14 @@ export function RoomPage({ code }: { code: string }) {
       )}
       {view &&
         (view.you ? (
-          <RoomScreen view={view} you={view.you} online={online} send={send} />
+          <RoomScreen
+            view={view}
+            you={view.you}
+            online={online}
+            endsAt={endsAt}
+            streams={streams}
+            send={send}
+          />
         ) : (
           <JoinRoom view={view} online={online} send={send} />
         ))}

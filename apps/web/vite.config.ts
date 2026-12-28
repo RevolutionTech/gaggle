@@ -8,7 +8,7 @@ const keepGameLogicOnServer: Plugin = {
   name: "keep-game-logic-on-server",
   enforce: "pre",
   load(id) {
-    if (/\/packages\/games\/src\/(server|.+\/logic)\.ts$/.test(id.split("?")[0] ?? "")) {
+    if (/\/packages\/games\/src\/(server|.+\/logic|.+\/words)\.ts$/.test(id.split("?")[0] ?? "")) {
       this.error(`${id} is server only, but the web app imports it`);
     }
   },
