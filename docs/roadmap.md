@@ -14,6 +14,9 @@
    information, text, drawing, timers, voting, teams and keeping the screen awake,
    exercised by a game that is listed only for a host who opened gaggle.cc/?labs.
    _Done when secrecy tests pass and drawing feels good on an iPhone and an Android phone._
+6. **Surfwords** (code complete, needs testing on real phones): the first party game.
+   Players sort words onto ten boards, then secretly try to name each board alike.
+   _Done when a group finishes a game on their own phones and wants another._
 
 ## Not planned
 
