@@ -99,11 +99,8 @@ export interface View {
   last: LastTurn | null;
   /** The current player's latest attempt that is not in the word list. */
   rejected: string | null;
-  /**
-   * Which round is the final one, once someone has run out of unlocked tiles. That round is
-   * finished first and then everyone gets one more turn. Null until then.
-   */
-  finalRound: "next" | "now" | null;
+  /** Someone has run out of tiles, so the game ends when everyone has had this round's turn. */
+  lastRound: boolean;
   result: Result | null;
 }
 

@@ -48,7 +48,7 @@ function start(hands: string[], changes: Partial<State> = {}, env = testEnv(1)):
     seat: 0,
     last: null,
     rejected: null,
-    finalRound: null,
+    lastRound: false,
     result: null,
     idle: 0,
     deadline: env.now() + TURN_SECONDS * 1000,
@@ -155,48 +155,29 @@ test("refuses moves out of turn, late or malformed", () => {
   expect(look(m)).toMatchObject({ turns: 0, rejected: null });
 });
 
-test("once someone runs out of tiles, the round is finished and then one more is played", () => {
+test("once someone runs out of tiles, the round is finished before the game ends", () => {
   const m = start(["tzq", "a", "sbc"]);
   spell(m, "taxi");
-  expect(look(m)).toMatchObject({ finalRound: "next", result: null });
+  expect(look(m)).toMatchObject({ lastRound: true, result: null });
   spell(m, "at");
-  // Bob has tiles again, but the end is still coming.
+  // Bob has tiles again, but it is still the last round.
   expect(tile(m, "a")?.home).toBe(1);
-  expect(look(m)).toMatchObject({ finalRound: "next", turn: 2 });
+  expect(m.isOver).toBe(false);
   spell(m, "as");
-  expect([0, 1, 2].map((seat) => score(m, seat).total)).toEqual([11, 1, 10]);
-  for (const turn of [0, 1, 2]) {
-    expect(look(m)).toMatchObject({ finalRound: "now", turn, result: null });
-    spell(m, "tat");
-  }
   expect(m.isOver).toBe(true);
   expect(m.awaiting).toEqual([]);
   expect(m.deadline).toBeNull();
-  expect(look(m)).toMatchObject({ turn: null, turns: 6 });
-  const totals = [0, 1, 2].map((seat) => score(m, seat).total);
-  const winners = [0, 1, 2].filter((seat) => totals[seat] === Math.max(...totals));
-  expect(look(m).result).toEqual({ winners, forfeit: false });
+  const { result, turn } = look(m);
+  expect(turn).toBeNull();
+  expect([0, 1, 2].map((seat) => score(m, seat).total)).toEqual([11, 1, 10]);
+  expect(result).toEqual({ winners: [0], forfeit: false });
 });
 
-test("the final round is still played when the last player to go sets it off", () => {
+test("the last player to go ends the game at once, and an equal score is a tie", () => {
+  // Bob takes A, which leaves Ann with B locked. Bob has A, D, E, Q and a stamp.
   const m = start(["Ba", "qde"], { seat: 1, turns: 1 });
   spell(m, "aa");
-  expect(look(m)).toMatchObject({ finalRound: "now", turn: 0, result: null });
-});
-
-test("equal scores are a tie", () => {
-  // Bob takes A, which leaves Ann with B locked. Bob has A, D, E, Q and a stamp.
-  const m = start(["Ba", "qde"], { seat: 1, turns: 1, finalRound: "now" });
-  spell(m, "aa");
   expect(look(m).result).toEqual({ winners: [0, 1], forfeit: false });
-});
-
-test("a turn that runs out of time still counts in the final round", () => {
-  const env = testEnv(1);
-  const m = start(["tz", "aq"], { seat: 1, finalRound: "now" }, env);
-  env.advance(TURN_SECONDS * 1000);
-  m.expire();
-  expect(m.isOver).toBe(true);
 });
 
 test("running out of time passes the turn", () => {
@@ -243,8 +224,8 @@ test("the game goes on without a player who leaves, and their tiles stay", () =>
   expect(look(m).result).toEqual({ winners: [1], forfeit: true });
 });
 
-test("leaving during the final round can end the game", () => {
-  const m = start(["tz", "aq", "sb"], { seat: 2, finalRound: "now" });
+test("leaving during the last round can end the game", () => {
+  const m = start(["tz", "aq", "sb"], { seat: 2, lastRound: true });
   m.removePlayer("cat");
   expect(look(m).result?.forfeit).toBe(false);
 });

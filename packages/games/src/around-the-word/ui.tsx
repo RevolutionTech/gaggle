@@ -67,10 +67,8 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
         {!isReplaying && turn !== null && (
           <div className="flex items-center gap-2">
             {endsAt !== null && <Countdown endsAt={endsAt} />}
-            {view.finalRound && (
-              <strong className="rounded-lg bg-yellow px-3 py-1">
-                {view.finalRound === "now" ? "Final round" : "Final round is next"}
-              </strong>
+            {view.lastRound && (
+              <strong className="rounded-lg bg-yellow px-3 py-1">Last round</strong>
             )}
           </div>
         )}
