@@ -96,7 +96,7 @@ async function openRoom(index: number): Promise<Phone[]> {
   const response = await fetch(`http://${HOST}${ROOMS_PATH}`, {
     method: "POST",
     headers: { "fly-client-ip": address, "content-type": "application/json" },
-    body: JSON.stringify({ gameId: DRAWING ? "playground" : "skipping-rocks" }),
+    body: JSON.stringify({ gameId: DRAWING ? "playground" : "skipping-stones" }),
   });
   if (!response.ok) throw new Error(`Creating a room failed: ${response.status}`);
   const { code } = (await response.json()) as { code: string };

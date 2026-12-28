@@ -2,8 +2,7 @@ import type { GameMeta, PlayerId } from "@gaggle/game-kit";
 import { z } from "zod";
 
 export const meta: GameMeta = {
-  // From the game's original name. Saved rooms refer to it, so it stays.
-  id: "skipping-rocks",
+  id: "skipping-stones",
   name: "Skipping Stones",
   description: "Two geese skip stones across a pond to collect what floats in it.",
   genres: ["Abstract"],

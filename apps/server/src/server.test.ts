@@ -32,7 +32,7 @@ afterEach(async () => {
 
 const url = (path: string) => `http://localhost:${server.port}${path}`;
 
-const createRoom = (body: unknown = { gameId: "skipping-rocks" }) =>
+const createRoom = (body: unknown = { gameId: "skipping-stones" }) =>
   fetch(url(ROOMS_PATH), { method: "POST", body: JSON.stringify(body) });
 
 function open(origin?: string): WebSocket {
@@ -134,7 +134,7 @@ test("creates a room that a client can enter and join", async () => {
   const { replies } = await exchange(open(), messages, 3);
   expect(replies).toMatchObject([
     { type: "welcome" },
-    { type: "room", view: { code, gameId: "skipping-rocks", you: null, players: [] } },
+    { type: "room", view: { code, gameId: "skipping-stones", you: null, players: [] } },
     { type: "room", view: { code, players: [{ name: "Ann", connected: true }] } },
   ]);
 });

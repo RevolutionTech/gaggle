@@ -10,7 +10,7 @@ async function expectFits(page: Page) {
 
 for (const { id, name } of [
   { id: "surfwords", name: "Surfwords" },
-  { id: "skipping-rocks", name: "Skipping Stones" },
+  { id: "skipping-stones", name: "Skipping Stones" },
   { id: "around-the-word", name: "Around the Word" },
   { id: "playground", name: "Playground" },
 ]) {
