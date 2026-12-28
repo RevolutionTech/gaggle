@@ -96,10 +96,11 @@ export function StoneFace({
         {ring(17, 3)}
       </g>
       {ripple ? (
-        <>
+        // Grey, so that the stone still looks mostly white or mostly navy.
+        <g stroke={seat === 0 ? "#a3adb8" : "#74818f"}>
           {ring(11, 2.5)}
           {ring(5, 2.5)}
-        </>
+        </g>
       ) : (
         <path d="M11 17Q13 11 19 10" strokeWidth="3" strokeLinecap="round" />
       )}
