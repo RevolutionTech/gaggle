@@ -23,6 +23,20 @@ export interface State extends Omit<View, "turn"> {
   deadline: number | null;
 }
 
+/**
+ * How many tiles each player starts with, in turn order, by the number of players. The rest go
+ * in the middle, which must get at least one. Going first is a big advantage, so later players
+ * get more. These came closest to even in simulated games between equally good players. With
+ * five or six, hands alone cannot make up for all of it.
+ */
+export const HANDS: Readonly<Record<number, readonly number[]>> = {
+  2: [8, 15],
+  3: [3, 7, 11],
+  4: [2, 5, 7, 10],
+  5: [1, 3, 5, 7, 9],
+  6: [1, 2, 3, 5, 6, 8],
+};
+
 export const aroundTheWord = defineGame<State, Action, View>({
   meta,
   stateVersion: 1,
@@ -30,18 +44,15 @@ export const aroundTheWord = defineGame<State, Action, View>({
 
   setup(players, { random, now }) {
     const count = players.length;
+    const homes = (HANDS[count] ?? []).flatMap((size, seat) => Array<number>(size).fill(seat));
+    if (homes.length === 0) throw new Error(`No hands for ${count} players`);
     const letters = random.shuffle([...LETTERS]);
-    // The middle always gets a tile, so when nothing is left over everyone gives it one.
-    const each = Math.ceil(letters.length / count) - 1;
-    const homes = new Map(
-      letters.map((letter, i) => [letter, Math.min(Math.floor(i / each), count)]),
-    );
     return {
       players: random.shuffle(players),
       countries: random.shuffle(COUNTRIES).slice(0, count + 1),
       tiles: [...LETTERS].map((letter) => ({
         letter,
-        home: homes.get(letter) ?? count,
+        home: homes[letters.indexOf(letter)] ?? count,
         locked: false,
       })),
       stamps: players.map(() => []),
@@ -72,7 +83,9 @@ export const aroundTheWord = defineGame<State, Action, View>({
       last: { seat, word, before: tiles, steps },
       idle: 0,
     };
-    const ranOut = seatsLeft(next).some((s) => scoreOf(next.tiles, s).claimed === 0);
+    const ranOut = seatsLeft(next).some(
+      (s) => !next.tiles.some((tile) => tile.home === s && !tile.locked),
+    );
     return endTurn({ ...next, lastRound: state.lastRound || ranOut }, ctx, steps.length * STEP_MS);
   },
 
@@ -117,7 +130,9 @@ function endTurn(state: State, { now }: GameContext, replayMs = 0): State {
   const next = seats.find((seat) => seat > state.seat);
   const ended = { ...state, turns: state.turns + 1, rejected: null };
   if (next === undefined && state.lastRound) {
-    const totals = seats.map((seat) => scoreOf(state.tiles, seat).total);
+    const totals = seats.map(
+      (seat) => scoreOf(state.tiles, seat, state.stamps[seat]?.length ?? 0).total,
+    );
     const winners = seats.filter((_, i) => totals[i] === Math.max(...totals));
     return { ...ended, deadline: null, result: { winners, forfeit: false } };
   }

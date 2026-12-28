@@ -120,7 +120,7 @@ test("a wrong word can be fixed, and a word is replayed and stamped", async ({ b
   await go(page).click();
   await expect(heading(other)).toHaveText(/^(Ann|Bob) sets off$/);
   await expect(heading(other)).toHaveText("Your turn");
-  await expect(other.getByText(/^(Ann|Bob) spelled TAXI for \d points?\.$/)).toBeVisible();
+  await expect(other.getByText(/^(Ann|Bob) spelled TAXI for \d+ points?\.$/)).toBeVisible();
 
   await other.getByRole("button", { name: /^Passport of (Ann|Bob): [1-4] stamp/ }).click();
   await expect(other.getByText("No stamps yet")).toBeHidden();

@@ -7,6 +7,8 @@ import {
   type Action,
   type Effect,
   MAX_WORD,
+  POINTS,
+  pointsFor,
   STEP_MS,
   type Stamp,
   type Step,
@@ -72,22 +74,25 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
         )}
       </div>
 
-      {homes.map((home) => (
-        <Country
-          key={home}
-          name={countries[home] ?? ""}
-          owner={home < seats.length ? ownerOf(home) : null}
-          tiles={tiles.filter((tile) => tile.home === home)}
-          score={home < seats.length ? scoreOf(tiles, home).total : null}
-          stamps={stampsOf(home)}
-          countries={countries}
-          active={!isReplaying && turn === home}
-          word={word}
-          step={step}
-          disabled={!canSpell || word.length >= MAX_WORD}
-          onTap={(letter) => setWord(word + letter)}
-        />
-      ))}
+      {homes.map((home) => {
+        const stamps = stampsOf(home);
+        return (
+          <Country
+            key={home}
+            name={countries[home] ?? ""}
+            owner={home < seats.length ? ownerOf(home) : null}
+            tiles={tiles.filter((tile) => tile.home === home)}
+            score={home < seats.length ? scoreOf(tiles, home, stamps.length).total : null}
+            stamps={stamps}
+            countries={countries}
+            active={!isReplaying && turn === home}
+            word={word}
+            step={step}
+            disabled={!canSpell || word.length >= MAX_WORD}
+            onTap={(letter) => setWord(word + letter)}
+          />
+        );
+      })}
 
       {yourTurn && !isReplaying && (
         <section
@@ -111,7 +116,7 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
               disabled={!canSpell || !word || word === view.rejected}
               onClick={() => act({ word })}
             >
-              {word ? `Go for +${stamped(steps).length}` : "Go"}
+              {word ? `Go for +${pointsFor(steps)}` : "Go"}
             </Button>
           </div>
         </section>
@@ -149,7 +154,7 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
     if (view.rejected) return `“${view.rejected.toUpperCase()}” isn't in the word list.`;
     if (!last) return "";
     if (last.word === null) return `${who(last.seat)} ran out of time.`;
-    const points = stamped(last.steps).length;
+    const points = pointsFor(last.steps);
     return `${who(last.seat)} spelled ${last.word.toUpperCase()} for ${points} ${points === 1 ? "point" : "points"}.`;
   }
 
@@ -203,7 +208,9 @@ function Journey({ steps, at }: { steps: readonly Step[]; at?: number }) {
         >
           <span className="font-extrabold text-lg uppercase leading-6">{letter}</span>
           <span aria-hidden="true" className="flex h-4 items-center font-bold text-sm leading-4">
-            {effect === "claim" ? "+1" : effect === "lock" ? <Lock className="size-3.5" /> : "·"}
+            {effect === "lock" && <Lock className="mr-px size-3" />}
+            {effect === "claim" && "+"}
+            {POINTS[effect] || "·"}
           </span>
         </li>
       ))}

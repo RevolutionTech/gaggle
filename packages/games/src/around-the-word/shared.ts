@@ -20,7 +20,8 @@ export const STEP_MS = 800;
 export const MAX_WORD = 30;
 
 export const CLAIMED_POINTS = 1;
-export const LOCKED_POINTS = 2;
+export const LOCKED_POINTS = 5;
+export const STAMP_POINTS = 1;
 
 export const actionSchema = z.object({
   word: z
@@ -125,7 +126,18 @@ export function travel(tiles: readonly Tile[], seat: number, word: string): Step
   });
 }
 
-/** The steps that put a stamp in the passport. Each is worth one more point. */
+/** How much each step adds to the score of the player who takes it. */
+export const POINTS: Record<Effect, number> = {
+  claim: CLAIMED_POINTS + STAMP_POINTS,
+  lock: LOCKED_POINTS - CLAIMED_POINTS + STAMP_POINTS,
+  blocked: 0,
+  stay: 0,
+};
+
+export const pointsFor = (steps: readonly Step[]): number =>
+  steps.reduce((sum, { effect }) => sum + POINTS[effect], 0);
+
+/** The steps that put a stamp in the passport. */
 export const stamped = (steps: readonly Step[]): Step[] =>
   steps.filter(({ effect }) => effect === "claim" || effect === "lock");
 
@@ -139,9 +151,11 @@ export function settle(tiles: readonly Tile[], seat: number, steps: readonly Ste
   });
 }
 
-export function scoreOf(tiles: readonly Tile[], seat: number) {
+/** `stamps` is how many the player has in their passport. */
+export function scoreOf(tiles: readonly Tile[], seat: number, stamps: number) {
   const own = tiles.filter((tile) => tile.home === seat);
   const locked = own.filter((tile) => tile.locked).length;
   const claimed = own.length - locked;
-  return { claimed, locked, total: claimed * CLAIMED_POINTS + locked * LOCKED_POINTS };
+  const total = claimed * CLAIMED_POINTS + locked * LOCKED_POINTS + stamps * STAMP_POINTS;
+  return { claimed, locked, total };
 }

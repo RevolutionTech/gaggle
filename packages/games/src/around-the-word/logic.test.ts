@@ -2,8 +2,16 @@ import type { Match } from "@gaggle/game-kit";
 import { testEnv } from "@gaggle/game-kit/testing";
 import { expect, test } from "vitest";
 import { attractionsIn, COUNTRIES } from "./countries.ts";
-import { aroundTheWord, type State } from "./logic.ts";
-import { LETTERS, STEP_MS, scoreOf, type Tile, TURN_SECONDS, type View } from "./shared.ts";
+import { aroundTheWord, HANDS, type State } from "./logic.ts";
+import {
+  LETTERS,
+  pointsFor,
+  STEP_MS,
+  scoreOf,
+  type Tile,
+  TURN_SECONDS,
+  type View,
+} from "./shared.ts";
 import { isWord } from "./words.ts";
 
 const look = (m: Match) => m.view("a spectator") as View;
@@ -13,6 +21,11 @@ const current = (m: Match) => {
 };
 const spell = (m: Match, word: string, player = current(m)) => m.act(player, m.phaseKey, { word });
 const tile = (m: Match, letter: string) => look(m).tiles.find((t) => t.letter === letter);
+
+const score = (m: Match, seat: number) => {
+  const { tiles, stamps } = look(m);
+  return scoreOf(tiles, seat, stamps[seat]?.length ?? 0);
+};
 
 /** Tiles from one string per country, with capitals for locked ones. The rest go in the middle. */
 function deal(...hands: string[]): Tile[] {
@@ -46,17 +59,14 @@ function start(hands: string[], changes: Partial<State> = {}, env = testEnv(1)):
 
 const effects = (m: Match) => look(m).last?.steps.map((step) => step.effect);
 
-test.each([
-  [2, 12, 2],
-  [3, 8, 2],
-  [4, 6, 2],
-  [5, 5, 1],
-  [6, 4, 2],
-])("%i players get %i tiles each, with %i in the middle", (count, each, middle) => {
+test.each([2, 3, 4, 5, 6])("%i players get more tiles the later they go", (count) => {
   const players = Array.from({ length: count }, (_, i) => `p${i}`);
   const { tiles, countries } = look(aroundTheWord.start(players, testEnv(count)));
   const sizes = countries.map((_, home) => tiles.filter((t) => t.home === home).length);
-  expect(sizes).toEqual([...Array(count).fill(each), middle]);
+  const hands = sizes.slice(0, count);
+  expect(hands).toEqual(HANDS[count]);
+  expect(hands).toEqual([...new Set(hands)].sort((a, b) => a - b));
+  expect(sizes[count]).toBeGreaterThanOrEqual(1);
   expect(tiles.map((t) => t.letter).join("")).toBe(LETTERS);
   expect(new Set(countries).size).toBe(count + 1);
 });
@@ -90,8 +100,18 @@ test("crossing a border claims a tile, or locks one you had", () => {
     ],
     [],
   ]);
-  expect(scoreOf(look(m).tiles, 0)).toEqual({ claimed: 6, locked: 1, total: 8 });
+  // 6 unlocked tiles, 5 for the locked one and 4 stamps.
+  expect(score(m, 0)).toEqual({ claimed: 6, locked: 1, total: 15 });
   expect(current(m)).toBe("bob");
+});
+
+test("the points shown for a word are what it adds to the score", () => {
+  for (const word of ["taxi", "banana", "zebra", "quiz", "tat"]) {
+    const m = start(["tbQz", "aiE"]);
+    const before = score(m, 0).total;
+    spell(m, word);
+    expect(score(m, 0).total - before, word).toBe(pointsFor(look(m).last?.steps ?? []));
+  }
 });
 
 test("letters that stay in a country do nothing", () => {
@@ -147,15 +167,15 @@ test("once someone runs out of tiles, the round is finished before the game ends
   expect(m.isOver).toBe(true);
   expect(m.awaiting).toEqual([]);
   expect(m.deadline).toBeNull();
-  const { tiles, result, turn } = look(m);
+  const { result, turn } = look(m);
   expect(turn).toBeNull();
-  expect([0, 1, 2].map((seat) => scoreOf(tiles, seat).total)).toEqual([5, 0, 5]);
-  expect(result).toEqual({ winners: [0, 2], forfeit: false });
+  expect([0, 1, 2].map((seat) => score(m, seat).total)).toEqual([11, 1, 10]);
+  expect(result).toEqual({ winners: [0], forfeit: false });
 });
 
 test("the last player to go ends the game at once, and an equal score is a tie", () => {
-  // Bob takes A, which leaves Ann with nothing unlocked: B and C locked against A, Q, D and E.
-  const m = start(["BCa", "qde"], { seat: 1, turns: 1 });
+  // Bob takes A, which leaves Ann with B locked. Bob has A, D, E, Q and a stamp.
+  const m = start(["Ba", "qde"], { seat: 1, turns: 1 });
   spell(m, "aa");
   expect(look(m).result).toEqual({ winners: [0, 1], forfeit: false });
 });

@@ -1,6 +1,9 @@
 import { HelpExample, HelpIntro, HelpSection } from "@gaggle/game-kit/ui";
 import { Lock } from "./art.tsx";
-import { CLAIMED_POINTS, LOCKED_POINTS, TURN_SECONDS } from "./shared.ts";
+import { CLAIMED_POINTS, LOCKED_POINTS, POINTS, STAMP_POINTS, TURN_SECONDS } from "./shared.ts";
+
+/** For TAXI: a lock and then three claims. */
+const EXAMPLE_POINTS = POINTS.lock + 3 * POINTS.claim;
 
 export function AroundTheWordHelp() {
   return (
@@ -10,7 +13,10 @@ export function AroundTheWordHelp() {
         and collect a tile each time you cross a border.
       </HelpIntro>
       <HelpSection title="The world">
-        <li>There is one tile for each letter, dealt out evenly between the players.</li>
+        <li>
+          There is one tile for each letter. Going first is an advantage, so the later your turn,
+          the more tiles you start with.
+        </li>
         <li>
           Everyone has a passport from a different country, and the tiles in front of you are in
           your country.
@@ -45,15 +51,17 @@ export function AroundTheWordHelp() {
           same number of turns.
         </li>
         <li>
-          Score {CLAIMED_POINTS} point for each unlocked tile in your country, including those you
-          started with, and {LOCKED_POINTS} for each locked one. The most points wins.
+          Score {LOCKED_POINTS} points for each locked tile in your country, {CLAIMED_POINTS} point
+          for each unlocked one, including those you started with, and {STAMP_POINTS} point for each
+          stamp in your passport. The most points wins.
         </li>
       </HelpSection>
       <HelpExample>
         <p>You have T. Bob has A and I. X is in the country where nobody lives.</p>
         <p>
           You spell TAXI. You start at your own T, so you lock it. You cross to Bob's country and
-          claim A, then claim X, then cross back to Bob's and claim I. That's 4 more points.
+          claim A, then claim X, then cross back to Bob's and claim I. That's {EXAMPLE_POINTS} more
+          points.
         </p>
       </HelpExample>
     </>
