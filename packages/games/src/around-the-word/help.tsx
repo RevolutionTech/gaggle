@@ -21,12 +21,20 @@ export function AroundTheWordHelp() {
           Everyone has a passport from a different country, and the tiles in front of you are in
           your country.
         </li>
-        <li>The tiles left over are in one more country, where nobody lives.</li>
+        <li>The tiles left over are in one more country, where no player lives.</li>
       </HelpSection>
       <HelpSection title="On your turn">
         <li>
-          Spell any word by tapping its letters, wherever they are. You have {TURN_SECONDS} seconds,
-          and can use a letter more than once.
+          Tap Ready when you are. Only then does everyone see where the letters are, and your{" "}
+          {TURN_SECONDS} seconds start.
+        </li>
+        <li>
+          Spell any word by tapping its letters, wherever they are. You can use a letter more than
+          once.
+        </li>
+        <li>
+          If your word isn't in the word list, such as a name, it still counts if every other player
+          accepts it. Your clock stops while they decide.
         </li>
         <li>
           Your word is a journey from tile to tile. Each time you cross into a country, starting
@@ -57,7 +65,7 @@ export function AroundTheWordHelp() {
         </li>
       </HelpSection>
       <HelpExample>
-        <p>You have T. Bob has A and I. X is in the country where nobody lives.</p>
+        <p>You have T. Bob has A and I. X is in the country where no player lives.</p>
         <p>
           You spell TAXI. You start at your own T, so you lock it. You cross to Bob's country and
           claim A, then claim X, then cross back to Bob's and claim I. That's {EXAMPLE_POINTS} more

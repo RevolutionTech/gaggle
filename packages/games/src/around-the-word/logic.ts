@@ -5,22 +5,28 @@ import {
   actionSchema,
   LETTERS,
   meta,
-  STEP_MS,
+  RETRY_SECONDS,
   scoreOf,
   settle,
   stamped,
+  type Tile,
   TURN_SECONDS,
   travel,
   type View,
+  VOTE_SECONDS,
 } from "./shared.ts";
 import { isWord } from "./words.ts";
 
-export interface State extends Omit<View, "turn"> {
+export interface State extends Omit<View, "turn" | "tiles" | "scores"> {
+  tiles: readonly Tile[];
   /** The seat of the current player. */
   seat: number;
-  /** How many turns in a row have run out of time. */
-  idle: number;
+  /** How many words the others have been asked about this turn. */
+  attempts: number;
+  /** Null while nothing is timed. */
   deadline: number | null;
+  /** How much of the turn is left once a vote is over, in milliseconds. */
+  remaining: number;
 }
 
 /**
@@ -39,10 +45,10 @@ export const HANDS: Readonly<Record<number, readonly number[]>> = {
 
 export const aroundTheWord = defineGame<State, Action, View>({
   meta,
-  stateVersion: 1,
+  stateVersion: 2,
   actionSchema,
 
-  setup(players, { random, now }) {
+  setup(players, { random }) {
     const count = players.length;
     const homes = (HANDS[count] ?? []).flatMap((size, seat) => Array<number>(size).fill(seat));
     if (homes.length === 0) throw new Error(`No hands for ${count} players`);
@@ -63,51 +69,79 @@ export const aroundTheWord = defineGame<State, Action, View>({
       rejected: null,
       lastRound: false,
       result: null,
-      idle: 0,
-      deadline: now + TURN_SECONDS * 1000,
+      stage: "ready",
+      proposal: null,
+      attempts: 0,
+      deadline: null,
+      remaining: 0,
     };
   },
 
-  act(state, { word }, player, ctx) {
-    const { seat, tiles } = state;
-    // A phone may hand in the same wrong word again when time runs out.
-    if (state.players[seat] !== player || word === state.rejected) return null;
-    if (!isWord(word)) return { ...state, rejected: word };
-
-    const steps = travel(tiles, seat, word);
-    const stamps = stamped(steps).map(({ letter, home }) => ({ letter, home }));
-    const next: State = {
-      ...state,
-      tiles: settle(tiles, seat, steps),
-      stamps: state.stamps.with(seat, [...(state.stamps[seat] ?? []), ...stamps]),
-      last: { seat, word, before: tiles, steps },
-      idle: 0,
-    };
-    const ranOut = seatsLeft(next).some(
-      (s) => !next.tiles.some((tile) => tile.home === s && !tile.locked),
-    );
-    return endTurn({ ...next, lastRound: state.lastRound || ranOut }, ctx, steps.length * STEP_MS);
+  act(state, action, player, ctx) {
+    const { stage, proposal } = state;
+    const seat = state.players.indexOf(player);
+    const isTurn = seat === state.seat;
+    switch (action.type) {
+      case "ready":
+        if (!isTurn || stage !== "ready") return null;
+        return { ...state, stage: "spell", deadline: ctx.now + TURN_SECONDS * 1000 };
+      case "spell": {
+        const { word, timeUp } = action;
+        if (!isTurn || stage !== "spell") return null;
+        if (isWord(word)) return play(state, word);
+        if (timeUp || word === state.rejected) return null;
+        return {
+          ...state,
+          stage: "vote",
+          proposal: { word, accepted: [] },
+          attempts: state.attempts + 1,
+          rejected: null,
+          deadline: ctx.now + VOTE_SECONDS * 1000,
+          remaining: Math.max(0, (state.deadline ?? 0) - ctx.now),
+        };
+      }
+      case "withdraw":
+        return isTurn && proposal ? resume(state, ctx) : null;
+      case "vote":
+        if (isTurn || !proposal || proposal.accepted.includes(seat)) return null;
+        if (!action.accept) return resume({ ...state, rejected: proposal.word }, ctx);
+        return countVotes({
+          ...state,
+          proposal: { ...proposal, accepted: [...proposal.accepted, seat] },
+        });
+    }
   },
 
-  // Nothing in the state is secret, so everyone gets the same view.
-  view: ({ seat, idle: _idle, deadline: _deadline, ...shown }) => ({
+  view: ({ seat, attempts: _, deadline: _d, remaining: _r, tiles, ...shown }) => ({
     ...shown,
+    // Nobody may study the letters before the clock starts. After the first turn a phone could
+    // still work them out from `last`, but only from what everyone has already been shown.
+    tiles: shown.stage === "ready" && !shown.result ? null : tiles,
+    scores: shown.players.map((_, s) => totalOf({ tiles, stamps: shown.stamps }, s)),
     turn: shown.result ? null : seat,
   }),
 
-  phaseKey: (state) => `turn-${state.turns}`,
+  // Votes share a phase, so that one does not cancel another.
+  phaseKey: ({ turns, stage, attempts }) => `turn-${turns}-${stage}-${attempts}`,
 
-  awaiting: (state) => state.players.slice(state.seat, state.seat + 1),
+  awaiting: (state) =>
+    state.proposal ? votersLeft(state).map(playerIn(state)) : [playerIn(state)(state.seat)],
 
-  removePlayer(state, player, ctx) {
+  removePlayer(state, player) {
     const seat = state.players.indexOf(player);
-    // Their country stays on the map as another one where nobody lives.
+    // Their country stays on the map as another one where no player lives.
     const next: State = { ...state, left: [...state.left, seat] };
     const seats = seatsLeft(next);
     if (seats.length === 1) {
-      return { ...next, deadline: null, result: { winners: seats, forfeit: true } };
+      return {
+        ...next,
+        proposal: null,
+        deadline: null,
+        result: { winners: seats, forfeit: true },
+      };
     }
-    return seat === state.seat ? endTurn({ ...next, last: null, idle: 0 }, ctx) : next;
+    if (seat === state.seat) return endTurn({ ...next, last: null });
+    return countVotes(next);
   },
 
   isOver: (state) => state.result !== null,
@@ -115,32 +149,76 @@ export const aroundTheWord = defineGame<State, Action, View>({
   timer: {
     deadline: (state) => state.deadline,
     expire(state, ctx) {
-      const last = { seat: state.seat, word: null, before: state.tiles, steps: [] };
-      return endTurn({ ...state, last, idle: state.idle + 1 }, ctx);
+      // Anyone who has not voted has not accepted the word.
+      if (state.proposal) return resume({ ...state, rejected: state.proposal.word }, ctx);
+      return endTurn({
+        ...state,
+        last: { seat: state.seat, word: null, before: [], steps: [] },
+      });
     },
   },
 });
 
-const seatsLeft = ({ players, left }: { players: readonly PlayerId[]; left: readonly number[] }) =>
+const seatsLeft = ({ players, left }: Pick<State, "players" | "left">) =>
   [...players.keys()].filter((seat) => !left.includes(seat));
 
+const playerIn = (state: State) => (seat: number) => state.players[seat] as PlayerId;
+
+const totalOf = ({ tiles, stamps }: Pick<State, "tiles" | "stamps">, seat: number) =>
+  scoreOf(tiles, seat, stamps[seat]?.length ?? 0).total;
+
+/** The seats of the players who have yet to vote on the word. */
+const votersLeft = (state: State) =>
+  seatsLeft(state).filter(
+    (seat) => seat !== state.seat && !state.proposal?.accepted.includes(seat),
+  );
+
+/** Plays the word once everyone has accepted it. */
+const countVotes = (state: State): State =>
+  state.proposal && votersLeft(state).length === 0 ? play(state, state.proposal.word) : state;
+
+/** Goes back to spelling after a vote, with the clock where it was. */
+const resume = (state: State, { now }: GameContext): State => ({
+  ...state,
+  stage: "spell",
+  proposal: null,
+  deadline: now + Math.max(state.remaining, RETRY_SECONDS * 1000),
+});
+
+function play(state: State, word: string): State {
+  const { seat, tiles } = state;
+  const steps = travel(tiles, seat, word);
+  const stamps = stamped(steps).map(({ letter, home }) => ({ letter, home }));
+  const next: State = {
+    ...state,
+    tiles: settle(tiles, seat, steps),
+    stamps: state.stamps.with(seat, [...(state.stamps[seat] ?? []), ...stamps]),
+    last: { seat, word, before: tiles, steps },
+  };
+  const ranOut = seatsLeft(next).some(
+    (s) => !next.tiles.some((tile) => tile.home === s && !tile.locked),
+  );
+  return endTurn({ ...next, lastRound: state.lastRound || ranOut });
+}
+
 /** Passes the turn on, or ends the game after the last round. */
-function endTurn(state: State, { now }: GameContext, replayMs = 0): State {
+function endTurn(state: State): State {
   const seats = seatsLeft(state);
   const next = seats.find((seat) => seat > state.seat);
-  const ended = { ...state, turns: state.turns + 1, rejected: null };
-  if (next === undefined && state.lastRound) {
-    const totals = seats.map(
-      (seat) => scoreOf(state.tiles, seat, state.stamps[seat]?.length ?? 0).total,
-    );
-    const winners = seats.filter((_, i) => totals[i] === Math.max(...totals));
-    return { ...ended, deadline: null, result: { winners, forfeit: false } };
-  }
-  return {
-    ...ended,
-    seat: next ?? (seats[0] as number),
-    // Once a whole round has gone by without a word, the group is on a break. Wait for them
-    // instead of passing turns, and sending notifications, for ever.
-    deadline: state.idle >= seats.length ? null : now + replayMs + TURN_SECONDS * 1000,
+  const ended: State = {
+    ...state,
+    turns: state.turns + 1,
+    stage: "ready",
+    proposal: null,
+    attempts: 0,
+    rejected: null,
+    deadline: null,
+    remaining: 0,
   };
+  if (next === undefined && state.lastRound) {
+    const totals = seats.map((seat) => totalOf(state, seat));
+    const winners = seats.filter((_, i) => totals[i] === Math.max(...totals));
+    return { ...ended, result: { winners, forfeit: false } };
+  }
+  return { ...ended, seat: next ?? (seats[0] as number) };
 }

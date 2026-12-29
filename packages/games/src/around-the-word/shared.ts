@@ -14,22 +14,36 @@ export const LETTERS = "abcdefghijklmnopqrstuvwxyz";
 /** One lower case letter. */
 export type Letter = string;
 
-export const TURN_SECONDS = 60;
-/** How long each letter of a word takes to replay. The next player gets this time back. */
+export const TURN_SECONDS = 90;
+export const VOTE_SECONDS = 30;
+/** After a word is turned down, the player has at least this long to spell another. */
+export const RETRY_SECONDS = 10;
+/** How long each letter of a word takes to replay. */
 export const STEP_MS = 800;
 /** No word in the list is longer. */
 export const MAX_WORD = 30;
 
 export const CLAIMED_POINTS = 1;
-export const LOCKED_POINTS = 5;
+export const LOCKED_POINTS = 3;
 export const STAMP_POINTS = 1;
 
-export const actionSchema = z.object({
-  word: z
-    .string()
-    .max(MAX_WORD)
-    .regex(/^[a-z]+$/),
-});
+const wordSchema = z
+  .string()
+  .max(MAX_WORD)
+  .regex(/^[a-z]+$/);
+
+export const actionSchema = z.discriminatedUnion("type", [
+  /** Shows everyone the letters, and starts the clock. */
+  z.object({ type: z.literal("ready") }),
+  /**
+   * Spells a word. The others vote on one that is not in the word list, unless the phone handed
+   * it in because time ran out, when it may be unfinished.
+   */
+  z.object({ type: z.literal("spell"), word: wordSchema, timeUp: z.boolean() }),
+  /** Takes back a word that the others are voting on. */
+  z.object({ type: z.literal("withdraw") }),
+  z.object({ type: z.literal("vote"), accept: z.boolean() }),
+]);
 export type Action = z.infer<typeof actionSchema>;
 
 export interface Tile {
@@ -70,7 +84,7 @@ export interface LastTurn {
   seat: number;
   /** Null if the player ran out of time. */
   word: string | null;
-  /** The tiles before the word was spelled. */
+  /** The tiles before the word was spelled. Empty if there was none. */
   before: readonly Tile[];
   steps: readonly Step[];
 }
@@ -82,13 +96,28 @@ export interface Result {
   forfeit: boolean;
 }
 
+/** A word that is not in the word list, which counts if every other player accepts it. */
+export interface Proposal {
+  word: string;
+  /** The seats of the players who have accepted it so far. */
+  accepted: readonly number[];
+}
+
+/**
+ * Each turn starts with `ready`, when the letters are hidden and the clock has not started.
+ * `vote` interrupts `spell`, and stops the player's clock.
+ */
+export type Stage = "ready" | "spell" | "vote";
+
 export interface View {
   /** In turn order. A player's position here is their seat. */
   players: readonly PlayerId[];
   /** One per player, and then the one in the middle. */
   countries: readonly string[];
-  /** All 26, from A to Z. */
-  tiles: readonly Tile[];
+  /** All 26, from A to Z. Null until the current player is ready. */
+  tiles: readonly Tile[] | null;
+  /** Each player's points, by seat. */
+  scores: readonly number[];
   /** Each player's passport, by seat. */
   stamps: readonly (readonly Stamp[])[];
   /** The seats of players who have left. */
@@ -97,8 +126,10 @@ export interface View {
   turns: number;
   /** Whose turn it is, or null once the game is over. */
   turn: number | null;
+  stage: Stage;
+  proposal: Proposal | null;
   last: LastTurn | null;
-  /** The current player's latest attempt that is not in the word list. */
+  /** The current player's latest word that the others did not accept. */
   rejected: string | null;
   /** Someone has run out of tiles, so the game ends when everyone has had this round's turn. */
   lastRound: boolean;

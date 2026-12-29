@@ -1,11 +1,12 @@
 import type { GameUiProps } from "@gaggle/game-kit/client";
 import { Button, Countdown, useTimeUp } from "@gaggle/game-kit/ui";
-import { useEffect, useState } from "react";
-import { KindIcon, Lock, PassportCover } from "./art.tsx";
+import { type ReactNode, useEffect, useState } from "react";
+import { Flag, KindIcon, Lock, PassportCover } from "./art.tsx";
 import { attractionAt } from "./countries.ts";
 import {
   type Action,
   type Effect,
+  type LastTurn,
   MAX_WORD,
   POINTS,
   pointsFor,
@@ -15,6 +16,7 @@ import {
   scoreOf,
   stamped,
   type Tile,
+  TURN_SECONDS,
   travel,
   type View,
 } from "./shared.ts";
@@ -26,27 +28,35 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
   // A word belongs to one turn, so the next turn starts empty.
   const [draft, setDraft] = useState({ turns: view.turns, word: "" });
 
-  const { countries, last, result, turn } = view;
+  const { countries, last, proposal, result, stage, turn } = view;
   const isReplaying = replayed !== null;
   const yourSeat = you === null ? null : view.players.indexOf(you);
   const yourTurn = turn !== null && turn === yourSeat;
-  const canSpell = yourTurn && online && !isReplaying;
-  const word = yourTurn && draft.turns === view.turns ? draft.word : "";
+  const canSpell = yourTurn && stage === "spell" && online && !isReplaying;
+  const yourWord = yourTurn && draft.turns === view.turns ? draft.word : "";
+  const word = proposal?.word ?? yourWord;
   const setWord = (next: string) => setDraft({ turns: view.turns, word: next });
-  const steps = yourTurn ? travel(view.tiles, turn, word) : [];
+  // Null while the letters are hidden.
   const tiles = isReplaying && last ? last.before : view.tiles;
+  const steps = turn !== null && view.tiles ? travel(view.tiles, turn, word) : [];
   const step = isReplaying ? last?.steps[replayed] : undefined;
 
-  useTimeUp(yourTurn ? endsAt : null, () => {
-    if (word && word !== view.rejected) act({ word });
+  useTimeUp(yourTurn && stage === "spell" ? endsAt : null, () => {
+    if (yourWord) act({ type: "spell", word: yourWord, timeUp: true });
   });
 
   const nameOf = (seat: number) =>
     players.find((p) => p.id === view.players[seat])?.name ?? "Someone";
   const who = (seat: number) => (seat === yourSeat ? "You" : nameOf(seat));
 
-  // Your own country comes first, then the others in turn order, and then the empty one.
   const seats = [...view.players.keys()];
+  const voters =
+    proposal && turn !== null
+      ? seats.filter((s) => s !== turn && !view.left.includes(s) && !proposal.accepted.includes(s))
+      : [];
+  const canVote = yourSeat !== null && voters.includes(yourSeat);
+
+  // Your own country comes first, then the others in turn order, and then the empty one.
   const from = Math.max(yourSeat ?? 0, 0);
   const homes = [...seats.slice(from), ...seats.slice(0, from), seats.length];
 
@@ -81,8 +91,12 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
             key={home}
             name={countries[home] ?? ""}
             owner={home < seats.length ? ownerOf(home) : null}
-            tiles={tiles.filter((tile) => tile.home === home)}
-            score={home < seats.length ? scoreOf(tiles, home, stamps.length).total : null}
+            tiles={tiles?.filter((tile) => tile.home === home) ?? null}
+            score={
+              isReplaying && last && home < seats.length
+                ? scoreOf(last.before, home, stamps.length).total
+                : (view.scores[home] ?? null)
+            }
             stamps={stamps}
             countries={countries}
             active={!isReplaying && turn === home}
@@ -94,35 +108,98 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
         );
       })}
 
-      {yourTurn && !isReplaying && (
-        <section
-          aria-label="Your word"
-          className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-2 border-navy border-t-2 bg-white px-1 py-2"
-        >
-          <div className="flex min-h-11 items-center justify-center">
-            {word ? <Journey steps={steps} /> : <p>Tap letters to spell a word.</p>}
-          </div>
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              aria-label="Delete the last letter"
-              disabled={!canSpell || !word}
-              onClick={() => setWord(word.slice(0, -1))}
-            >
-              Delete
-            </Button>
-            <Button
-              className="flex-1"
-              disabled={!canSpell || !word || word === view.rejected}
-              onClick={() => act({ word })}
-            >
-              {word ? `Go for +${pointsFor(steps)}` : "Go"}
-            </Button>
-          </div>
-        </section>
-      )}
+      {turn !== null && !isReplaying && controls()}
     </div>
   );
+
+  /** What to do now, kept at the bottom of the screen. */
+  function controls(): ReactNode {
+    if (stage === "ready") {
+      if (!yourTurn) return null;
+      return (
+        <Panel label="Start your turn">
+          <p className="text-center">
+            Tap Ready to show the letters and start your {TURN_SECONDS} seconds.
+          </p>
+          <Button disabled={!online} onClick={() => act({ type: "ready" })}>
+            Ready
+          </Button>
+        </Panel>
+      );
+    }
+    if (proposal) {
+      const waiting = `Waiting for ${list(voters.map(nameOf))}…`;
+      return (
+        <Panel label="Vote">
+          <Journey steps={steps} />
+          {canVote ? (
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
+                className="flex-1"
+                disabled={!online}
+                onClick={() => act({ type: "vote", accept: false })}
+              >
+                No
+              </Button>
+              <Button
+                className="flex-1"
+                disabled={!online}
+                onClick={() => act({ type: "vote", accept: true })}
+              >
+                Accept
+              </Button>
+            </div>
+          ) : (
+            <p className="text-center">{waiting}</p>
+          )}
+          {yourTurn && (
+            <Button
+              variant="secondary"
+              disabled={!online}
+              onClick={() => act({ type: "withdraw" })}
+            >
+              Take it back
+            </Button>
+          )}
+        </Panel>
+      );
+    }
+    if (!yourTurn) return null;
+    return (
+      <Panel label="Your word">
+        <div className="flex min-h-11 items-center justify-center">
+          {word ? <Journey steps={steps} /> : <p>Tap letters to spell a word.</p>}
+        </div>
+        <div className="flex gap-2">
+          <Button
+            variant="secondary"
+            className="px-3!"
+            disabled={!canSpell || !word}
+            onClick={() => setWord("")}
+          >
+            Clear
+          </Button>
+          <Button
+            variant="secondary"
+            aria-label="Delete the last letter"
+            className="px-3!"
+            disabled={!canSpell || !word}
+            onClick={() => setWord(word.slice(0, -1))}
+          >
+            Delete
+          </Button>
+          <Button
+            className="flex-1 px-2!"
+            disabled={!canSpell || !word || word === view.rejected}
+            onClick={() => act({ type: "spell", word, timeUp: false })}
+          >
+            {word ? `Go for +${pointsFor(steps)}` : "Go"}
+          </Button>
+        </div>
+      </Panel>
+    );
+  }
 
   /** Leaves out the stamps that the replay has not reached. */
   function stampsOf(seat: number): readonly Stamp[] {
@@ -146,16 +223,26 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
       return first === yourSeat ? "You win!" : `${nameOf(first ?? 0)} wins!`;
     }
     if (turn === null) return "";
+    if (proposal) return `Accept ${proposal.word.toUpperCase()}?`;
     return yourTurn ? "Your turn" : `${nameOf(turn)}'s turn`;
   }
 
   function note(): string {
     if (result?.forfeit) return "Everyone else left.";
-    if (view.rejected) return `“${view.rejected.toUpperCase()}” isn't in the word list.`;
-    if (!last) return "";
-    if (last.word === null) return `${who(last.seat)} ran out of time.`;
-    const points = pointsFor(last.steps);
-    return `${who(last.seat)} spelled ${last.word.toUpperCase()} for ${points} ${points === 1 ? "point" : "points"}.`;
+    if (proposal && turn !== null) {
+      return `${yourTurn ? "Your" : `${nameOf(turn)}'s`} word isn't in the word list. It counts if every other player accepts it.`;
+    }
+    if (view.rejected) return `“${view.rejected.toUpperCase()}” wasn't accepted.`;
+    if (stage === "spell") return "";
+    const recap = last ? recapOf(last) : "";
+    if (turn === null || yourTurn) return recap;
+    return `${recap} Waiting for ${nameOf(turn)} to be ready.`.trim();
+  }
+
+  function recapOf({ seat, word: spelled, steps: taken }: LastTurn): string {
+    if (spelled === null) return `${who(seat)} ran out of time.`;
+    const points = pointsFor(taken);
+    return `${who(seat)} spelled ${spelled.toUpperCase()} for ${points} ${points === 1 ? "point" : "points"}.`;
   }
 
   function describe({ letter, home, effect }: Step): string {
@@ -165,6 +252,17 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
     const { name } = attractionAt(country, letter);
     return `${name}, ${country}: ${effect === "claim" ? "claimed" : "locked"}!`;
   }
+}
+
+function Panel({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section
+      aria-label={label}
+      className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-2 border-navy border-t-2 bg-white px-1 py-2"
+    >
+      {children}
+    </section>
+  );
 }
 
 const list = (names: readonly string[]) =>
@@ -232,9 +330,10 @@ function Country({
   onTap,
 }: {
   name: string;
-  /** Null for the country where nobody lives. */
+  /** Null for the country where no player lives. */
   owner: string | null;
-  tiles: readonly Tile[];
+  /** Null while the letters are hidden. */
+  tiles: readonly Tile[] | null;
   score: number | null;
   stamps: readonly Stamp[];
   countries: readonly string[];
@@ -246,7 +345,7 @@ function Country({
   onTap(letter: string): void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const locked = tiles.filter((tile) => tile.locked);
+  const locked = tiles?.filter((tile) => tile.locked) ?? [];
   const row = (some: readonly Tile[]) =>
     some.map((tile) => (
       <TileButton
@@ -266,8 +365,9 @@ function Country({
       className={`flex flex-col gap-2 rounded-xl border-2 border-navy px-2.5 py-2 ${active ? "bg-yellow/30" : owner === null ? "border-dashed" : ""}`}
     >
       <div className="flex items-center gap-2">
+        <Flag country={name} className="h-5 shrink-0" />
         <h3 className="min-w-0 flex-1 truncate">
-          <strong>{name}</strong> · {owner ?? "nobody lives here"}
+          <strong>{name}</strong> · {owner ?? "No player lives here"}
         </h3>
         {score !== null && (
           <span className="shrink-0">
@@ -276,10 +376,12 @@ function Country({
           </span>
         )}
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        {row(tiles.filter((tile) => !tile.locked))}
-        {tiles.length === locked.length && <p className="py-2">No unlocked tiles</p>}
-      </div>
+      {tiles && (
+        <div className="flex flex-wrap gap-1.5">
+          {row(tiles.filter((tile) => !tile.locked))}
+          {tiles.length === locked.length && <p className="py-2">No unlocked tiles</p>}
+        </div>
+      )}
       {owner !== null && (
         <div className="flex flex-wrap items-center gap-1.5">
           <button
