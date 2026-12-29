@@ -98,6 +98,10 @@ the notification.
 - **Who gets one:** a player whom the game has started waiting for, unless one of their
   pages is on screen. Pages report this with `visible`. A phone that vanishes without
   reporting it counts as looking until its socket is dropped.
+- **Turning them on shows a sample.** Chrome on Android hides notifications whose words look
+  like spam until the player taps "Always allow", and offers no way to ask for that. The
+  sample has the same words as a real one, so any warning comes up at once. Chrome can also
+  withdraw a site's permission after repeated warnings.
 - **No content is sent**, so push services learn only that something happened. The page
   saves the room's address on the phone for the notification to open.
 - **The address of a phone** is a secret, saved with its room and deleted with it. The

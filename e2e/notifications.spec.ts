@@ -28,7 +28,10 @@ test("turn notifications can be turned on and off, and stay on after reloading",
         return subscription(key);
       },
     };
-    const registration = { pushManager, getNotifications: async () => [] };
+    const active = {
+      postMessage: (message: string) => localStorage.setItem("test:posted", message),
+    };
+    const registration = { pushManager, getNotifications: async () => [], active };
     const serviceWorker = {
       register: async () => registration,
       getRegistration: async () => registration,
@@ -49,6 +52,10 @@ test("turn notifications can be turned on and off, and stay on after reloading",
   await toggle.click();
   await expect(toggle).toBeChecked();
   await expect(toggle).toBeEnabled();
+
+  // Brings up any warning from the browser now, rather than during a game.
+  await expect(ann.getByText("We just sent you a sample notification.")).toBeVisible();
+  expect(await ann.evaluate(() => localStorage.getItem("test:posted"))).toBe("show-sample");
 
   // The home page changes the same setting.
   await ann.goto("/");
