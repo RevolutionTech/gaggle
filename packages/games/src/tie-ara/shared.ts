@@ -5,7 +5,7 @@ export const meta: GameMeta = {
   id: "tie-ara",
   name: "Tie-ara",
   description: "Outbid everyone for the finest jewelry, but watch out for ties and fakes.",
-  genres: ["Auction", "Set Collection"],
+  genres: ["Bidding", "Set Collection"],
   minPlayers: 3,
   maxPlayers: 5,
 };
