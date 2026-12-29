@@ -11,7 +11,6 @@ import {
   type Tile,
   TURN_SECONDS,
   type View,
-  VOTE_SECONDS,
 } from "./shared.ts";
 import { isWord } from "./words.ts";
 
@@ -59,6 +58,7 @@ function start(hands: string[], changes: Partial<State> = {}, env = testEnv(1)):
     turns: 0,
     seat: 0,
     last: null,
+    unlisted: null,
     rejected: null,
     lastRound: false,
     result: null,
@@ -70,6 +70,12 @@ function start(hands: string[], changes: Partial<State> = {}, env = testEnv(1)):
     ...changes,
   };
   return aroundTheWord.restore({ playing: players, state }, env);
+}
+
+/** Spells a word that is not in the list, and asks the others about it. */
+function propose(m: Match, word: string): boolean {
+  spell(m, word);
+  return m.act(current(m), m.phaseKey, { type: "propose" });
 }
 
 const effects = (m: Match) => look(m).last?.steps.map((step) => step.effect);
@@ -184,8 +190,10 @@ test("nobody sees the tiles until the current player is ready", () => {
 
 test("a word that is not in the list counts once every other player accepts it", () => {
   const m = start(["lz", "oq", "ri"]);
-  expect(spell(m, "london")).toBe(true);
+  expect(propose(m, "london")).toBe(true);
   expect(look(m)).toMatchObject({ stage: "vote", proposal: { word: "london", accepted: [] } });
+  expect(look(m).tiles).toBeNull();
+  expect(m.deadline).toBeNull();
   expect(m.awaiting).toEqual(["bob", "cat"]);
   expect(vote(m, "ann")).toBe(false);
   expect(vote(m, "a spectator")).toBe(false);
@@ -205,80 +213,85 @@ test("one refusal is enough, and the player carries on with the time they had", 
   const m = start(["tz", "aq", "sb"], {}, env);
   ready(m);
   env.advance(30_000);
-  spell(m, "taxx");
-  expect(m.deadline).toBe(env.now() + VOTE_SECONDS * 1000);
-  env.advance(20_000);
+  propose(m, "taxx");
+  // However long the others take.
+  env.advance(500_000);
   vote(m, "bob");
   expect(vote(m, "cat", false)).toBe(true);
   expect(look(m)).toMatchObject({ stage: "spell", rejected: "taxx", turns: 0, turn: 0 });
   expect(m.deadline).toBe(env.now() + (TURN_SECONDS - 30) * 1000);
   expect(spell(m, "taxx")).toBe(false);
   // A vote starts from nothing for each new word.
-  spell(m, "zaxx");
+  propose(m, "zaxx");
   expect(look(m).proposal?.accepted).toEqual([]);
   expect(vote(m, "cat", false)).toBe(true);
   expect(spell(m, "taxi")).toBe(true);
   expect(look(m)).toMatchObject({ rejected: null, turns: 1, turn: 1 });
 });
 
-test("a slow vote hides the letters, but can still go either way", () => {
-  const slowVote = () => {
-    const env = testEnv(1);
-    const m = start(["tz", "aq"], {}, env);
-    ready(m);
-    env.advance(TURN_SECONDS * 1000 - 1);
-    spell(m, "taxx");
-    expect(look(m).tiles).not.toBeNull();
-    env.advance(VOTE_SECONDS * 1000);
-    m.expire();
-    expect(look(m)).toMatchObject({ stage: "vote", tiles: null, proposal: { word: "taxx" } });
-    expect(m.deadline).toBeNull();
-    expect(m.awaiting).toEqual(["bob"]);
-    return { env, m };
-  };
+test("the player is told that a word is not in the list, and decides whether to ask", () => {
+  const m = start(["tz", "aq"]);
+  expect(m.act("ann", m.phaseKey, { type: "propose" })).toBe(false);
+  expect(spell(m, "taxx")).toBe(true);
+  // Nothing has stopped, and nobody else knows.
+  expect(m.deadline).toBe(TURN_SECONDS * 1000);
+  expect(m.view("ann")).toMatchObject({ stage: "spell", unlisted: "taxx" });
+  for (const viewer of ["bob", "a spectator"]) {
+    expect(JSON.stringify(m.view(viewer))).not.toContain("taxx");
+  }
+  expect(m.act("bob", m.phaseKey, { type: "propose" })).toBe(false);
+  expect(vote(m, "bob")).toBe(false);
+  expect(spell(m, "taxi")).toBe(true);
+  expect(look(m)).toMatchObject({ turn: 1, last: { word: "taxi" } });
+});
 
-  const accepted = slowVote();
-  expect(vote(accepted.m, "bob")).toBe(true);
-  expect(look(accepted.m)).toMatchObject({ turn: 1, last: { word: "taxx" } });
-
-  // The player had not run out of time, so they get another try.
-  const { env, m } = slowVote();
-  expect(vote(m, "bob", false)).toBe(true);
+test("a player who is refused at the last moment has time to try again", () => {
+  const env = testEnv(1);
+  const m = start(["tz", "aq"], {}, env);
+  ready(m);
+  env.advance(TURN_SECONDS * 1000 - 1);
+  propose(m, "taxx");
+  vote(m, "bob", false);
   expect(look(m)).toMatchObject({ stage: "spell", rejected: "taxx", turn: 0 });
-  expect(look(m).tiles).not.toBeNull();
   expect(m.deadline).toBe(env.now() + RETRY_SECONDS * 1000);
 });
 
 test("a player can take back a word, and an old vote on it is ignored", () => {
   const m = start(["tz", "aq"]);
-  spell(m, "taxx");
+  propose(m, "taxx");
   const { phaseKey } = m;
   expect(m.act("bob", phaseKey, { type: "withdraw" })).toBe(false);
   expect(m.act("ann", phaseKey, { type: "withdraw" })).toBe(true);
   expect(look(m)).toMatchObject({ stage: "spell", rejected: null });
-  spell(m, "taxz");
+  propose(m, "taxz");
   expect(m.act("bob", phaseKey, { type: "vote", accept: true })).toBe(false);
   expect(look(m).proposal?.accepted).toEqual([]);
 });
 
-test("a word handed in when time runs out can still be accepted, with the letters hidden", () => {
+test("a word handed in when time runs out can still be accepted, if the player asks", () => {
   const handIn = () => {
     const env = testEnv(1);
     const m = start(["tz", "aq"], {}, env);
     ready(m);
     env.advance(TURN_SECONDS * 1000);
     expect(spell(m, "taxx", "ann", true)).toBe(true);
-    // The room must not end the turn while the others decide.
+    // The room must not end the turn while they decide.
     m.expire();
-    expect(look(m)).toMatchObject({ stage: "vote", tiles: null, proposal: { late: true } });
+    expect(m.view("ann")).toMatchObject({ stage: "confirm", tiles: null, unlisted: "taxx" });
+    expect(look(m).unlisted).toBeNull();
+    expect(m.awaiting).toEqual(["ann"]);
     return m;
   };
+  const act = (m: Match, type: string) => m.act("ann", m.phaseKey, { type });
 
   const accepted = handIn();
+  expect(act(accepted, "propose")).toBe(true);
+  expect(look(accepted)).toMatchObject({ stage: "vote", tiles: null, proposal: { late: true } });
   vote(accepted, "bob");
   expect(look(accepted)).toMatchObject({ turn: 1, last: { word: "taxx", refused: null } });
 
   const refused = handIn();
+  act(refused, "propose");
   vote(refused, "bob", false);
   expect(look(refused)).toMatchObject({
     turn: 1,
@@ -287,14 +300,19 @@ test("a word handed in when time runs out can still be accepted, with the letter
     last: { seat: 0, word: null, refused: "taxx" },
   });
 
-  const withdrawn = handIn();
-  withdrawn.act("ann", withdrawn.phaseKey, { type: "withdraw" });
-  expect(look(withdrawn)).toMatchObject({ turn: 1, last: { word: null, refused: null } });
+  const dropped = handIn();
+  expect(act(dropped, "withdraw")).toBe(true);
+  expect(look(dropped)).toMatchObject({ turn: 1, last: { word: null, refused: null } });
+
+  const takenBack = handIn();
+  act(takenBack, "propose");
+  expect(act(takenBack, "withdraw")).toBe(true);
+  expect(look(takenBack)).toMatchObject({ turn: 1, last: { word: null, refused: null } });
 });
 
 test("a listed word handed in when time runs out counts, and a refused one is not voted on again", () => {
   const m = start(["tz", "aq"]);
-  spell(m, "taxx");
+  propose(m, "taxx");
   vote(m, "bob", false);
   expect(spell(m, "taxx", "ann", true)).toBe(false);
   expect(spell(m, "taxi", "ann", true)).toBe(true);
@@ -303,13 +321,13 @@ test("a listed word handed in when time runs out counts, and a refused one is no
 
 test("a vote does not wait for a player who leaves", () => {
   const m = start(["tz", "aq", "sb"]);
-  spell(m, "taxx");
+  propose(m, "taxx");
   vote(m, "bob");
   m.removePlayer("cat");
   expect(look(m)).toMatchObject({ turn: 1, last: { word: "taxx" } });
 
   const other = start(["tz", "aq", "sb"]);
-  spell(other, "taxx");
+  propose(other, "taxx");
   other.removePlayer("ann");
   expect(look(other)).toMatchObject({ turn: 1, stage: "ready", proposal: null });
 });

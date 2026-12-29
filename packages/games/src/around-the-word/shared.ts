@@ -15,8 +15,6 @@ export const LETTERS = "abcdefghijklmnopqrstuvwxyz";
 export type Letter = string;
 
 export const TURN_SECONDS = 90;
-/** How long the letters stay in sight during a vote. The vote itself has no limit. */
-export const VOTE_SECONDS = 30;
 /** After a word is turned down, the player has at least this long to spell another. */
 export const RETRY_SECONDS = 10;
 /** How long each letter of a word takes to replay. */
@@ -36,12 +34,11 @@ const wordSchema = z
 export const actionSchema = z.discriminatedUnion("type", [
   /** Shows everyone the letters, and starts the clock. */
   z.object({ type: z.literal("ready") }),
-  /**
-   * Spells a word. The others vote on one that is not in the word list. `timeUp` means that the
-   * phone handed it in because time ran out, so there is no second try.
-   */
+  /** Spells a word. `timeUp` means that the phone handed it in because time ran out. */
   z.object({ type: z.literal("spell"), word: wordSchema, timeUp: z.boolean() }),
-  /** Takes back a word that the others are voting on. */
+  /** Asks the others to accept the word that turned out not to be in the word list. */
+  z.object({ type: z.literal("propose") }),
+  /** Takes back a word instead of asking, or while the others are voting on it. */
   z.object({ type: z.literal("withdraw") }),
   z.object({ type: z.literal("vote"), accept: z.boolean() }),
 ]);
@@ -109,20 +106,21 @@ export interface Proposal {
 }
 
 /**
- * Each turn starts with `ready`, when the letters are hidden and the clock has not started.
- * `vote` interrupts `spell`, and stops the player's clock.
+ * The letters are in sight, and the clock runs, only during `spell`:
+ * - `ready`: waiting for the current player to start
+ * - `spell`: spelling a word
+ * - `confirm`: time ran out on a word that is not in the word list, and the player has yet to say
+ *   whether to ask the others about it
+ * - `vote`: the others are deciding on a word
  */
-export type Stage = "ready" | "spell" | "vote";
+export type Stage = "ready" | "spell" | "confirm" | "vote";
 
 export interface View {
   /** In turn order. A player's position here is their seat. */
   players: readonly PlayerId[];
   /** One per player, and then the one in the middle. */
   countries: readonly string[];
-  /**
-   * All 26, from A to Z. Null while they are hidden: until the current player is ready, and
-   * during a vote once time has run out.
-   */
+  /** All 26, from A to Z. Null while they are hidden. */
   tiles: readonly Tile[] | null;
   /** Each player's points, by seat. */
   scores: readonly number[];
@@ -137,6 +135,8 @@ export interface View {
   stage: Stage;
   proposal: Proposal | null;
   last: LastTurn | null;
+  /** The current player's word that is not in the word list. Null for everyone else. */
+  unlisted: string | null;
   /** The current player's latest word that the others did not accept. */
   rejected: string | null;
   /** Someone has run out of tiles, so the game ends when everyone has had this round's turn. */

@@ -33,12 +33,13 @@ export function AroundTheWordHelp() {
           once.
         </li>
         <li>
-          If your word isn't in the word list, such as a name, it still counts if every other player
-          accepts it. Your clock stops while they decide.
+          If your word isn't in the word list, such as a name, you can ask the others. It counts if
+          every other player accepts it. The letters are hidden and your clock stops while they
+          decide.
         </li>
         <li>
-          When time runs out, the letters are hidden and the word you have so far is handed in. The
-          others can still accept it, but if they don't, your turn is over.
+          When time runs out, the word you have so far is handed in. You can still ask the others to
+          accept it, but if they don't, your turn is over.
         </li>
         <li>
           Your word is a journey from tile to tile. Each time you cross into a country, starting

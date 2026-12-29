@@ -35,6 +35,8 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
   const canSpell = yourTurn && stage === "spell" && online && !isReplaying;
   const yourWord = yourTurn && draft.turns === view.turns ? draft.word : "";
   const word = proposal?.word ?? yourWord;
+  // They may have changed the word since they were told.
+  const isUnlisted = word !== "" && word === view.unlisted;
   const setWord = (next: string) => setDraft({ turns: view.turns, word: next });
   // Null while the letters are hidden.
   const tiles = isReplaying && last ? last.before : view.tiles;
@@ -127,14 +129,40 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
         </Panel>
       );
     }
+    if (stage === "confirm") {
+      if (!yourTurn || !view.unlisted) return null;
+      return (
+        <Panel label="Ask the others">
+          <p className="text-center">{unlistedNote(view.unlisted)} Ask the others to accept it?</p>
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              className="px-3!"
+              disabled={!online}
+              onClick={() => act({ type: "withdraw" })}
+            >
+              End turn
+            </Button>
+            <Button
+              className="flex-1 px-2!"
+              disabled={!online}
+              onClick={() => act({ type: "propose" })}
+            >
+              Ask others
+            </Button>
+          </div>
+        </Panel>
+      );
+    }
     if (proposal) {
       const waiting = `Waiting for ${list(voters.map(nameOf))}…`;
       return (
         <Panel label="Vote">
-          {tiles ? (
-            <Journey steps={steps} />
-          ) : (
-            <p className="text-center font-extrabold text-2xl uppercase">{proposal.word}</p>
+          <p className="text-center font-extrabold text-2xl uppercase">{proposal.word}</p>
+          {canVote && turn !== null && (
+            <p className="text-center">
+              {nameOf(turn)}'s word isn't in the word list. Do you accept it?
+            </p>
           )}
           {canVote ? (
             <div className="flex gap-2">
@@ -175,6 +203,11 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
         <div className="flex min-h-11 items-center justify-center">
           {word ? <Journey steps={steps} /> : <p>Tap letters to spell a word.</p>}
         </div>
+        {isUnlisted && (
+          <p role="status" className="text-center">
+            {unlistedNote(word)} Every other player has to accept it.
+          </p>
+        )}
         <div className="flex gap-2">
           <Button
             variant="secondary"
@@ -193,13 +226,23 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
           >
             Delete
           </Button>
-          <Button
-            className="flex-1 px-2!"
-            disabled={!canSpell || !word || word === view.rejected}
-            onClick={() => act({ type: "spell", word, timeUp: false })}
-          >
-            {word ? `Go for +${pointsFor(steps)}` : "Go"}
-          </Button>
+          {isUnlisted ? (
+            <Button
+              className="flex-1 px-2!"
+              disabled={!canSpell}
+              onClick={() => act({ type: "propose" })}
+            >
+              Ask others
+            </Button>
+          ) : (
+            <Button
+              className="flex-1 px-2!"
+              disabled={!canSpell || !word || word === view.rejected}
+              onClick={() => act({ type: "spell", word, timeUp: false })}
+            >
+              {word ? `Go for +${pointsFor(steps)}` : "Go"}
+            </Button>
+          )}
         </div>
       </Panel>
     );
@@ -228,6 +271,7 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
     }
     if (turn === null) return "";
     if (proposal) return `Accept ${proposal.word.toUpperCase()}?`;
+    if (stage === "confirm" && yourTurn) return "Time's up!";
     return yourTurn ? "Your turn" : `${nameOf(turn)}'s turn`;
   }
 
@@ -240,6 +284,8 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
     }
     if (view.rejected) return `“${view.rejected.toUpperCase()}” wasn't accepted.`;
     if (stage === "spell") return "";
+    if (stage === "confirm")
+      return yourTurn || turn === null ? "" : `Time's up! Waiting for ${nameOf(turn)}.`;
     const recap = last ? recapOf(last) : "";
     if (turn === null || yourTurn) return recap;
     return `${recap} Waiting for ${nameOf(turn)} to be ready.`.trim();
@@ -273,6 +319,8 @@ function Panel({ label, children }: { label: string; children: ReactNode }) {
     </section>
   );
 }
+
+const unlistedNote = (word: string) => `“${word.toUpperCase()}” isn't in the word list.`;
 
 const list = (names: readonly string[]) =>
   names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;

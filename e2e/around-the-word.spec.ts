@@ -29,6 +29,7 @@ async function type(page: Page, word: string) {
 }
 
 const go = (page: Page) => page.getByRole("button", { name: /^Go/ });
+const ask = (page: Page) => page.getByRole("button", { name: "Ask others" });
 
 /** The page of whoever's turn it is, once any replay is over. */
 async function current(pages: Page[]): Promise<Page> {
@@ -132,7 +133,14 @@ test("the others vote on an unlisted word, and a word is replayed", async ({ bro
 
   await type(page, "taxx");
   await go(page).click();
-  for (const each of pages) await expect(heading(each)).toHaveText("Accept TAXX?");
+  await expect(page.getByText("“TAXX” isn't in the word list.")).toBeVisible();
+  await expect(other.getByText("TAXX")).toHaveCount(0);
+  await ask(page).click();
+  for (const each of pages) {
+    await expect(heading(each)).toHaveText("Accept TAXX?");
+    await expect(tiles(each)).toHaveCount(0);
+    await expect(each.getByRole("timer")).toHaveCount(0);
+  }
   await other.getByRole("button", { name: "Accept" }).click();
   await expect(other.getByText(/^Waiting for (Ann|Bob|Cat)…$/)).toBeVisible();
   await third.getByRole("button", { name: "No", exact: true }).click();
@@ -144,12 +152,14 @@ test("the others vote on an unlisted word, and a word is replayed", async ({ bro
   await page.getByRole("button", { name: "Clear" }).click();
   await type(page, "zoxq");
   await go(page).click();
+  await ask(page).click();
   await page.getByRole("button", { name: "Take it back" }).click();
   await expect(heading(page)).toHaveText("Your turn");
 
   await page.getByRole("button", { name: "Clear" }).click();
   await type(page, "london");
   await go(page).click();
+  await ask(page).click();
   for (const each of [other, third]) await each.getByRole("button", { name: "Accept" }).click();
   await expect(heading(other)).toHaveText(/ sets off$/);
   const next = await current(pages.filter((p) => p !== page));
@@ -176,6 +186,9 @@ test("a word on screen when time runs out can still be accepted", async ({ brows
   // Only this phone's clock skips ahead, which is enough for it to hand in the word.
   await page.clock.fastForward(TURN_SECONDS * 1000);
 
+  await expect(tiles(page)).toHaveCount(0);
+  await expect(other.getByText(/^Time's up! Waiting for (Ann|Bob)\.$/)).toBeVisible();
+  await ask(page).click();
   await expect(heading(other)).toHaveText("Accept LONDON?");
   for (const each of pages) {
     await expect(each.getByText(/^Time's up!/)).toBeVisible();

@@ -13,7 +13,6 @@ import {
   TURN_SECONDS,
   travel,
   type View,
-  VOTE_SECONDS,
 } from "./shared.ts";
 import { isWord } from "./words.ts";
 
@@ -66,6 +65,7 @@ export const aroundTheWord = defineGame<State, Action, View>({
       turns: 0,
       seat: 0,
       last: null,
+      unlisted: null,
       rejected: null,
       lastRound: false,
       result: null,
@@ -90,20 +90,27 @@ export const aroundTheWord = defineGame<State, Action, View>({
         if (!isTurn || stage !== "spell") return null;
         if (isWord(word)) return play(state, word);
         if (word === state.rejected) return null;
+        if (timeUp) return { ...state, stage: "confirm", unlisted: word, deadline: null };
+        return word === state.unlisted ? null : { ...state, unlisted: word };
+      }
+      case "propose": {
+        if (!isTurn || proposal || !state.unlisted) return null;
         const remaining = Math.max(0, (state.deadline ?? 0) - ctx.now);
-        const late = timeUp || remaining === 0;
         return {
           ...state,
           stage: "vote",
-          proposal: { word, accepted: [], late },
+          proposal: { word: state.unlisted, accepted: [], late: remaining === 0 },
           attempts: state.attempts + 1,
+          unlisted: null,
           rejected: null,
-          deadline: late ? null : ctx.now + VOTE_SECONDS * 1000,
+          deadline: null,
           remaining,
         };
       }
       case "withdraw":
-        return isTurn && proposal ? resume(state, null, ctx) : null;
+        if (!isTurn) return null;
+        if (stage === "confirm") return runOut(state, null);
+        return proposal ? resume(state, null, ctx) : null;
       case "vote":
         if (isTurn || !proposal || proposal.accepted.includes(seat)) return null;
         if (!action.accept) return resume(state, proposal.word, ctx);
@@ -114,11 +121,13 @@ export const aroundTheWord = defineGame<State, Action, View>({
     }
   },
 
-  view: ({ seat, attempts: _, deadline, remaining: _r, tiles, ...shown }) => ({
+  view: ({ seat, attempts: _, deadline: _d, remaining: _r, tiles, ...shown }, viewer) => ({
     ...shown,
     // Nobody may study the letters while no clock is running. After the first turn a phone could
     // still work them out from `last`, but only from what everyone has already been shown.
-    tiles: shown.result || (deadline !== null && shown.stage !== "ready") ? tiles : null,
+    tiles: shown.result || shown.stage === "spell" ? tiles : null,
+    // The player may still change their mind about showing it to anyone.
+    unlisted: viewer === shown.players[seat] ? shown.unlisted : null,
     scores: shown.players.map((_, s) => totalOf({ tiles, stamps: shown.stamps }, s)),
     turn: shown.result ? null : seat,
   }),
@@ -150,11 +159,7 @@ export const aroundTheWord = defineGame<State, Action, View>({
 
   timer: {
     deadline: (state) => state.deadline,
-    expire(state) {
-      // The vote goes on, but the letters are hidden from now on.
-      if (state.proposal) return { ...state, deadline: null };
-      return runOut(state, null);
-    },
+    expire: (state) => runOut(state, null),
   },
 });
 
@@ -221,6 +226,7 @@ function endTurn(state: State): State {
     stage: "ready",
     proposal: null,
     attempts: 0,
+    unlisted: null,
     rejected: null,
     deadline: null,
     remaining: 0,
