@@ -68,6 +68,9 @@ test("turn notifications can be turned on and off, and stay on after reloading",
 test("the toggle is off and disabled while notifications are blocked", async ({ browser }) => {
   const ann = await phone(browser);
   await ann.addInitScript(() => {
+    // The WebKit that tests run in has no push support, like an iPhone's browser.
+    Object.defineProperty(navigator, "serviceWorker", { value: {} });
+    Object.defineProperty(window, "PushManager", { value: class {}, configurable: true });
     Object.defineProperty(window, "Notification", { value: { permission: "denied" } });
   });
   await ann.goto("/");
