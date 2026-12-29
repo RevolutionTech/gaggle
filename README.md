@@ -6,7 +6,8 @@ download, account or shared screen.
 **Status:** players can pick a game to start a room, join it by code or QR, and play
 Surfwords, a cooperative word game, Skipping Stones, a strategy game for two, Around the
 Word, a competitive spelling game, Plumped Together, a guessing game about odd picnic
-objects, or Trick Paper Scissors, a trick-taking card game, while others watch. See the [roadmap](docs/roadmap.md).
+objects, Trick Paper Scissors, a trick-taking card game, or North Star, a cooperative
+search for a secret word, while others watch. See the [roadmap](docs/roadmap.md).
 
 ## Run it
 

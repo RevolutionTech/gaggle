@@ -3,6 +3,10 @@ import { AroundTheWordHelp } from "./around-the-word/help.tsx";
 import { meta as aroundTheWord } from "./around-the-word/shared.ts";
 import aroundTheWordSplash from "./around-the-word/splash.svg";
 import { AroundTheWord } from "./around-the-word/ui.tsx";
+import { NorthStarHelp } from "./north-star/help.tsx";
+import { meta as northStar } from "./north-star/shared.ts";
+import northStarSplash from "./north-star/splash.svg";
+import { NorthStar } from "./north-star/ui.tsx";
 import { PlaygroundHelp } from "./playground/help.tsx";
 import { meta as playground } from "./playground/shared.ts";
 import playgroundSplash from "./playground/splash.svg";
@@ -36,5 +40,6 @@ export const clientGames: readonly ClientGame[] = [
     TrickPaperScissors,
     TrickPaperScissorsHelp,
   ),
+  defineClientGame(northStar, northStarSplash, NorthStar, NorthStarHelp),
   defineClientGame(playground, playgroundSplash, Playground, PlaygroundHelp),
 ];

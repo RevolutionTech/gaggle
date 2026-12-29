@@ -1,5 +1,6 @@
 import type { Game } from "@gaggle/game-kit";
 import { aroundTheWord } from "./around-the-word/logic.ts";
+import { northStar } from "./north-star/logic.ts";
 import { playground } from "./playground/logic.ts";
 import { plumpedTogether } from "./plumped-together/logic.ts";
 import { skippingStones } from "./skipping-stones/logic.ts";
@@ -13,5 +14,6 @@ export const games: readonly Game[] = [
   aroundTheWord,
   plumpedTogether,
   trickPaperScissors,
+  northStar,
   playground,
 ];

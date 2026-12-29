@@ -14,6 +14,7 @@ for (const { id, name } of [
   { id: "around-the-word", name: "Around the Word" },
   { id: "plumped-together", name: "Plumped Together" },
   { id: "trick-paper-scissors", name: "Trick Paper Scissors" },
+  { id: "north-star", name: "North Star" },
   { id: "playground", name: "Playground" },
 ]) {
   test(`help for ${name} has its own page, and opens from the lobby and the game`, async ({
