@@ -239,10 +239,7 @@ export function GuideTurn({ view, online, act }: GameUiProps<View, Action>) {
               {...dragHandlers({ kind: "guess", index: newGuess }, view.guesses[newGuess] ?? "")}
               className={`${chip} self-center px-5`}
             >
-              <CardLabel
-                card={{ kind: "guess", index: newGuess }}
-                label={view.guesses[newGuess] ?? ""}
-              />
+              <CardLabel label={view.guesses[newGuess] ?? ""} />
             </button>
           </>
         )}

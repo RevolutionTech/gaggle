@@ -152,7 +152,7 @@ function Listen(props: Props) {
   return (
     <>
       <Intro title="Shh! They're thinking">
-        Listen in, but don't give anything away. {guessesLeft(view)}
+        Listen in, but don't give anything away. {guessesLeft(view)}.
       </Intro>
       <SecretWord word={view.secretWord} />
       <Suggestion {...props} />
@@ -177,10 +177,7 @@ function Discuss(props: Props) {
   const isRepeat = suggestion !== null && suggestion.word === word;
   return (
     <>
-      <Intro title={`Guess ${view.guesses.length + 1} of ${MAX_GUESSES}`}>
-        {whatIsNew(view)}
-        {view.guesses.length === MAX_GUESSES - 1 && " This is your last guess!"}
-      </Intro>
+      <Intro title={guessesLeft(view)}>{whatIsNew(view)}</Intro>
       <Suggestion {...props} />
       {suggestion && you !== null && (
         <Button
@@ -260,7 +257,7 @@ function whatIsNew({ board, guesses }: View): string {
 
 function guessesLeft({ guesses }: View): string {
   const left = MAX_GUESSES - guesses.length;
-  return left === 1 ? "This is the last guess!" : `${left} guesses left.`;
+  return left === 1 ? "Last guess" : `${left} guesses left`;
 }
 
 /** What each number of guesses says about the team, from the rulebook. */
@@ -303,7 +300,6 @@ function Over({ view }: Props) {
                   key={guess}
                   className={`flex items-center gap-1 rounded-lg border-2 border-navy px-2 py-1 font-bold ${correct ? "bg-yellow" : ""}`}
                 >
-                  <span className="text-xs">{i + 1}</span>
                   {guess}
                   {correct && " ✓"}
                 </li>

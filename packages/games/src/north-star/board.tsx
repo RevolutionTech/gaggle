@@ -198,7 +198,7 @@ function Card({
 }) {
   const content = (
     <>
-      <CardLabel card={card} label={label} />
+      <CardLabel label={label} tokens={tokens.length} />
       <span className="sr-only">
         , place {slot + 1} of {SLOTS}
       </span>
@@ -240,20 +240,9 @@ function Card({
   );
 }
 
-/** The word, and for a guess which one it was. */
-export function CardLabel({ card: { kind, index }, label }: { card: CardRef; label: string }) {
-  // Guesses share their card with a number, and can be longer.
-  const length = label.length + (kind === "guess" ? 2 : 0);
-  const size = length <= 11 ? "text-base" : length <= 13 ? "text-sm" : "text-xs";
-  return (
-    <>
-      {kind === "guess" && (
-        <span className="shrink-0 text-xs">
-          <span className="sr-only">Guess </span>
-          {index + 1}{" "}
-        </span>
-      )}
-      <span className={`min-w-0 leading-none ${size}`}>{label}</span>
-    </>
-  );
+/** The word, set smaller if it is long or shares the card with tokens. */
+export function CardLabel({ label, tokens = 0 }: { label: string; tokens?: number }) {
+  const length = label.length + 2 * tokens;
+  const size = length <= 11 ? "text-base" : length <= 14 ? "text-sm" : "text-xs";
+  return <span className={`min-w-0 leading-none ${size}`}>{label}</span>;
 }

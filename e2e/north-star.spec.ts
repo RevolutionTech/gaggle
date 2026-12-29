@@ -79,7 +79,7 @@ test("three find the secret word together while a fourth watches", async ({ brow
   await ann.getByRole("button", { name: "Swap 1 and finish" }).click();
 
   for (const page of [bob, cat, watcher]) {
-    await expect(heading(page)).toHaveText("Guess 1 of 10");
+    await expect(heading(page)).toHaveText("10 guesses left");
     await expect(spectrum(page, "Blue")).toContainText(`${first}, place 1 of 13`);
     await expect(page.getByText(secret, { exact: true })).toHaveCount(0);
   }
@@ -110,7 +110,7 @@ test("three find the secret word together while a fourth watches", async ({ brow
   }
 
   // The second guess, placed by dragging, which also moves the first guess out of the way.
-  await expect(heading(bob)).toHaveText("Guess 2 of 10");
+  await expect(heading(bob)).toHaveText("9 guesses left");
   await bob.getByRole("textbox").fill("submarine");
   await expect(bob.getByText("That has been guessed already.")).toBeVisible();
   await bob.getByRole("textbox").fill("Skateboard");
@@ -127,7 +127,7 @@ test("three find the secret word together while a fourth watches", async ({ brow
   await expect(heading(ann)).toHaveText("Play an adjective");
   await playAdjective(ann, 7);
   await ann.getByRole("button", { name: "Finish turn" }).click();
-  await expect(bob.getByRole("heading", { name: "Guess 3 of 10" })).toBeVisible();
+  await expect(bob.getByRole("heading", { name: "8 guesses left" })).toBeVisible();
   await bob.getByRole("textbox").fill(secret.toLowerCase());
   await bob.getByRole("button", { name: "Suggest" }).click();
   await cat.getByRole("button", { name: /^Lock in/ }).click();
