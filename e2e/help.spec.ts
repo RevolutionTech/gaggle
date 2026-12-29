@@ -12,6 +12,7 @@ for (const { id, name } of [
   { id: "surfwords", name: "Surfwords" },
   { id: "skipping-stones", name: "Skipping Stones" },
   { id: "around-the-word", name: "Around the Word" },
+  { id: "plumped-together", name: "Plumped Together" },
   { id: "playground", name: "Playground" },
 ]) {
   test(`help for ${name} has its own page, and opens from the lobby and the game`, async ({
@@ -31,9 +32,12 @@ for (const { id, name } of [
     await help.getByRole("button", { name: "Close" }).click();
     await expect(help).toBeHidden();
 
-    const bob = await phone(browser);
-    await bob.goto(`/${code}`);
-    await join(bob, "Bob");
+    // Plumped Together needs a third player.
+    for (const guest of ["Bob", "Cat"].slice(0, id === "plumped-together" ? 2 : 1)) {
+      const page = await phone(browser);
+      await page.goto(`/${code}`);
+      await join(page, guest);
+    }
     await ann.getByRole("button", { name: `Start ${name}` }).click();
     await ann.getByRole("button", { name: "Help" }).click();
     await expect(help).toBeVisible();

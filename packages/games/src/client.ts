@@ -7,6 +7,10 @@ import { PlaygroundHelp } from "./playground/help.tsx";
 import { meta as playground } from "./playground/shared.ts";
 import playgroundSplash from "./playground/splash.svg";
 import { Playground } from "./playground/ui.tsx";
+import { PlumpedTogetherHelp } from "./plumped-together/help.tsx";
+import { meta as plumpedTogether } from "./plumped-together/shared.ts";
+import plumpedTogetherSplash from "./plumped-together/splash.svg";
+import { PlumpedTogether } from "./plumped-together/ui.tsx";
 import { SkippingStonesHelp } from "./skipping-stones/help.tsx";
 import { meta as skippingStones } from "./skipping-stones/shared.ts";
 import skippingStonesSplash from "./skipping-stones/splash.svg";
@@ -21,5 +25,6 @@ export const clientGames: readonly ClientGame[] = [
   defineClientGame(surfwords, surfwordsSplash, Surfwords, SurfwordsHelp),
   defineClientGame(skippingStones, skippingStonesSplash, SkippingStones, SkippingStonesHelp),
   defineClientGame(aroundTheWord, aroundTheWordSplash, AroundTheWord, AroundTheWordHelp),
+  defineClientGame(plumpedTogether, plumpedTogetherSplash, PlumpedTogether, PlumpedTogetherHelp),
   defineClientGame(playground, playgroundSplash, Playground, PlaygroundHelp),
 ];

@@ -1,8 +1,15 @@
 import type { Game } from "@gaggle/game-kit";
 import { aroundTheWord } from "./around-the-word/logic.ts";
 import { playground } from "./playground/logic.ts";
+import { plumpedTogether } from "./plumped-together/logic.ts";
 import { skippingStones } from "./skipping-stones/logic.ts";
 import { surfwords } from "./surfwords/logic.ts";
 
 /** Every playable game. Server only: the web build fails if it reaches this file. */
-export const games: readonly Game[] = [surfwords, skippingStones, aroundTheWord, playground];
+export const games: readonly Game[] = [
+  surfwords,
+  skippingStones,
+  aroundTheWord,
+  plumpedTogether,
+  playground,
+];

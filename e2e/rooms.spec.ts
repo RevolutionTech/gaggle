@@ -182,6 +182,7 @@ test("the home page lists games alphabetically with their genres", async ({ page
   await page.goto("/");
   await expect(page.getByRole("button", { name: /players/ })).toHaveText([
     /^Around the Word.*Spelling.*Puzzle$/,
+    /^Plumped Together.*Deduction.*Word Association$/,
     /^Skipping Stones.*Abstract.*Puzzle$/,
     /^Surfwords.*Cooperative.*Word Association$/,
   ]);

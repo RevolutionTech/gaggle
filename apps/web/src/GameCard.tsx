@@ -63,8 +63,8 @@ function Splash({ game }: { game: ClientGame }) {
     <span className="relative block aspect-2/1">
       <img src={game.splash} alt="" className="absolute inset-0 size-full object-cover" />
       {/* A solid strip keeps the text readable on any picture. */}
-      <span className="absolute inset-x-0 bottom-0 flex items-baseline justify-between gap-3 border-navy border-t-2 bg-white px-4 py-1.5">
-        <span className="font-extrabold text-xl">{name}</span>{" "}
+      <span className="absolute inset-x-0 bottom-0 flex items-baseline justify-between gap-2 border-navy border-t-2 bg-white px-3 py-1.5 text-left">
+        <span className="font-extrabold text-xl tracking-tight">{name}</span>{" "}
         <span className="shrink-0">{range} players</span>
       </span>
     </span>

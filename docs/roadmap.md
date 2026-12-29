@@ -26,6 +26,9 @@
 9. **Around the Word** (code complete, needs testing on real phones): a competitive spelling
    game. Players spell words that hop between countries to claim and lock letter tiles.
    _Done when a group finishes a game on their own phones and wants another._
+10. **Plumped Together** (code complete, needs testing on real phones): a competitive guessing
+    game. Players bring an object that fits a secret category, then match everyone else's.
+    _Done when a group finishes a game on their own phones and wants another._
 
 ## Not planned
 
