@@ -5,6 +5,7 @@ import { playground } from "./playground/logic.ts";
 import { plumpedTogether } from "./plumped-together/logic.ts";
 import { skippingStones } from "./skipping-stones/logic.ts";
 import { surfwords } from "./surfwords/logic.ts";
+import { takeAGander } from "./take-a-gander/logic.ts";
 import { tieAra } from "./tie-ara/logic.ts";
 import { trickPaperScissors } from "./trick-paper-scissors/logic.ts";
 
@@ -17,5 +18,6 @@ export const games: readonly Game[] = [
   trickPaperScissors,
   northStar,
   tieAra,
+  takeAGander,
   playground,
 ];

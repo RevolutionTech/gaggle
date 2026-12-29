@@ -7,7 +7,8 @@ download, account or shared screen.
 Surfwords, a cooperative word game, Skipping Stones, a strategy game for two, Around the
 Word, a competitive spelling game, Plumped Together, a guessing game about odd picnic
 objects, Trick Paper Scissors, a trick-taking card game, North Star, a cooperative
-search for a secret word, or Tie-ara, a jewelry auction, while others watch. See the [roadmap](docs/roadmap.md).
+search for a secret word, Tie-ara, a jewelry auction, or Take a Gander, a cooperative game
+about labels you cannot see, while others watch. See the [roadmap](docs/roadmap.md).
 
 ## Run it
 

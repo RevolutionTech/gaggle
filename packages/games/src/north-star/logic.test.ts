@@ -1,4 +1,4 @@
-import type { Match, PlayerId, SavedMatch } from "@gaggle/game-kit";
+import { isSingleWord, type Match, type PlayerId, type SavedMatch } from "@gaggle/game-kit";
 import { testEnv } from "@gaggle/game-kit/testing";
 import { beforeEach, expect, test } from "vitest";
 import { northStar } from "./logic.ts";
@@ -9,7 +9,6 @@ import {
   cluesToPlay,
   type Difficulty,
   HAND_SIZE,
-  isSingleWord,
   MAX_GUESSES,
   type View,
 } from "./shared.ts";

@@ -18,3 +18,6 @@ export function playerTextSchema(maxLength: number) {
     .refine((text) => /[\p{L}\p{N}\p{P}\p{S}]/u.test(text), "No visible characters")
     .refine((text) => text.length <= maxLength, "Too long");
 }
+
+/** Whether text is one word. It may have hyphens and apostrophes inside. */
+export const isSingleWord = (text: string) => /^\p{L}+(?:[-'’]+\p{L}+)*$/u.test(text);

@@ -186,6 +186,7 @@ test("the home page lists games alphabetically with their genres", async ({ page
     /^Plumped Together.*Party.*Deduction$/,
     /^Skipping Stones.*Abstract.*Puzzle$/,
     /^Surfwords.*Party.*Cooperative.*Word Association$/,
+    /^Take a Gander.*Cooperative.*Word Guessing$/,
     /^Tie-ara.*Bidding.*Set Collection$/,
     /^Trick Paper Scissors.*Trick-taking$/,
   ]);

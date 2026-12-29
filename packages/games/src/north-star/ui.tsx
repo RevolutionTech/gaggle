@@ -1,4 +1,4 @@
-import type { PlayerId } from "@gaggle/game-kit";
+import { isSingleWord, type PlayerId } from "@gaggle/game-kit";
 import type { GameUiProps } from "@gaggle/game-kit/client";
 import { Button, TextField } from "@gaggle/game-kit/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -9,7 +9,6 @@ import {
   type Action,
   DIFFICULTIES,
   guessKey,
-  isSingleWord,
   MAX_GUESS_LENGTH,
   MAX_GUESSES,
   startsRound,

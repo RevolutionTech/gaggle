@@ -40,6 +40,9 @@
     Players bid in secret for jewelry, one lot at a time. Tied cards lose value, and unused
     ones gain it.
     _Done when a group finishes a game on their own phones and wants another._
+14. **Take a Gander** (code complete, needs testing on real phones): a cooperative word game.
+    Players work out the words on their own cartons, which only everyone else can read.
+    _Done when a group finishes a game on their own phones and wants another._
 
 ## Not planned
 

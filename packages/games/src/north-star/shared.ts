@@ -1,4 +1,4 @@
-import { type GameMeta, type PlayerId, playerTextSchema } from "@gaggle/game-kit";
+import { type GameMeta, isSingleWord, type PlayerId, playerTextSchema } from "@gaggle/game-kit";
 import { z } from "zod";
 
 export const meta: GameMeta = {
@@ -28,8 +28,6 @@ export const guessKey = (word: string) =>
     .normalize("NFKD")
     .replace(/[^\p{L}]/gu, "")
     .toLowerCase();
-
-export const isSingleWord = (text: string) => /^\p{L}+(?:[-'’]+\p{L}+)*$/u.test(text);
 
 const guessSchema = playerTextSchema(MAX_GUESS_LENGTH).refine(isSingleWord, "Not a single word");
 const slot = z

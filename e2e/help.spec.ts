@@ -16,6 +16,7 @@ for (const { id, name } of [
   { id: "trick-paper-scissors", name: "Trick Paper Scissors" },
   { id: "north-star", name: "North Star" },
   { id: "tie-ara", name: "Tie-ara" },
+  { id: "take-a-gander", name: "Take a Gander" },
   { id: "playground", name: "Playground" },
 ]) {
   test(`help for ${name} has its own page, and opens from the lobby and the game`, async ({
@@ -35,7 +36,12 @@ for (const { id, name } of [
     await help.getByRole("button", { name: "Close" }).click();
     await expect(help).toBeHidden();
 
-    const needsThree = ["plumped-together", "trick-paper-scissors", "tie-ara"].includes(id);
+    const needsThree = [
+      "plumped-together",
+      "trick-paper-scissors",
+      "tie-ara",
+      "take-a-gander",
+    ].includes(id);
     for (const guest of ["Bob", "Cat"].slice(0, needsThree ? 2 : 1)) {
       const page = await phone(browser);
       await page.goto(`/${code}`);
