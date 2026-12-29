@@ -5,7 +5,7 @@ export const meta: GameMeta = {
   id: "north-star",
   name: "North Star",
   description: "Navigate your way to the secret word, guided only by where your clues are placed.",
-  genres: ["Party", "Cooperative", "Word Association"],
+  genres: ["Cooperative", "Word Guessing"],
   minPlayers: 2,
   maxPlayers: 12,
 };
