@@ -22,7 +22,7 @@ export function NorthStarHelp() {
         <li>
           The Guide places the guess on the yellow spectrum, from MORE RELEVANT to LESS RELEVANT.
         </li>
-        <li>There are {GUESSES_PER_ROUND} guesses each round: a star guess, then a moon guess.</li>
+        <li>There are {GUESSES_PER_ROUND} guesses each round, one after the other.</li>
         <li>
           The secret word is always a single word for something you can touch, like “skateboard” or
           “mango”. Your guesses must be too, so not “month” or “courage”.

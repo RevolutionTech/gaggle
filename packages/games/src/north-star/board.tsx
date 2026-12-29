@@ -1,6 +1,6 @@
 import type { PointerEvent, ReactNode, RefObject } from "react";
-import { AsToken, GuessIcon, NorthStarIcon } from "./art.tsx";
-import { type Board, isStar, SLOTS } from "./shared.ts";
+import { AsToken, NorthStarIcon } from "./art.tsx";
+import { type Board, SLOTS } from "./shared.ts";
 
 export type Kind = "adjective" | "guess";
 
@@ -207,14 +207,14 @@ function Card({
           className={`absolute inset-y-0 flex items-center ${card.kind === "adjective" ? "-right-3.5 flex-row-reverse" : "-left-3.5"}`}
         >
           {tokens.map((pair) => (
-            <AsToken key={pair} pair={pair} className="not-first:-mx-1.5 size-6" />
+            <AsToken key={pair} pair={pair} className="not-first:-mx-1.5 size-7" />
           ))}
         </span>
       )}
     </>
   );
   // Keeps the text clear of the tokens, which overlap each other and the edge of the card.
-  const room = tokens.length > 0 ? 4 + 12 * tokens.length : undefined;
+  const room = tokens.length > 0 ? 16 * tokens.length : undefined;
   const style = card.kind === "adjective" ? { paddingRight: room } : { paddingLeft: room };
   const look = `relative flex size-full items-center justify-center gap-1 rounded-lg border-2 bg-white px-1.5 text-navy ${card.kind === "adjective" ? "border-teal" : "border-yellow"}`;
   if (!editing)
@@ -242,16 +242,15 @@ function Card({
 
 /** The word, and for a guess which one it was. */
 export function CardLabel({ card: { kind, index }, label }: { card: CardRef; label: string }) {
-  // Guesses share their card with a number and icon, and can be longer.
-  const length = label.length + (kind === "guess" ? 3 : 0);
+  // Guesses share their card with a number, and can be longer.
+  const length = label.length + (kind === "guess" ? 2 : 0);
   const size = length <= 11 ? "text-base" : length <= 13 ? "text-sm" : "text-xs";
   return (
     <>
       {kind === "guess" && (
-        <span className="flex shrink-0 items-center text-xs">
+        <span className="shrink-0 text-xs">
           <span className="sr-only">Guess </span>
-          {index + 1}
-          <GuessIcon star={isStar(index)} className="size-3.5" />{" "}
+          {index + 1}{" "}
         </span>
       )}
       <span className={`min-w-0 leading-none ${size}`}>{label}</span>

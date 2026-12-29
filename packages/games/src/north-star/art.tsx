@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 const NAVY = "var(--color-navy)";
 
 export function NorthStarIcon({ className = "" }: { className?: string }) {
@@ -9,46 +11,46 @@ export function NorthStarIcon({ className = "" }: { className?: string }) {
   );
 }
 
-/** Marks a guess as the first or second of its round. */
-export function GuessIcon({ star, className = "" }: { star: boolean; className?: string }) {
+/** Objects in the night sky, each with its own outline so that pairs can be told apart. */
+const TOKENS: readonly ReactNode[] = [
+  // A planet with a ring.
+  <g key="planet">
+    <circle cx="16" cy="16" r="7" fill="var(--color-coral)" />
+    <path d="M10 18.5C2 24 5 25 16 19.5S30 8 22 12.5" fill="none" />
+  </g>,
+  // A comet.
+  <g key="comet">
+    <path d="M7 16L25 6L17 25C13 28 5 22 7 16Z" fill="var(--color-teal)" />
+    <circle cx="12" cy="20" r="5.5" fill="var(--color-yellow)" />
+  </g>,
+  // A satellite.
+  <g key="satellite" transform="rotate(-35 16 16)">
+    <path d="M4 12H11V20H4ZM21 12H28V20H21Z" fill="var(--color-teal)" />
+    <path d="M11 16H21M16 11V7" />
+    <path d="M13 11H19V21H13Z" fill="#ffffff" />
+  </g>,
+  // A black hole: light bent around it, and a disc of dust crossing in front.
+  <g key="black-hole" transform="rotate(-20 16 16)">
+    <circle cx="16" cy="16" r="9" fill="var(--color-yellow)" />
+    <circle cx="16" cy="16" r="5.5" fill={NAVY} />
+    <path d="M3 17Q16 14 29 17Q16 23 3 17Z" fill="var(--color-coral)" strokeWidth="1.5" />
+  </g>,
+];
+
+/** One of a pair of "as" tokens. */
+export function AsToken({ pair, className = "" }: { pair: number; className?: string }) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 32 32"
       aria-hidden="true"
       className={className}
-      fill={star ? "var(--color-yellow)" : "var(--color-teal)"}
       stroke={NAVY}
-      strokeWidth="2.5"
+      strokeWidth="2"
+      strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {star ? (
-        <path d="M12 2L15 9L22 12L15 15L12 22L9 15L2 12L9 9Z" />
-      ) : (
-        <path d="M15 3A9.5 9.5 0 1 0 21 17A8 8 0 0 1 15 3Z" />
-      )}
-    </svg>
-  );
-}
-
-/** The shapes and colours of the printed tokens, so that each pair can be told apart. */
-const TOKENS = [
-  { fill: "var(--color-coral)", path: "M15 2A13 13 0 1 1 15 28A13 13 0 1 1 15 2Z" },
-  {
-    fill: "var(--color-yellow)",
-    path: "M15 1L19 7L27 8L24 15L27 22L19 23L15 29L11 23L3 22L6 15L3 8L11 7Z",
-  },
-  { fill: "#ffffff", path: "M10 2H20L28 10V20L20 28H10L2 20V10Z" },
-  { fill: "var(--color-teal)", path: "M15 0L30 15L15 30L0 15Z" },
-] as const;
-
-export function AsToken({ pair, className = "" }: { pair: number; className?: string }) {
-  const { fill, path } = TOKENS[pair % TOKENS.length] ?? TOKENS[0];
-  return (
-    <svg viewBox="-1 -1 32 32" aria-hidden="true" className={className}>
-      <path d={path} fill={fill} stroke={NAVY} strokeWidth="2" strokeLinejoin="round" />
-      <text x="15" y="19.5" textAnchor="middle" fontSize="14" fontWeight="800" fill={NAVY}>
-        as
-      </text>
+      <circle cx="16" cy="16" r="15" fill="#ffffff" />
+      {TOKENS[pair]}
     </svg>
   );
 }

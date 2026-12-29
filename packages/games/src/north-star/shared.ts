@@ -110,5 +110,5 @@ export interface View {
 /** How many adjectives the Guide plays next. The first round has two. */
 export const cluesToPlay = (board: Board) => (board.adjectives.length === 0 ? 2 : 1);
 
-/** Star guesses come first in each round, then moon guesses. */
-export const isStar = (guess: number) => guess % GUESSES_PER_ROUND === 0;
+/** Whether a guess, counting from 0, is the first since the Guide played an adjective. */
+export const startsRound = (guess: number) => guess % GUESSES_PER_ROUND === 0;

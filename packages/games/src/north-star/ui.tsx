@@ -2,7 +2,7 @@ import type { PlayerId } from "@gaggle/game-kit";
 import type { GameUiProps } from "@gaggle/game-kit/client";
 import { Button, TextField } from "@gaggle/game-kit/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { GuessIcon, NorthStarIcon } from "./art.tsx";
+import { NorthStarIcon } from "./art.tsx";
 import { Spectrums } from "./board.tsx";
 import { GuideTurn, Links } from "./guideTurn.tsx";
 import {
@@ -10,9 +10,9 @@ import {
   DIFFICULTIES,
   guessKey,
   isSingleWord,
-  isStar,
   MAX_GUESS_LENGTH,
   MAX_GUESSES,
+  startsRound,
   type View,
 } from "./shared.ts";
 
@@ -177,8 +177,9 @@ function Discuss(props: Props) {
   const isRepeat = suggestion !== null && suggestion.word === word;
   return (
     <>
-      <Intro title={isStar(view.guesses.length) ? "Star guess" : "Moon guess"}>
-        {whatIsNew(view)} {guessesLeft(view)}
+      <Intro title={`Guess ${view.guesses.length + 1} of ${MAX_GUESSES}`}>
+        {whatIsNew(view)}
+        {view.guesses.length === MAX_GUESSES - 1 && " This is your last guess!"}
       </Intro>
       <Suggestion {...props} />
       {suggestion && you !== null && (
@@ -239,7 +240,6 @@ function Suggestion(props: Props) {
       aria-live="polite"
       className="flex items-center gap-3 rounded-2xl border-2 border-navy px-4 py-3"
     >
-      <GuessIcon star={isStar(view.guesses.length)} className="size-9 shrink-0" />
       <div className="min-w-0">
         <p className="text-sm">
           {player === you ? "You suggest" : `${nameFinder(props)(player)} suggests`}
@@ -251,7 +251,7 @@ function Suggestion(props: Props) {
 }
 
 function whatIsNew({ board, guesses }: View): string {
-  if (!isStar(guesses.length)) return `“${guesses.at(-1)}” is on the board.`;
+  if (!startsRound(guesses.length)) return `“${guesses.at(-1)}” is on the board.`;
   const [first, second, ...rest] = board.adjectives.map(({ word }) => `“${word}”`);
   return rest.length === 0 && guesses.length === 0
     ? `${first} and ${second} are on the board.`
@@ -303,7 +303,7 @@ function Over({ view }: Props) {
                   key={guess}
                   className={`flex items-center gap-1 rounded-lg border-2 border-navy px-2 py-1 font-bold ${correct ? "bg-yellow" : ""}`}
                 >
-                  <GuessIcon star={isStar(i)} className="size-4" />
+                  <span className="text-xs">{i + 1}</span>
                   {guess}
                   {correct && " ✓"}
                 </li>
