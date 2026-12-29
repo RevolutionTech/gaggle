@@ -19,6 +19,10 @@ import { SurfwordsHelp } from "./surfwords/help.tsx";
 import { meta as surfwords } from "./surfwords/shared.ts";
 import surfwordsSplash from "./surfwords/splash.svg";
 import { Surfwords } from "./surfwords/ui.tsx";
+import { TrickPaperScissorsHelp } from "./trick-paper-scissors/help.tsx";
+import { meta as trickPaperScissors } from "./trick-paper-scissors/shared.ts";
+import trickPaperScissorsSplash from "./trick-paper-scissors/splash.svg";
+import { TrickPaperScissors } from "./trick-paper-scissors/ui.tsx";
 
 /** Every playable game. */
 export const clientGames: readonly ClientGame[] = [
@@ -26,5 +30,11 @@ export const clientGames: readonly ClientGame[] = [
   defineClientGame(skippingStones, skippingStonesSplash, SkippingStones, SkippingStonesHelp),
   defineClientGame(aroundTheWord, aroundTheWordSplash, AroundTheWord, AroundTheWordHelp),
   defineClientGame(plumpedTogether, plumpedTogetherSplash, PlumpedTogether, PlumpedTogetherHelp),
+  defineClientGame(
+    trickPaperScissors,
+    trickPaperScissorsSplash,
+    TrickPaperScissors,
+    TrickPaperScissorsHelp,
+  ),
   defineClientGame(playground, playgroundSplash, Playground, PlaygroundHelp),
 ];

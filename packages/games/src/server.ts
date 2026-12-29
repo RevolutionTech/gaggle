@@ -4,6 +4,7 @@ import { playground } from "./playground/logic.ts";
 import { plumpedTogether } from "./plumped-together/logic.ts";
 import { skippingStones } from "./skipping-stones/logic.ts";
 import { surfwords } from "./surfwords/logic.ts";
+import { trickPaperScissors } from "./trick-paper-scissors/logic.ts";
 
 /** Every playable game. Server only: the web build fails if it reaches this file. */
 export const games: readonly Game[] = [
@@ -11,5 +12,6 @@ export const games: readonly Game[] = [
   skippingStones,
   aroundTheWord,
   plumpedTogether,
+  trickPaperScissors,
   playground,
 ];

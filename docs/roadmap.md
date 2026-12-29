@@ -29,6 +29,10 @@
 10. **Plumped Together** (code complete, needs testing on real phones): a competitive guessing
     game. Players bring an object that fits a secret category, then match everyone else's.
     _Done when a group finishes a game on their own phones and wants another._
+11. **Trick Paper Scissors** (code complete, needs testing on real phones): a competitive
+    trick-taking game. The suit that beats the led suit is trumps, and whoever wins the most
+    tricks scores nothing.
+    _Done when a group finishes a game on their own phones and wants another._
 
 ## Not planned
 
