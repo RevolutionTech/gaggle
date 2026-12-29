@@ -1,5 +1,5 @@
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
-import { type Tile, travel } from "../packages/games/src/around-the-word/shared.ts";
+import { type Tile, TURN_SECONDS, travel } from "../packages/games/src/around-the-word/shared.ts";
 import { join, phone, startRoom } from "./helpers.ts";
 
 const GAME = "Around the Word";
@@ -92,7 +92,7 @@ test("two play a full game while a third watches, then rematch", async ({ browse
   while (!(await again.isVisible())) {
     const page = await current(pages.slice(0, 2));
     await ready(page).click();
-    await expect(tiles(cat)).toHaveCount(26);
+    for (const each of [page, cat]) await expect(tiles(each)).toHaveCount(26);
     await expect(tiles(cat).first()).toBeDisabled();
     await type(page, await bestWord(page));
     await go(page).click();
@@ -162,6 +162,28 @@ test("the others vote on an unlisted word, and a word is replayed", async ({ bro
   // A reload returns to the same turn without replaying it.
   await next.reload();
   await expect(heading(next)).toHaveText("Your turn");
+});
+
+test("a word on screen when time runs out can still be accepted", async ({ browser }) => {
+  const pages = await room(browser, "Bob");
+  const [ann, bob] = pages as [Page, Page];
+  await ann.getByRole("button", { name: `Start ${GAME}` }).click();
+  const page = await current(pages);
+  const other = page === ann ? bob : ann;
+  await page.clock.install();
+  await ready(page).click();
+  await type(page, "london");
+  // Only this phone's clock skips ahead, which is enough for it to hand in the word.
+  await page.clock.fastForward(TURN_SECONDS * 1000);
+
+  await expect(heading(other)).toHaveText("Accept LONDON?");
+  for (const each of pages) {
+    await expect(each.getByText(/^Time's up!/)).toBeVisible();
+    await expect(tiles(each)).toHaveCount(0);
+  }
+  await other.getByRole("button", { name: "Accept" }).click();
+  await expect(heading(other)).toHaveText("Your turn", { timeout: 10_000 });
+  await expect(other.getByText(/^(Ann|Bob) spelled LONDON for /)).toBeVisible();
 });
 
 test("the world fits a narrow phone with a full table", async ({ browser }) => {

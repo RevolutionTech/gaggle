@@ -15,6 +15,7 @@ export const LETTERS = "abcdefghijklmnopqrstuvwxyz";
 export type Letter = string;
 
 export const TURN_SECONDS = 90;
+/** How long the letters stay in sight during a vote. The vote itself has no limit. */
 export const VOTE_SECONDS = 30;
 /** After a word is turned down, the player has at least this long to spell another. */
 export const RETRY_SECONDS = 10;
@@ -36,8 +37,8 @@ export const actionSchema = z.discriminatedUnion("type", [
   /** Shows everyone the letters, and starts the clock. */
   z.object({ type: z.literal("ready") }),
   /**
-   * Spells a word. The others vote on one that is not in the word list, unless the phone handed
-   * it in because time ran out, when it may be unfinished.
+   * Spells a word. The others vote on one that is not in the word list. `timeUp` means that the
+   * phone handed it in because time ran out, so there is no second try.
    */
   z.object({ type: z.literal("spell"), word: wordSchema, timeUp: z.boolean() }),
   /** Takes back a word that the others are voting on. */
@@ -87,6 +88,8 @@ export interface LastTurn {
   /** The tiles before the word was spelled. Empty if there was none. */
   before: readonly Tile[];
   steps: readonly Step[];
+  /** The word that the others turned down after time ran out, if there was one. */
+  refused: string | null;
 }
 
 export interface Result {
@@ -101,6 +104,8 @@ export interface Proposal {
   word: string;
   /** The seats of the players who have accepted it so far. */
   accepted: readonly number[];
+  /** Time ran out, so the turn ends if the word is turned down. */
+  late: boolean;
 }
 
 /**
@@ -114,7 +119,10 @@ export interface View {
   players: readonly PlayerId[];
   /** One per player, and then the one in the middle. */
   countries: readonly string[];
-  /** All 26, from A to Z. Null until the current player is ready. */
+  /**
+   * All 26, from A to Z. Null while they are hidden: until the current player is ready, and
+   * during a vote once time has run out.
+   */
   tiles: readonly Tile[] | null;
   /** Each player's points, by seat. */
   scores: readonly number[];

@@ -131,7 +131,11 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
       const waiting = `Waiting for ${list(voters.map(nameOf))}…`;
       return (
         <Panel label="Vote">
-          <Journey steps={steps} />
+          {tiles ? (
+            <Journey steps={steps} />
+          ) : (
+            <p className="text-center font-extrabold text-2xl uppercase">{proposal.word}</p>
+          )}
           {canVote ? (
             <div className="flex gap-2">
               <Button
@@ -230,7 +234,9 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
   function note(): string {
     if (result?.forfeit) return "Everyone else left.";
     if (proposal && turn !== null) {
-      return `${yourTurn ? "Your" : `${nameOf(turn)}'s`} word isn't in the word list. It counts if every other player accepts it.`;
+      const whose = yourTurn ? "Your" : `${nameOf(turn)}'s`;
+      const rule = `${whose} word isn't in the word list. It counts if every other player accepts it.`;
+      return proposal.late ? `Time's up! ${rule}` : rule;
     }
     if (view.rejected) return `“${view.rejected.toUpperCase()}” wasn't accepted.`;
     if (stage === "spell") return "";
@@ -239,8 +245,11 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
     return `${recap} Waiting for ${nameOf(turn)} to be ready.`.trim();
   }
 
-  function recapOf({ seat, word: spelled, steps: taken }: LastTurn): string {
-    if (spelled === null) return `${who(seat)} ran out of time.`;
+  function recapOf({ seat, word: spelled, steps: taken, refused }: LastTurn): string {
+    if (spelled === null) {
+      const ending = refused ? `, and “${refused.toUpperCase()}” wasn't accepted` : "";
+      return `${who(seat)} ran out of time${ending}.`;
+    }
     const points = pointsFor(taken);
     return `${who(seat)} spelled ${spelled.toUpperCase()} for ${points} ${points === 1 ? "point" : "points"}.`;
   }

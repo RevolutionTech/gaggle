@@ -37,6 +37,10 @@ export function AroundTheWordHelp() {
           accepts it. Your clock stops while they decide.
         </li>
         <li>
+          When time runs out, the letters are hidden and the word you have so far is handed in. The
+          others can still accept it, but if they don't, your turn is over.
+        </li>
+        <li>
           Your word is a journey from tile to tile. Each time you cross into a country, starting
           with the first letter, stamp your passport with the tile you land on.
         </li>

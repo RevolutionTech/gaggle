@@ -89,22 +89,24 @@ export const aroundTheWord = defineGame<State, Action, View>({
         const { word, timeUp } = action;
         if (!isTurn || stage !== "spell") return null;
         if (isWord(word)) return play(state, word);
-        if (timeUp || word === state.rejected) return null;
+        if (word === state.rejected) return null;
+        const remaining = Math.max(0, (state.deadline ?? 0) - ctx.now);
+        const late = timeUp || remaining === 0;
         return {
           ...state,
           stage: "vote",
-          proposal: { word, accepted: [] },
+          proposal: { word, accepted: [], late },
           attempts: state.attempts + 1,
           rejected: null,
-          deadline: ctx.now + VOTE_SECONDS * 1000,
-          remaining: Math.max(0, (state.deadline ?? 0) - ctx.now),
+          deadline: late ? null : ctx.now + VOTE_SECONDS * 1000,
+          remaining,
         };
       }
       case "withdraw":
-        return isTurn && proposal ? resume(state, ctx) : null;
+        return isTurn && proposal ? resume(state, null, ctx) : null;
       case "vote":
         if (isTurn || !proposal || proposal.accepted.includes(seat)) return null;
-        if (!action.accept) return resume({ ...state, rejected: proposal.word }, ctx);
+        if (!action.accept) return resume(state, proposal.word, ctx);
         return countVotes({
           ...state,
           proposal: { ...proposal, accepted: [...proposal.accepted, seat] },
@@ -112,11 +114,11 @@ export const aroundTheWord = defineGame<State, Action, View>({
     }
   },
 
-  view: ({ seat, attempts: _, deadline: _d, remaining: _r, tiles, ...shown }) => ({
+  view: ({ seat, attempts: _, deadline, remaining: _r, tiles, ...shown }) => ({
     ...shown,
-    // Nobody may study the letters before the clock starts. After the first turn a phone could
+    // Nobody may study the letters while no clock is running. After the first turn a phone could
     // still work them out from `last`, but only from what everyone has already been shown.
-    tiles: shown.stage === "ready" && !shown.result ? null : tiles,
+    tiles: shown.result || (deadline !== null && shown.stage !== "ready") ? tiles : null,
     scores: shown.players.map((_, s) => totalOf({ tiles, stamps: shown.stamps }, s)),
     turn: shown.result ? null : seat,
   }),
@@ -148,13 +150,10 @@ export const aroundTheWord = defineGame<State, Action, View>({
 
   timer: {
     deadline: (state) => state.deadline,
-    expire(state, ctx) {
-      // Anyone who has not voted has not accepted the word.
-      if (state.proposal) return resume({ ...state, rejected: state.proposal.word }, ctx);
-      return endTurn({
-        ...state,
-        last: { seat: state.seat, word: null, before: [], steps: [] },
-      });
+    expire(state) {
+      // The vote goes on, but the letters are hidden from now on.
+      if (state.proposal) return { ...state, deadline: null };
+      return runOut(state, null);
     },
   },
 });
@@ -177,13 +176,24 @@ const votersLeft = (state: State) =>
 const countVotes = (state: State): State =>
   state.proposal && votersLeft(state).length === 0 ? play(state, state.proposal.word) : state;
 
-/** Goes back to spelling after a vote, with the clock where it was. */
-const resume = (state: State, { now }: GameContext): State => ({
-  ...state,
-  stage: "spell",
-  proposal: null,
-  deadline: now + Math.max(state.remaining, RETRY_SECONDS * 1000),
-});
+/**
+ * Goes back to spelling after a vote, with the clock where it was. If time had run out, the turn
+ * is over. `refused` is null if the player took the word back.
+ */
+function resume(state: State, refused: string | null, { now }: GameContext): State {
+  if (state.proposal?.late) return runOut(state, refused);
+  return {
+    ...state,
+    stage: "spell",
+    proposal: null,
+    rejected: refused,
+    deadline: now + Math.max(state.remaining, RETRY_SECONDS * 1000),
+  };
+}
+
+/** Ends a turn without a word. */
+const runOut = (state: State, refused: string | null): State =>
+  endTurn({ ...state, last: { seat: state.seat, word: null, before: [], steps: [], refused } });
 
 function play(state: State, word: string): State {
   const { seat, tiles } = state;
@@ -193,7 +203,7 @@ function play(state: State, word: string): State {
     ...state,
     tiles: settle(tiles, seat, steps),
     stamps: state.stamps.with(seat, [...(state.stamps[seat] ?? []), ...stamps]),
-    last: { seat, word, before: tiles, steps },
+    last: { seat, word, before: tiles, steps, refused: null },
   };
   const ranOut = seatsLeft(next).some(
     (s) => !next.tiles.some((tile) => tile.home === s && !tile.locked),
