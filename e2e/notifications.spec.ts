@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { phone, startRoom } from "./helpers.ts";
+import { expect } from "@playwright/test";
+import { phone, startRoom, test } from "./helpers.ts";
 
 test("turn notifications can be turned on and off, and stay on after reloading", async ({
   browser,

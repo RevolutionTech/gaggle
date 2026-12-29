@@ -1,5 +1,5 @@
-import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
-import { join, phone, startRoom } from "./helpers.ts";
+import { expect, type Page, type WebSocketRoute } from "@playwright/test";
+import { join, phone, startRoom, test } from "./helpers.ts";
 
 const heading = (page: Page) => page.getByRole("heading", { level: 2 });
 

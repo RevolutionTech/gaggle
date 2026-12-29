@@ -1,5 +1,5 @@
-import { type BrowserContext, expect, test, type WebSocketRoute } from "@playwright/test";
-import { join, phone, player, startRoom } from "./helpers.ts";
+import { type BrowserContext, expect, type WebSocketRoute } from "@playwright/test";
+import { join, phone, player, startRoom, test } from "./helpers.ts";
 
 test("a friend joins by typing the code", async ({ browser }) => {
   const ann = await phone(browser);

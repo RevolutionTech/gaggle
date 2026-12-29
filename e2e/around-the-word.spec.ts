@@ -1,6 +1,6 @@
-import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page } from "@playwright/test";
 import { type Tile, TURN_SECONDS, travel } from "../packages/games/src/around-the-word/shared.ts";
-import { join, phone, startRoom } from "./helpers.ts";
+import { join, phone, startRoom, test } from "./helpers.ts";
 
 const GAME = "Around the Word";
 const heading = (page: Page) =>

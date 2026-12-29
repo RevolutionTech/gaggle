@@ -1,4 +1,28 @@
-import { type Browser, expect, type Page } from "@playwright/test";
+import {
+  type Browser,
+  type BrowserContext,
+  expect,
+  type Page,
+  test as playwrightTest,
+} from "@playwright/test";
+
+const openPhones = new Set<BrowserContext>();
+
+/**
+ * Closes every phone when its test ends. The browser is shared between tests, so phones left
+ * open would add up until CI runs out of memory.
+ */
+export const test = playwrightTest.extend<{ closePhones: undefined }>({
+  closePhones: [
+    // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured argument
+    async ({}, use) => {
+      await use(undefined);
+      await Promise.all([...openPhones].map((context) => context.close()));
+      openPhones.clear();
+    },
+    { auto: true },
+  ],
+});
 
 /** Opens a page as a separate phone, with its own storage. */
 export async function phone(browser: Browser, baseURL?: string): Promise<Page> {
@@ -9,6 +33,7 @@ export async function phone(browser: Browser, baseURL?: string): Promise<Page> {
     extraHTTPHeaders,
     ...(baseURL ? { baseURL } : {}),
   });
+  openPhones.add(context);
   return context.newPage();
 }
 
