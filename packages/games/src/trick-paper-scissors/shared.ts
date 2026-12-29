@@ -5,7 +5,7 @@ export const meta: GameMeta = {
   id: "trick-paper-scissors",
   name: "Trick Paper Scissors",
   description: "Win tricks with rock, paper and scissors, but never the most.",
-  genres: ["Card game", "Trick-taking"],
+  genres: ["Trick-taking"],
   minPlayers: 3,
   maxPlayers: 5,
 };

@@ -185,7 +185,7 @@ test("the home page lists games alphabetically with their genres", async ({ page
     /^Plumped Together.*Party.*Deduction$/,
     /^Skipping Stones.*Abstract.*Puzzle$/,
     /^Surfwords.*Party.*Cooperative.*Word Association$/,
-    /^Trick Paper Scissors.*Card game.*Trick-taking$/,
+    /^Trick Paper Scissors.*Trick-taking$/,
   ]);
 });
 
