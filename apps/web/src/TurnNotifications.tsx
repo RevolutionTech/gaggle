@@ -1,3 +1,4 @@
+import { mayWarnOfSpam } from "./push.ts";
 import type { TurnNotificationControls } from "./useTurnNotifications.ts";
 
 const EXPLANATIONS: Record<TurnNotificationControls["status"], string> = {
@@ -9,7 +10,13 @@ const EXPLANATIONS: Record<TurnNotificationControls["status"], string> = {
   none: "This browser doesn't support them.",
 };
 
-export function TurnNotifications({ status, failed, canChange, change }: TurnNotificationControls) {
+export function TurnNotifications({
+  status,
+  failed,
+  sampleShown,
+  canChange,
+  change,
+}: TurnNotificationControls) {
   const available = status === "on" || status === "off";
   return (
     <section className="flex flex-col gap-1">
@@ -27,6 +34,17 @@ export function TurnNotifications({ status, failed, canChange, change }: TurnNot
         />
       </label>
       <p id="turn-notifications-explanation">{EXPLANATIONS[status]}</p>
+      {status === "on" && sampleShown && (
+        <div role="status" className="mt-2 rounded-xl bg-yellow/40 px-4 py-3">
+          <p className="font-medium">We just sent you a sample notification.</p>
+          {mayWarnOfSpam() && (
+            <p>
+              If Chrome calls it possible spam, tap <strong>Show notification</strong> and then{" "}
+              <strong>Always allow</strong>, or you could miss your turn.
+            </p>
+          )}
+        </div>
+      )}
       {failed && (
         <p role="alert" className="font-medium text-coral-deep">
           That didn't work. Check your connection and try again.

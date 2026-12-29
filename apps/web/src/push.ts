@@ -25,6 +25,18 @@ export async function turnOnPush(): Promise<string | null> {
   return (await Notification.requestPermission()) === "granted" ? subscribe() : null;
 }
 
+/**
+ * Shows what a turn notification looks like, so that any warning from the browser comes up
+ * now and not during a game.
+ */
+export async function showSample(): Promise<void> {
+  const { active } = await navigator.serviceWorker.ready;
+  active?.postMessage("show-sample");
+}
+
+/** Chrome on Android may hide a site's notifications behind a spam warning. */
+export const mayWarnOfSpam = () => /Android.*Chrome\//.test(navigator.userAgent);
+
 export async function turnOffPush(): Promise<void> {
   const registration = await navigator.serviceWorker.getRegistration();
   await (await registration?.pushManager.getSubscription())?.unsubscribe();

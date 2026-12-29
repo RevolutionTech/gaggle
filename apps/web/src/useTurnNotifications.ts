@@ -5,6 +5,7 @@ import {
   currentEndpoint,
   pushSupport,
   rememberRoom,
+  showSample,
   turnOffPush,
   turnOnPush,
 } from "./push.ts";
@@ -13,6 +14,8 @@ export interface TurnNotificationControls {
   status: "on" | "off" | "blocked" | "needs-install" | "none";
   /** The last attempt to change the setting did not work. */
   failed: boolean;
+  /** The player has just turned them on, and been shown a sample. */
+  sampleShown: boolean;
   /** False while a change is under way, or with no connection to tell the server. */
   canChange: boolean;
   change(on: boolean): void;
@@ -29,6 +32,7 @@ export function useTurnNotifications(
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [sampleShown, setSampleShown] = useState(false);
   const support = pushSupport();
 
   // Each room has to be told, and telling it again after reconnecting does no harm.
@@ -64,12 +68,16 @@ export function useTurnNotifications(
   async function change(turnOn: boolean) {
     setBusy(true);
     setFailed(false);
+    setSampleShown(false);
     try {
       const endpoint = turnOn ? await turnOnPush() : null;
       if (!turnOn) await turnOffPush();
       setOn(endpoint !== null);
       send?.({ type: "notify", endpoint });
-      if (endpoint !== null && inRoom) await rememberRoom();
+      if (endpoint === null) return;
+      if (inRoom) await rememberRoom();
+      await showSample();
+      setSampleShown(true);
     } catch {
       setFailed(true);
     } finally {
@@ -80,6 +88,7 @@ export function useTurnNotifications(
   return {
     status: support === "available" ? (on ? "on" : "off") : support,
     failed,
+    sampleShown,
     canChange: online && !busy,
     change,
   };
