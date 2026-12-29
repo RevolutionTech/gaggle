@@ -377,7 +377,6 @@ export const CATEGORIES: readonly string[] = [
   "The last name of an entertainer",
   "Something found in the countryside",
   "Something people obsess over",
-  "Something that could hurt you",
   "Something you'd bring to a picnic",
   "Something that would ruin a picnic",
   "Something a goose would steal",

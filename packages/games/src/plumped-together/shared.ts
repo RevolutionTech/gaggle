@@ -5,7 +5,7 @@ export const meta: GameMeta = {
   id: "plumped-together",
   name: "Plumped Together",
   description: "Bring the object that best fits your category, then match everyone else's.",
-  genres: ["Deduction", "Word Association"],
+  genres: ["Party", "Deduction"],
   minPlayers: 3,
   maxPlayers: 8,
 };
