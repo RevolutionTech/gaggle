@@ -23,6 +23,10 @@ import { SurfwordsHelp } from "./surfwords/help.tsx";
 import { meta as surfwords } from "./surfwords/shared.ts";
 import surfwordsSplash from "./surfwords/splash.svg";
 import { Surfwords } from "./surfwords/ui.tsx";
+import { TieAraHelp } from "./tie-ara/help.tsx";
+import { meta as tieAra } from "./tie-ara/shared.ts";
+import tieAraSplash from "./tie-ara/splash.svg";
+import { TieAra } from "./tie-ara/ui.tsx";
 import { TrickPaperScissorsHelp } from "./trick-paper-scissors/help.tsx";
 import { meta as trickPaperScissors } from "./trick-paper-scissors/shared.ts";
 import trickPaperScissorsSplash from "./trick-paper-scissors/splash.svg";
@@ -41,5 +45,6 @@ export const clientGames: readonly ClientGame[] = [
     TrickPaperScissorsHelp,
   ),
   defineClientGame(northStar, northStarSplash, NorthStar, NorthStarHelp),
+  defineClientGame(tieAra, tieAraSplash, TieAra, TieAraHelp),
   defineClientGame(playground, playgroundSplash, Playground, PlaygroundHelp),
 ];

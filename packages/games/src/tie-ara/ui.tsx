@@ -1,0 +1,503 @@
+import type { PlayerId } from "@gaggle/game-kit";
+import type { GameUiProps } from "@gaggle/game-kit/client";
+import { Button } from "@gaggle/game-kit/ui";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { LotIcon, lotName, tintOf } from "./art.tsx";
+import {
+  type Action,
+  type Attempt,
+  type BidCard,
+  countOf,
+  GLASS_POINTS,
+  LOTS_PER_ROUND,
+  LOWEST_BID,
+  type Lot,
+  MOST_TIARAS,
+  NECKLACES,
+  type Result,
+  RINGS,
+  ROUNDS,
+  SECOND_MOST_TIARAS,
+  type View,
+} from "./shared.ts";
+
+type Props = GameUiProps<View, Action>;
+
+export function TieAra(props: Props) {
+  const { view } = props;
+  const screen = `${view.round}-${view.lotNumber}-${view.phase}-${view.attempts.length}`;
+  useScrollToTop(screen);
+  return (
+    <div className="flex flex-col gap-4">
+      {view.phase !== "over" && (
+        <p className="-mb-2 text-center font-medium">
+          Round {view.round} of {ROUNDS} · Lot {view.lotNumber} of {LOTS_PER_ROUND}
+        </p>
+      )}
+      {/* The key forgets which card was picked for the last lot. */}
+      {view.phase === "bid" ? (
+        <Bidding key={screen} {...props} />
+      ) : view.phase === "over" ? (
+        <Winners {...props} />
+      ) : (
+        <Losing key={screen} {...props} />
+      )}
+      <Collections {...props} />
+    </div>
+  );
+}
+
+/** Shows the headline of each new screen to people who had scrolled down the last one. */
+function useScrollToTop(screen: string) {
+  const shown = useRef(screen);
+  useEffect(() => {
+    if (shown.current === screen) return;
+    shown.current = screen;
+    window.scrollTo(0, 0);
+  }, [screen]);
+}
+
+function Bidding(props: Props) {
+  const { view, you, online, act } = props;
+  const [picked, setPicked] = useState<number | null>(null);
+  const nameOf = nameFinder(props);
+  const { lot } = view;
+  if (!lot) return null;
+  const yours = view.seats.find(({ player }) => player === you);
+  const mayBid = you !== null && view.bidders.includes(you);
+  const deciding = you !== null && view.waiting.includes(you);
+  const chosen = deciding ? picked : view.yourBid;
+  const value = chosen === null ? undefined : yours?.cards[chosen]?.value;
+  const waiting = `Waiting for ${view.waiting.map(nameOf).join(", ")}…`;
+  const isTie = view.attempts.length > 0;
+  const newRound = view.lotNumber === 1 && view.round > 1 && !isTie;
+
+  function title(): string {
+    if (deciding) return isTie ? "You tied! Bid again" : "Place your bid";
+    if (mayBid) return "Your bid is in";
+    if (isTie) return `${joinNames(view.bidders.map(nameOf))} tied`;
+    return you === null ? "Everyone is bidding" : "You have no cards left";
+  }
+
+  return (
+    <>
+      <Intro title={title()}>
+        {!deciding
+          ? waiting
+          : lot.kind === "fake"
+            ? "It's a fake! The lowest bid has to take it."
+            : "The highest bid takes it."}
+      </Intro>
+      <LotPanel
+        lot={lot}
+        next={view.next}
+        owned={yours?.won ?? null}
+        lastInRound={view.lotNumber === LOTS_PER_ROUND}
+      />
+      {isTie && (
+        <History label="Bids so far">
+          <Attempts {...props} attempts={view.attempts} />
+        </History>
+      )}
+      {yours && (
+        <>
+          <BidCards
+            cards={yours.cards}
+            picked={chosen}
+            enabled={deciding}
+            onPick={(card) => setPicked(card === picked ? null : card)}
+          />
+          {deciding ? (
+            <Button
+              disabled={!online || picked === null}
+              onClick={() => picked !== null && act({ type: "bid", card: picked })}
+            >
+              {value === undefined ? "Pick a card" : `Bid ${value}`}
+            </Button>
+          ) : (
+            mayBid && (
+              <Button variant="secondary" disabled={!online} onClick={() => act({ type: "edit" })}>
+                Change my bid
+              </Button>
+            )
+          )}
+        </>
+      )}
+      <Recent {...props} />
+      {newRound && (
+        <p className="text-center">
+          A new round! Everyone has their cards back, and each card that was not used went up by 1.
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Someone took a fake that makes them give something up. */
+function Losing(props: Props) {
+  const { view, you, online, act } = props;
+  const [picked, setPicked] = useState<number | null>(null);
+  const nameOf = nameFinder(props);
+  const { lot, chooser } = view;
+  const yours = view.seats.find(({ player }) => player === you);
+  const isYou = you !== null && chooser === you;
+  const isPiece = view.phase === "piece";
+  const thing = isPiece ? "piece of jewelry" : "bid card";
+  const piece = picked === null ? undefined : yours?.won[picked];
+  const value = picked === null ? undefined : yours?.cards[picked]?.value;
+  const name = nameOf(chooser ?? "");
+
+  return (
+    <>
+      <Intro title={isYou ? `Give up a ${thing}` : `${name} has to give up a ${thing}`}>
+        {isYou
+          ? isPiece
+            ? "You took the stolen goods, so something has to go back."
+            : "You took the counterfeit cash. The card comes back next round."
+          : `Waiting for ${name}…`}
+      </Intro>
+      {lot && (
+        <LotPanel
+          lot={lot}
+          next={view.next}
+          owned={null}
+          lastInRound={view.lotNumber === LOTS_PER_ROUND}
+        />
+      )}
+      {isYou && yours && (
+        <>
+          {isPiece ? (
+            <ul aria-label="Your jewelry" className="grid grid-cols-5 gap-2">
+              {yours.won.map((won, i) =>
+                won.kind === "fake" ? null : (
+                  // The pieces do not change while this is on screen.
+                  // biome-ignore lint/suspicious/noArrayIndexKey: identical pieces have no other key
+                  <li key={i}>
+                    <button
+                      type="button"
+                      aria-label={lotName(won)}
+                      aria-pressed={picked === i}
+                      onClick={() => setPicked(picked === i ? null : i)}
+                      className={`flex w-full justify-center rounded-lg border-2 border-navy p-1.5 ${tintOf(won)} ${
+                        picked === i ? "ring-4 ring-navy" : ""
+                      }`}
+                    >
+                      <LotIcon lot={won} className="size-10" />
+                    </button>
+                  </li>
+                ),
+              )}
+            </ul>
+          ) : (
+            <BidCards
+              cards={yours.cards}
+              picked={picked}
+              enabled
+              onPick={(card) => setPicked(card === picked ? null : card)}
+            />
+          )}
+          <Button
+            variant="danger"
+            disabled={!online || picked === null}
+            onClick={() => picked !== null && act({ type: "lose", index: picked })}
+          >
+            {picked === null
+              ? `Pick a ${thing}`
+              : isPiece
+                ? `Give up ${piece ? inSentence(piece) : ""}`
+                : `Lose the ${value}`}
+          </Button>
+        </>
+      )}
+      <Recent {...props} />
+    </>
+  );
+}
+
+function LotPanel({
+  lot,
+  next,
+  owned,
+  lastInRound,
+}: {
+  lot: Lot;
+  next: Lot | null;
+  /** Null for someone who is only watching. */
+  owned: readonly Lot[] | null;
+  lastInRound: boolean;
+}) {
+  return (
+    <div className="flex items-stretch gap-2">
+      <section
+        aria-label="Up for auction"
+        className={`flex min-w-0 flex-1 items-center gap-3 rounded-2xl border-2 border-navy p-3 ${tintOf(lot)} ${
+          lot.kind === "fake" ? "border-dashed" : ""
+        }`}
+      >
+        <LotIcon lot={lot} className="size-16 shrink-0" />
+        <div className="min-w-0">
+          <h3 className="font-extrabold text-xl leading-tight">
+            {lot.kind === "fake" && <span className="block text-sm">Fake!</span>}
+            {lotName(lot)}
+          </h3>
+          <p className="text-sm">{worth(lot, owned)}</p>
+        </div>
+      </section>
+      <section
+        aria-label="Next up"
+        className="flex w-24 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-navy p-1.5 text-center text-sm"
+      >
+        <h3 className="font-bold">{next && lastInRound ? "Next round" : "Next up"}</h3>
+        {next ? (
+          <>
+            <LotIcon lot={next} className="size-9" />
+            <span className="leading-tight">
+              {next.kind === "fake" && "Fake: "}
+              {next.kind === "brooch" ? "Brooch" : lotName(next)}
+              {next.kind === "brooch" && <span className="sr-only"> worth {next.points}</span>}
+            </span>
+          </>
+        ) : (
+          <span>This is the last lot</span>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** What taking a lot would mean, in terms of what the player already has. */
+function worth(lot: Lot, owned: readonly Lot[] | null): string {
+  switch (lot.kind) {
+    case "brooch":
+      return "Worth the points on it.";
+    case "ring":
+    case "necklace": {
+      const totals = lot.kind === "ring" ? RINGS : NECKLACES;
+      if (owned === null) return `Worth more the more you have: ${totals.slice(1).join(", ")}.`;
+      const count = countOf(owned, lot.kind);
+      const gain = (totals[count + 1] ?? 0) - (totals[count] ?? 0);
+      return `You have ${count}. One more is worth ${pointsText(gain)}.`;
+    }
+    case "tiara": {
+      const prize = `Most tiaras: ${MOST_TIARAS} points. Second: ${SECOND_MOST_TIARAS}.`;
+      return owned === null ? prize : `You have ${countOf(owned, "tiara")}. ${prize}`;
+    }
+    case "fake":
+      return {
+        glass: `Worth ${GLASS_POINTS} points.`,
+        stolen: "Give up a piece of jewelry you have won.",
+        counterfeit: "Lose a bid card for the rest of the round.",
+      }[lot.fake];
+  }
+}
+
+/** Sorted by value, as ties and upgrades can change the order. */
+const sorted = (cards: readonly BidCard[]) =>
+  cards.map((card, index) => ({ ...card, index })).toSorted((a, b) => a.value - b.value);
+
+function BidCards({
+  cards,
+  picked,
+  enabled,
+  onPick,
+}: {
+  cards: readonly BidCard[];
+  picked: number | null;
+  enabled: boolean;
+  onPick(index: number): void;
+}) {
+  return (
+    <ul aria-label="Your bid cards" className="grid grid-cols-5 gap-2">
+      {sorted(cards).map(({ value, spent, index }) => (
+        <li key={index}>
+          <button
+            type="button"
+            aria-label={spent ? `${value}, used` : `${value}`}
+            aria-pressed={picked === index}
+            disabled={!enabled || spent}
+            onClick={() => onPick(index)}
+            className={`flex h-16 w-full flex-col items-center justify-center rounded-lg border-2 border-navy font-extrabold text-2xl leading-tight transition motion-reduce:transition-none ${
+              spent ? "border-dashed bg-white opacity-50" : "bg-yellow/50"
+            } ${picked === index ? "-translate-y-1 ring-4 ring-navy" : ""}`}
+          >
+            {value}
+            {spent && <span className="font-medium text-xs">Used</span>}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function History({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section
+      aria-label={label}
+      className="flex flex-col gap-2 rounded-xl border-2 border-navy px-3 py-2 text-sm"
+    >
+      {children}
+    </section>
+  );
+}
+
+/** How the last lot went. */
+function Recent(props: Props) {
+  const { view } = props;
+  // During a choice, the lot being resolved is already in the list.
+  if (view.recent.length === 0) return null;
+  return (
+    <History label="Last result">
+      {view.recent.map((result, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: results have no other key and never move
+        <div key={i} className="flex items-center gap-3">
+          <LotIcon lot={result.lot} className="size-10 shrink-0" />
+          <div className="min-w-0">
+            <p className="font-bold text-base">{outcome(props, result)}</p>
+            <Attempts {...props} attempts={result.attempts} />
+          </div>
+        </div>
+      ))}
+    </History>
+  );
+}
+
+function outcome(props: Props, { lot, taker, lost }: Result): string {
+  const nameOf = nameFinder(props);
+  if (taker === null) return `Nobody could bid, so nobody got ${inSentence(lot)}.`;
+  const who = taker === props.you ? "You" : nameOf(taker);
+  const took = `${who} ${lot.kind === "fake" ? "got stuck with" : "won"} ${inSentence(lot)}`;
+  if (lost === null) return `${took}.`;
+  return "piece" in lost
+    ? `${took} and gave up ${inSentence(lost.piece)}.`
+    : `${took} and lost a ${lost.card} for the round.`;
+}
+
+function Attempts({ attempts, ...props }: Props & { attempts: readonly Attempt[] }) {
+  const nameOf = nameFinder(props);
+  return attempts.map(({ bids, tied }, i) => {
+    const value = bids.find(({ player }) => tied.includes(player))?.value ?? 0;
+    return (
+      // biome-ignore lint/suspicious/noArrayIndexKey: attempts have no other key and never move
+      <p key={i}>
+        {bids
+          .toSorted((a, b) => b.value - a.value)
+          .map((bid) => `${nameOf(bid.player)} ${bid.value}`)
+          .join(", ")}
+        .
+        {tied.length > 0 &&
+          ` ${joinNames(tied.map(nameOf))} tied${
+            value > LOWEST_BID ? `, so their ${value}s became ${value - 1}s` : ""
+          }.`}
+      </p>
+    );
+  });
+}
+
+function Winners(props: Props) {
+  const { view, you } = props;
+  const nameOf = nameFinder(props);
+  if (view.cutShort) {
+    return <Intro title="Game over">Too many players left to finish this one.</Intro>;
+  }
+  const best = Math.max(...view.seats.map(({ points }) => points));
+  const winners = view.seats.filter(({ points }) => points === best);
+  const names = winners.map(({ player }) => nameOf(player));
+  return (
+    <>
+      <Intro
+        title={
+          winners.length > 1
+            ? `${joinNames(names)} share the win!`
+            : winners[0]?.player === you
+              ? "You win!"
+              : `${names[0]} wins!`
+        }
+      >
+        with {pointsText(best)}
+      </Intro>
+      <Recent {...props} />
+    </>
+  );
+}
+
+const KIND_ORDER: readonly Lot["kind"][] = ["ring", "necklace", "tiara", "brooch", "fake"];
+
+/** Everything here is public, so that players can guess what others will bid. */
+function Collections(props: Props) {
+  const { view, you } = props;
+  const nameOf = nameFinder(props);
+  const over = view.phase === "over";
+  const seats = over ? view.seats.toSorted((a, b) => b.points - a.points) : view.seats;
+  return (
+    <section className="flex flex-col gap-1">
+      <h3 className="font-bold text-xl">Collections</h3>
+      <ol aria-label="Collections" className="flex flex-col">
+        {seats.map(({ player, points, cards, won }) => (
+          <li
+            key={player}
+            className="flex flex-col gap-1 border-navy/20 border-b-2 py-2 last:border-b-0"
+          >
+            <span className="flex justify-between gap-3">
+              <span className="min-w-0 font-medium">
+                {nameOf(player)}
+                {player === you && " (you)"}
+              </span>
+              <span className="shrink-0 font-bold">{pointsText(points)}</span>
+            </span>
+            {!over && (
+              <span className="flex flex-wrap items-center gap-1 text-sm">
+                <span className="mr-1">Bids:</span>
+                {sorted(cards).map(({ value, spent, index }) => (
+                  <span
+                    key={index}
+                    className={`min-w-7 rounded border-2 border-navy px-1 text-center font-bold ${
+                      spent ? "border-dashed line-through opacity-50" : "bg-yellow/50"
+                    }`}
+                  >
+                    {value}
+                    {spent && <span className="sr-only"> used</span>}
+                  </span>
+                ))}
+              </span>
+            )}
+            {won.length === 0 ? (
+              <span className="text-sm">No jewelry yet</span>
+            ) : (
+              <span className="flex flex-wrap gap-1">
+                {won
+                  .toSorted((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind))
+                  .map((lot, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: identical pieces have no other key
+                    <span key={i} className="flex">
+                      <LotIcon lot={lot} className="size-7" />
+                      <span className="sr-only">{lotName(lot)}</span>
+                    </span>
+                  ))}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Intro({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div aria-live="polite" className="flex flex-col gap-1 text-center">
+      <h2 className="text-balance font-extrabold text-2xl">{title}</h2>
+      <p>{children}</p>
+    </div>
+  );
+}
+
+const inSentence = (lot: Lot) =>
+  `${lot.kind === "fake" ? "the" : "a"} ${lotName(lot).toLowerCase()}`;
+
+const joinNames = (names: readonly string[]) =>
+  names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+
+const pointsText = (points: number) => `${points} ${Math.abs(points) === 1 ? "point" : "points"}`;
+
+const nameFinder = (props: Props) => (id: PlayerId) =>
+  props.players.find((p) => p.id === id)?.name ?? "Someone";

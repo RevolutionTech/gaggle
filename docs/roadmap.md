@@ -36,6 +36,10 @@
 12. **North Star** (code complete, needs testing on real phones): a cooperative word game.
     A silent Guide places adjectives and guesses on two spectrums to lead everyone to a word.
     _Done when a group finishes a game on their own phones and wants another._
+13. **Tie-ara** (code complete, needs testing on real phones): a competitive auction game.
+    Players bid in secret for jewelry, one lot at a time. Tied cards lose value, and unused
+    ones gain it.
+    _Done when a group finishes a game on their own phones and wants another._
 
 ## Not planned
 
