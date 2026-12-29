@@ -184,7 +184,7 @@ test("the home page lists games alphabetically with their genres", async ({ page
     /^Around the Word.*Spelling.*Puzzle$/,
     /^Plumped Together.*Party.*Deduction$/,
     /^Skipping Stones.*Abstract.*Puzzle$/,
-    /^Surfwords.*Cooperative.*Word Association$/,
+    /^Surfwords.*Party.*Cooperative.*Word Association$/,
   ]);
 });
 
