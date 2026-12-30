@@ -30,20 +30,6 @@ export const credits: readonly Credit[] = [
     license: "MIT",
   },
   {
-    art: "Temple",
-    author: "Vectors Market",
-    source: "The Noun Project",
-    url: "https://thenounproject.com/icon/capitol-building-281314/",
-    license: "CC BY 3.0",
-  },
-  {
-    art: "Mountain",
-    author: "Chris Evans",
-    source: "The Noun Project",
-    url: "https://thenounproject.com/icon/mountain-31123/",
-    license: "CC BY 3.0",
-  },
-  {
     art: "Passport",
     author: "Wilson Joseph",
     source: "The Noun Project",
@@ -51,10 +37,17 @@ export const credits: readonly Credit[] = [
     license: "CC BY 3.0",
   },
   {
-    art: "Lock",
-    author: "rekongsatun82",
-    source: "The Noun Project",
-    url: "https://thenounproject.com/icon/padlock-3128980/",
-    license: "CC BY 3.0",
+    art: "Temple and lock",
+    author: "Boxicons",
+    source: "Boxicons",
+    url: "https://boxicons.com",
+    license: "MIT",
+  },
+  {
+    art: "Mountain",
+    author: "MingCute Design",
+    source: "MingCute",
+    url: "https://github.com/Richard9394/MingCute",
+    license: "Apache 2.0",
   },
 ];
