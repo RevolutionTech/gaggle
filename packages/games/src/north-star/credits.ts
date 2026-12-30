@@ -22,4 +22,11 @@ export const credits: readonly Credit[] = [
     url: "https://thenounproject.com/icon/comet-288032/",
     license: "CC BY 3.0",
   },
+  {
+    art: "Satellite",
+    author: "Hugeicons",
+    source: "Hugeicons",
+    url: "https://hugeicons.com",
+    license: "MIT",
+  },
 ];

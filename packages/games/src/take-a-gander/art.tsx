@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import coconut from "./coconut.svg";
+import pineapple from "./pineapple.svg";
 import type { Fruit } from "./shared.ts";
 
 export const FRUIT_NAMES: Record<Fruit, string> = {
@@ -16,6 +18,8 @@ const TINTS: Record<Fruit, string> = {
 };
 
 export function FruitIcon({ fruit, className = "" }: { fruit: Fruit; className?: string }) {
+  if (fruit === "pineapple") return <img src={pineapple} alt="" className={className} />;
+  if (fruit === "coconut") return <img src={coconut} alt="" className={className} />;
   return (
     <svg
       viewBox="0 0 48 48"
@@ -37,23 +41,6 @@ export function FruitIcon({ fruit, className = "" }: { fruit: Fruit; className?:
             opacity=".8"
           />
           <path d="M29 11C28 5 19 2 12 5C15 12 22 14 29 11Z" fill="#7cc576" />
-        </>
-      )}
-      {fruit === "pineapple" && (
-        <>
-          <path
-            d="M24 18C20 15 13 14 9 9C14 8 17 9 19 10C18 6 21 3 24 1C27 3 30 6 29 10C31 9 34 8 39 9C35 14 28 15 24 18Z"
-            fill="#7cc576"
-          />
-          <ellipse cx="24" cy="31" rx="12" ry="15" fill="var(--color-yellow)" />
-          <path d="M14 25L30 43M20 18L35 34M34 25L18 43M28 18L13 34" strokeWidth="2" />
-        </>
-      )}
-      {fruit === "coconut" && (
-        <>
-          <circle cx="24" cy="25" r="20" fill="#8a5a3b" />
-          <ellipse cx="24" cy="21" rx="15" ry="12" fill="#ffffff" />
-          <ellipse cx="24" cy="22" rx="8" ry="6" fill="#dff1f4" strokeWidth="2" />
         </>
       )}
       {fruit === "dragonfruit" && (

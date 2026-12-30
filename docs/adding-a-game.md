@@ -98,17 +98,24 @@ receive this file, so keep secrets out of it. A game that everyone knows can lea
 
 ## 5. Find the art
 
-**Strongly prefer illustrations made by people**, from sources such as
-[The Noun Project](https://thenounproject.com), [Game-icons.net](https://game-icons.net),
-[Lucide](https://lucide.dev), [Tabler](https://tabler.io/icons) and
-[Phosphor](https://phosphoricons.com). This covers icons, pieces, cards and the splash image.
+**Strongly prefer illustrations made by people.** This covers icons, pieces, cards and the
+splash image. Look in this order:
+
+1. **Free, open sets**, such as [Lucide](https://lucide.dev),
+   [Tabler](https://tabler.io/icons), [Phosphor](https://phosphoricons.com),
+   [Hugeicons](https://hugeicons.com), [Game-icons.net](https://game-icons.net),
+   [Twemoji](https://github.com/jdecked/twemoji) and
+   [Noto Emoji](https://github.com/googlefonts/noto-emoji). They need no account and have no
+   download limit. [Iconify](https://icon-sets.iconify.design) searches most of them at once.
+2. **[The Noun Project](https://thenounproject.com)**, only when no open set has something that
+   fits. Its files must be downloaded by hand, a few a day.
 
 **AI-generated art needs explicit approval first.** That includes SVG paths that an AI agent
 writes itself. An agent that cannot find something suitable must say what it looked for and
 ask, not draw it. Plain shapes such as circles, lines and rounded boxes are fine.
 
 - **Check the licence** of each piece. It must allow changes and commercial use, as CC BY,
-  MIT and ISC do. Avoid NonCommercial (NC) and NoDerivatives (ND).
+  MIT, ISC and Apache 2.0 do. Avoid NonCommercial (NC), NoDerivatives (ND) and ShareAlike (SA).
 - **Credit it.** List it in the game's `credits.ts`, and pass that to `defineClientGame`. The
   page at `/credits` then shows it. Add a new licence to `packages/game-kit/src/credits.ts`,
   and its text to `apps/web/public/licenses.txt` if it must be included in copies.
