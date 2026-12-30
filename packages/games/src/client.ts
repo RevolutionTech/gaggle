@@ -1,8 +1,10 @@
 import { type ClientGame, defineClientGame } from "@gaggle/game-kit/client";
+import { credits as aroundTheWordCredits } from "./around-the-word/credits.ts";
 import { AroundTheWordHelp } from "./around-the-word/help.tsx";
 import { meta as aroundTheWord } from "./around-the-word/shared.ts";
 import aroundTheWordSplash from "./around-the-word/splash.svg";
 import { AroundTheWord } from "./around-the-word/ui.tsx";
+import { credits as northStarCredits } from "./north-star/credits.ts";
 import { NorthStarHelp } from "./north-star/help.tsx";
 import { meta as northStar } from "./north-star/shared.ts";
 import northStarSplash from "./north-star/splash.svg";
@@ -31,6 +33,7 @@ import { TieAraHelp } from "./tie-ara/help.tsx";
 import { meta as tieAra } from "./tie-ara/shared.ts";
 import tieAraSplash from "./tie-ara/splash.svg";
 import { TieAra } from "./tie-ara/ui.tsx";
+import { credits as trickPaperScissorsCredits } from "./trick-paper-scissors/credits.ts";
 import { TrickPaperScissorsHelp } from "./trick-paper-scissors/help.tsx";
 import { meta as trickPaperScissors } from "./trick-paper-scissors/shared.ts";
 import trickPaperScissorsSplash from "./trick-paper-scissors/splash.svg";
@@ -40,15 +43,22 @@ import { TrickPaperScissors } from "./trick-paper-scissors/ui.tsx";
 export const clientGames: readonly ClientGame[] = [
   defineClientGame(surfwords, surfwordsSplash, Surfwords, SurfwordsHelp),
   defineClientGame(skippingStones, skippingStonesSplash, SkippingStones, SkippingStonesHelp),
-  defineClientGame(aroundTheWord, aroundTheWordSplash, AroundTheWord, AroundTheWordHelp),
+  defineClientGame(
+    aroundTheWord,
+    aroundTheWordSplash,
+    AroundTheWord,
+    AroundTheWordHelp,
+    aroundTheWordCredits,
+  ),
   defineClientGame(plumpedTogether, plumpedTogetherSplash, PlumpedTogether, PlumpedTogetherHelp),
   defineClientGame(
     trickPaperScissors,
     trickPaperScissorsSplash,
     TrickPaperScissors,
     TrickPaperScissorsHelp,
+    trickPaperScissorsCredits,
   ),
-  defineClientGame(northStar, northStarSplash, NorthStar, NorthStarHelp),
+  defineClientGame(northStar, northStarSplash, NorthStar, NorthStarHelp, northStarCredits),
   defineClientGame(tieAra, tieAraSplash, TieAra, TieAraHelp),
   defineClientGame(takeAGander, takeAGanderSplash, TakeAGander, TakeAGanderHelp),
   defineClientGame(playground, playgroundSplash, Playground, PlaygroundHelp),

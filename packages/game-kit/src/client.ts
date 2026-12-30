@@ -1,5 +1,8 @@
 import type { ComponentType } from "react";
+import type { Credit } from "./credits.ts";
 import type { GameMeta, PlayerId } from "./game.ts";
+
+export { type Credit, LICENSES } from "./credits.ts";
 
 /** Quick updates that players send each other outside the game's state. */
 export interface Stream {
@@ -34,6 +37,8 @@ export interface ClientGame {
    * page, the buttons that open it and the title. Null if everyone knows the game.
    */
   readonly Help: ComponentType | null;
+  /** Everyone whose art the game uses, for the credits page. */
+  readonly credits: readonly Credit[];
 }
 
 export function defineClientGame<View, Action>(
@@ -41,7 +46,14 @@ export function defineClientGame<View, Action>(
   splash: string,
   Ui: ComponentType<GameUiProps<View, Action>>,
   Help: ComponentType | null = null,
+  credits: readonly Credit[] = [],
 ): ClientGame {
   // Safe because the server only sends this component views made by the matching game.
-  return { meta, splash, Ui: Ui as ComponentType<GameUiProps<unknown, unknown>>, Help };
+  return {
+    meta,
+    splash,
+    Ui: Ui as ComponentType<GameUiProps<unknown, unknown>>,
+    Help,
+    credits,
+  };
 }

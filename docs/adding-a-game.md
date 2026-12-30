@@ -16,6 +16,7 @@ In `packages/games/src/<your-game>/`:
 | `ui.tsx`        | Phones  | The component                                             |
 | `help.tsx`      | Phones  | How to play. Leave it out if everyone knows the game      |
 | `splash.svg`    | Phones  | The picture on the game's button and in the lobby         |
+| `credits.ts`    | Phones  | Who made the art. Leave it out if nobody needs credit     |
 | `logic.test.ts` | Tests   | Tests of the rules                                        |
 
 Put word lists, answers and anything else secret in `logic.ts` or files only it imports.
@@ -95,7 +96,31 @@ the game, so nobody loses their place.
 Import numbers such as round counts from `shared.ts` instead of repeating them. Phones
 receive this file, so keep secrets out of it. A game that everyone knows can leave help out.
 
-## 5. Draw the splash image
+## 5. Find the art
+
+**Strongly prefer illustrations made by people**, from sources such as
+[The Noun Project](https://thenounproject.com), [Game-icons.net](https://game-icons.net),
+[Lucide](https://lucide.dev), [Tabler](https://tabler.io/icons) and
+[Phosphor](https://phosphoricons.com). This covers icons, pieces, cards and the splash image.
+
+**AI-generated art needs explicit approval first.** That includes SVG paths that an AI agent
+writes itself. An agent that cannot find something suitable must say what it looked for and
+ask, not draw it. Plain shapes such as circles, lines and rounded boxes are fine.
+
+- **Check the licence** of each piece. It must allow changes and commercial use, as CC BY,
+  MIT and ISC do. Avoid NonCommercial (NC) and NoDerivatives (ND).
+- **Credit it.** List it in the game's `credits.ts`, and pass that to `defineClientGame`. The
+  page at `/credits` then shows it. Add a new licence to `packages/game-kit/src/credits.ts`,
+  and its text to `apps/web/public/licenses.txt` if it must be included in copies.
+- **Download Noun Project icons by hand**, from an account. Its terms ban automated
+  collection, so an agent should suggest icons with links and ask for the files. Its previews
+  are not for use in the app.
+- **Make it match:** recolour it with our palette and thick navy outlines. Check that it is
+  clear at its smallest size, and that pieces can be told apart without colour.
+
+## 6. Make the splash image
+
+The rules for art above apply here too.
 
 Make it twice as wide as it is tall, such as 800 × 400. SVG is best, and WebP works too
 once `packages/games/src/assets.d.ts` declares it. Match the logo: flat colours, thick
@@ -103,12 +128,12 @@ navy outlines, and geese where they fit. Give it a coloured background so that i
 out from the white page. The game's name covers the bottom quarter, so keep that part
 simple.
 
-## 6. Register it
+## 7. Register it
 
-Add the rules to `packages/games/src/server.ts`, and the splash image, component and help to
-`packages/games/src/client.ts`. A test fails if the two lists differ.
+Add the rules to `packages/games/src/server.ts`, and the splash image, component, help and
+credits to `packages/games/src/client.ts`. A test fails if the two lists differ.
 
-## 7. Test it
+## 8. Test it
 
 - **Rules:** start a match with `testEnv` from `@gaggle/game-kit/testing` and play through `match.act`. Cover every
   ending, moves out of turn, invalid actions and a player leaving.

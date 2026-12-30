@@ -49,6 +49,8 @@ Follow `docs/adding-a-game.md`. In short:
 - State leaves the server only through `view`, and `stream` reaches everyone. A game with secrets needs a test that
   changing one player's secret changes nobody else's view.
 - Nothing the web app imports may import a game's `logic.ts`. The web build enforces it.
+- Strongly prefer illustrations from sources such as The Noun Project, and credit them in the
+  game's `credits.ts`. AI-generated art, including SVG you write yourself, needs explicit approval.
 - Keep game-specific code out of `apps/server` and `apps/web`.
 
 ## Style
