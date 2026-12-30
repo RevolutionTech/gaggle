@@ -11,13 +11,8 @@ listed as Creative Commons (CC BY 3.0).
 
 | Game                 | Icon             | Creator and page                                                           |
 | -------------------- | ---------------- | -------------------------------------------------------------------------- |
-| Around the Word      | Temple           | [Vectors Market](https://thenounproject.com/icon/capitol-building-281314/) |
-| Around the Word      | Mountain         | [Chris Evans](https://thenounproject.com/icon/mountain-31123/)             |
-| Around the Word      | Passport         | [Wilson Joseph](https://thenounproject.com/icon/passport-4852071/)         |
-| Around the Word      | Lock             | [rekongsatun82](https://thenounproject.com/icon/padlock-3128980/)          |
-| North Star           | Comet            | [lastspark](https://thenounproject.com/icon/comet-288032/)                 |
 | North Star           | Satellite        | [Nowoes Agency](https://thenounproject.com/icon/satellite-5665649/)        |
-| North Star           | Black hole       | [Keenan Kugy](https://thenounproject.com/icon/black-hole-8408991/)         |
+| North Star           | Black hole       | [Simon Martin](https://thenounproject.com/icon/black-hole-110006/)         |
 | Plumped Together     | Basket           | [Arthur Shlain](https://thenounproject.com/icon/wicker-basket-3001408/)    |
 | Plumped Together     | Ant              | [Raúl Inc](https://thenounproject.com/icon/ant-727999/)                    |
 | Skipping Stones      | Frog             | [recuerdo](https://thenounproject.com/icon/frog-8517399/)                  |
