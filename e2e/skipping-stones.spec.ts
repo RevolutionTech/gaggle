@@ -1,5 +1,6 @@
 import { type Browser, expect, type Page } from "@playwright/test";
 import {
+  arrows,
   headline,
   inTurnOrder,
   join,
@@ -87,7 +88,51 @@ test("each move is replayed, and a stone can be put back", async ({ browser }) =
   await skipStone(first);
   await expect(headline(second)).toHaveText(/^(Ann|Bob) skips a stone$/);
   await expect(headline(second)).toHaveText("Your turn");
-  await expect(second.getByText(/^(Ann|Bob) collected .* Tap one of your stones\.$/)).toBeVisible();
+  await expect(second.getByText(/^(Ann|Bob) collected .* Tap /)).toBeVisible();
+});
+
+test("a player can shift the pond, undo it, and shift it again", async ({ browser }) => {
+  test.slow();
+  const [ann, bob] = await room(browser, "Bob");
+  for (const page of [ann, bob]) await page.emulateMedia({ reducedMotion: "reduce" });
+  await ann.getByRole("button", { name: START }).click();
+  let [mover, other] = await inTurnOrder(ann, bob);
+  await expect(arrows(mover)).toHaveCount(0);
+
+  // There is nowhere to shift to until someone has collected a card.
+  const random = (options: number) => Math.floor(Math.random() * options);
+  while ((await arrows(mover).count()) === 0) {
+    await skipStone(mover, random);
+    [mover, other] = [other, mover];
+    await expect(headline(mover)).toHaveText("Your turn");
+  }
+  await expect(arrows(other)).toHaveCount(0);
+
+  const names = (page: Page) =>
+    cards(page).evaluateAll((all) => all.map((card) => card.getAttribute("aria-label")));
+  const before = await names(mover);
+  const theirs = await names(other);
+  await arrows(mover).first().click();
+  expect(await names(mover)).not.toEqual(before);
+  await expect(arrows(mover)).toHaveCount(0);
+  await mover.getByRole("button", { name: "Undo shift" }).click();
+  expect(await names(mover)).toEqual(before);
+
+  // Others see a shift only once the turn is taken, and then it is replayed.
+  await other.emulateMedia({ reducedMotion: "no-preference" });
+  await arrows(mover).first().click();
+  expect(await names(other)).toEqual(theirs);
+  await mover
+    .getByRole("button", { name: /your (smooth|ripple) stone$/, disabled: false })
+    .first()
+    .click();
+  await mover
+    .getByRole("button", { name: /^Row .* underneath$/, disabled: false })
+    .first()
+    .click();
+  await expect(headline(other)).toHaveText(/ shifts the pond$/);
+  await expect(headline(other)).toHaveText(/ skips a stone$/);
+  await expect(headline(other)).toHaveText(/Your turn|win|draw/);
 });
 
 test("a player who drops off returns to the same game", async ({ browser }) => {

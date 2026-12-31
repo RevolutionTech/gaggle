@@ -107,3 +107,18 @@ export function StoneFace({
     </svg>
   );
 }
+
+/** Points up. */
+export function ArrowIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
+      <path
+        d="M12 3L20 12H15V20H9V12H4Z"
+        fill="#ffc152"
+        stroke="#18304a"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

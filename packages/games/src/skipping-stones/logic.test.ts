@@ -5,22 +5,25 @@ import { type State, skippingStones } from "./logic.ts";
 import {
   type Card,
   COLUMNS,
-  destinations,
   neighbours,
   type Seat,
+  type Shift,
   type Stone,
   scoreOf,
+  shiftPond,
+  shiftsOf,
   showing,
   type Thing,
+  turnsOf,
   type View,
 } from "./shared.ts";
 
 let match: Match;
 
 const look = (m = match) => m.view("a spectator") as View;
-const play = (stone: number, card: number, m = match) => {
+const play = (stone: number, card: number, m = match, shift: Shift | null = null) => {
   const { players, moves } = look(m);
-  return m.act(players[moves % 2] as string, m.phaseKey, { stone, card });
+  return m.act(players[moves % 2] as string, m.phaseKey, { shift, stone, card });
 };
 
 const LETTERS: Record<string, Thing> = {
@@ -60,19 +63,18 @@ function start(cards: Card[], stones: Stone[], seed = 1, changes: Partial<State>
   return skippingStones.restore({ playing: ["ann", "bob"], state }, testEnv(seed));
 }
 
-/** Where each card is, by id. */
-const cells = (m: Match) =>
-  Object.fromEntries(look(m).pond.cards.map((card) => [card.id, card.cell]));
-
-/** Plays random moves until the game ends. */
+/** Plays random turns until the game ends, checking the pond before each one. */
 function finish(m: Match, seed: number) {
   const { random } = testEnv(seed);
   while (!m.isOver) {
-    const { pond, turn } = look(m);
-    const moves = pond.stones.flatMap((s, i) =>
-      s.seat === turn ? destinations(pond, s).map((card) => [i, card.id] as const) : [],
-    );
-    expect(play(...random.pick(moves), m)).toBe(true);
+    const { pond, collected, turn } = look(m);
+    expect(new Set(pond.cards.map((card) => card.cell)).size).toBe(pond.cards.length);
+    expect(pond.cards.length + collected.flat().length).toBe(20);
+    const { shift, stone, card } = random.pick(turnsOf(pond, turn as Seat));
+    expect(play(stone, card, m, shift)).toBe(true);
+    const { last } = look(m);
+    const landing = last?.flipped.cards.find((c) => c.id === card) as Card;
+    for (const { thing } of last?.collected ?? []) expect(thing).toBe(showing(landing));
   }
 }
 
@@ -100,40 +102,40 @@ test("either player can go first", () => {
   expect(new Set([1, 2, 3, 4, 5, 6, 7, 8].map(first))).toEqual(new Set(["ann", "bob"]));
 });
 
-test("a stone that lands smooth side up turns nothing over", () => {
+test("a stone that was smooth turns over alone", () => {
   match = start(plain(), corners);
-  expect(play(1, 13)).toBe(true);
+  expect(play(0, 11)).toBe(true);
   expect(look().pond).toEqual({
     cards: plain(),
-    stones: corners.with(1, stone(0, 13, false)),
+    stones: corners.with(0, stone(0, 11, true)),
   });
-  expect(look()).toMatchObject({ turn: 1, last: { rippled: null, collected: [], drift: null } });
+  expect(look()).toMatchObject({ turn: 1, last: { shifted: null, collected: [] } });
+  // It keeps its side while it moves.
+  expect(look().last?.moved.stones[0]).toEqual(stone(0, 11, false));
 });
 
-test("a ripple turns over the cards around it, but only the stone where there is one", () => {
+test("a stone that was on its ripple side turns over with everything beside it", () => {
   // The stone at 11 is above the landing place, and its card must stay as it is.
-  match = start(plain(), [
-    stone(0, 17, false),
-    stone(0, 19, true),
-    stone(1, 11, false),
-    corners[3] as Stone,
-  ]);
+  const others = [stone(0, 19, true), stone(1, 11, false), stone(1, 1, true)];
+  match = start(plain(), [stone(0, 17, true), ...others]);
   expect(play(0, 16)).toBe(true);
-  const { pond } = look();
+  const { pond, last } = look();
   expect(pond.cards.filter((card) => card.up === 1).map((card) => card.id)).toEqual([15, 17]);
   expect(pond.stones).toEqual([
-    stone(0, 16, true),
+    stone(0, 16, false),
     stone(0, 19, true),
     stone(1, 11, true),
-    corners[3],
+    stone(1, 1, true),
   ]);
+  expect(last?.moved.cards).toEqual(plain());
+  expect(last?.moved.stones[0]).toEqual(stone(0, 16, true));
 });
 
-test("collects matches only after the ripple, and never from under a stone", () => {
+test("collects matches only after the flip, never from under a stone, and leaves gaps", () => {
   // Landing on 12, a frog. 7 becomes a frog, 11 stops being one, and 13 has a stone on it.
   const cards = draw("PS PS PS PS PS", "PS PS LF PS PS", "PS FL FP FL PS", "PS PS PS PS PS");
   match = start(cards, [
-    stone(0, 17, false),
+    stone(0, 17, true),
     stone(0, 19, true),
     stone(1, 13, false),
     stone(1, 0, true),
@@ -142,53 +144,72 @@ test("collects matches only after the ripple, and never from under a stone", () 
   const { collected, last, pond } = look();
   expect(collected).toEqual([[{ id: 7, thing: "frog" }], []]);
   expect(last?.moved.cards).toHaveLength(20);
-  expect(last?.rippled?.cards).toHaveLength(20);
-  expect(pond.cards).toHaveLength(19);
+  expect(last?.flipped.cards).toHaveLength(20);
+  expect(pond.cards.map((card) => card.cell)).toEqual(
+    [...Array(20).keys()].filter((cell) => cell !== 7),
+  );
 });
 
-test("the pond closes up in every direction, carrying stones along", () => {
-  const cards = draw("PS PS PS PS PS", "PS PS PS PS PS", "PS PS FS FS PS", "PS PS PS PS PS");
-  const stones = [stone(0, 17, true), stone(0, 11, true), stone(1, 14, false), stone(1, 3, true)];
-  const seen = new Set<string>();
-  for (let seed = 0; seed < 30; seed++) {
-    const m = start(cards, stones, seed);
-    expect(play(0, 12, m)).toBe(true);
-    const drift = look(m).last?.drift as string;
-    seen.add(drift);
-    const moved = {
-      up: { 18: 13 },
-      down: { 8: 13, 3: 8 },
-      left: { 14: 13 },
-      right: { 12: 13, 11: 12, 10: 11 },
-    }[drift];
-    const before = Object.fromEntries(
-      cards.filter((card) => card.id !== 13).map((card) => [card.id, card.cell]),
-    );
-    expect(cells(m)).toEqual({ ...before, ...moved });
-    expect(look(m).pond.stones[0]?.card).toBe(12);
-  }
-  expect(seen).toEqual(new Set(["up", "down", "left", "right"]));
-});
-
-test("closes the gap when a whole row or column goes", () => {
-  const cards = draw(".. .. .. .. ..", "PS PS PS PS PS", "FS .. .. .. ..", "FS LS WS .. ..");
-  const stones = [stone(0, 16, true), stone(0, 17, true), stone(1, 5, true), stone(1, 9, true)];
-  for (let seed = 0; seed < 30; seed++) {
-    const m = start(cards, stones, seed);
-    expect(play(0, 15, m)).toBe(true);
-    const { pond } = look(m);
-    expect(pond.cards).toHaveLength(8);
-    expect(reachable(m)).toBe(pond.cards.length);
-  }
-});
-
-/** How many cards can be reached from the first by going from neighbour to neighbour. */
-function reachable(m: Match): number {
-  const { pond } = look(m);
-  const found = new Set([pond.cards[0]?.id ?? -1]);
-  for (const id of found) for (const card of neighbours(pond, id)) found.add(card.id);
-  return found.size;
+/** Draws where cards are after a shift, by the id each has: "0" to "9" and then letters. */
+function shifted(rows: string[], cell: number, direction: Shift["direction"]): string[] {
+  const { cards } = shiftPond({ cards: draw(...rows), stones: [] }, { cell, direction });
+  const at = (c: number) => cards.find((card) => card.cell === c)?.id.toString(20) ?? ".";
+  return rows.map((_, r) => [0, 1, 2, 3, 4].map((c) => at(r * COLUMNS + c)).join(""));
 }
+
+test("a shift slides cards until they touch the next card or the edge", () => {
+  const row = ["PS PS .. .. PS"];
+  expect(shifted(row, 2, "right")).toEqual(["..014"]);
+  expect(shifted(row, 3, "left")).toEqual(["014.."]);
+  // Cards that are not behind the arrow stay, and gaps behind it close too.
+  expect(shifted(["PS .. PS .. PS"], 1, "right")).toEqual([".02.4"]);
+  expect(shifted(["PS .. PS .. PS"], 3, "right")).toEqual(["..024"]);
+  expect(shifted([".. PS PS .. .."], 0, "left")).toEqual(["12..."]);
+  expect(shifted([".. PS PS .. .."], 3, "right")).toEqual(["...12"]);
+  const column = ["PS PS .. .. ..", ".. PS .. .. ..", ".. PS .. .. ..", "PS PS .. .. .."];
+  expect(shifted(column, 5, "down")).toEqual([".1...", ".6...", "0b...", "fg..."]);
+  expect(shifted(column, 10, "up")).toEqual(["01...", "f6...", ".b...", ".g..."]);
+});
+
+test("offers a shift from each side of an empty cell that has a card", () => {
+  expect(shiftsOf({ cards: plain(), stones: [] })).toEqual([]);
+  const middle = plain().filter((card) => card.id !== 7);
+  expect(shiftsOf({ cards: middle, stones: [] })).toEqual([
+    { cell: 7, direction: "up" },
+    { cell: 7, direction: "down" },
+    { cell: 7, direction: "left" },
+    { cell: 7, direction: "right" },
+  ]);
+  const corner = plain().filter((card) => card.id !== 0);
+  expect(shiftsOf({ cards: corner, stones: [] })).toEqual([
+    { cell: 0, direction: "up" },
+    { cell: 0, direction: "left" },
+  ]);
+});
+
+test("a player can shift before they skip, and stones ride along", () => {
+  const cards = plain().filter((card) => card.id !== 17);
+  match = start(cards, corners);
+  // 16 and 18 only become neighbours once the gap between them closes.
+  const shift: Shift = { cell: 17, direction: "left" };
+  expect(play(0, 19)).toBe(false);
+  expect(play(1, 12, match, shift)).toBe(true);
+  const { last, pond } = look();
+  const cellOf = (id: number) => pond.cards.find((card) => card.id === id)?.cell;
+  expect([cellOf(16), cellOf(18), cellOf(19)]).toEqual([16, 17, 18]);
+  expect(last?.shifted?.stones).toEqual(corners);
+  expect(pond.stones[1]?.card).toBe(12);
+});
+
+test("rejects shifts into a card, or from where there is none", () => {
+  match = start(
+    plain().filter((card) => card.id !== 5),
+    corners,
+  );
+  expect(play(0, 15, match, { cell: 6, direction: "left" })).toBe(false);
+  expect(play(0, 15, match, { cell: 5, direction: "right" })).toBe(false);
+  expect(play(0, 15, match, { cell: 5, direction: "down" })).toBe(true);
+});
 
 test("rejects moves that are not allowed", () => {
   match = start(plain(), [
@@ -203,13 +224,21 @@ test("rejects moves that are not allowed", () => {
   expect(play(0, 6)).toBe(false); // Two away.
   expect(play(2, 8)).toBe(false); // Someone else's stone.
   const at = match.phaseKey;
-  expect(match.act("bob", at, { stone: 2, card: 8 })).toBe(false);
-  expect(match.act("a spectator", at, { stone: 0, card: 11 })).toBe(false);
-  for (const action of [{ stone: 4, card: 1 }, { stone: 0, card: 20 }, { stone: 0 }, {}, null]) {
+  expect(match.act("bob", at, { shift: null, stone: 2, card: 8 })).toBe(false);
+  expect(match.act("a spectator", at, { shift: null, stone: 0, card: 11 })).toBe(false);
+  for (const action of [
+    { shift: null, stone: 4, card: 1 },
+    { shift: null, stone: 0, card: 20 },
+    { shift: { cell: 20, direction: "up" }, stone: 0, card: 11 },
+    { shift: { cell: 7, direction: "north" }, stone: 0, card: 11 },
+    { stone: 0, card: 11 },
+    {},
+    null,
+  ]) {
     expect(match.act("ann", at, action)).toBe(false);
   }
   expect(play(0, 11)).toBe(true);
-  expect(match.act("bob", at, { stone: 2, card: 8 })).toBe(false); // Too late.
+  expect(match.act("bob", at, { shift: null, stone: 2, card: 8 })).toBe(false); // Too late.
   expect(look().moves).toBe(1);
 });
 
@@ -224,24 +253,32 @@ test("scores each card, and again for the kind collected most", () => {
 });
 
 test.each([
-  ["the higher score wins, even for the player who is stuck", 1, { type: "win", winner: 1 }],
-  ["equal scores draw", 0, { type: "draw" }],
-])("ends when the next player cannot move: %s", (_, lead, result) => {
-  // Bob's stones are walled in once Ann moves from 2 to 3.
-  const cards = draw("PS LF WL PF", "WS SL");
-  const stones = [stone(0, 1, false), stone(0, 2, true), stone(1, 0, false), stone(1, 5, true)];
-  const theirs = Array.from({ length: lead }, (_, id) => ({ id: 10 + id, thing: "log" as const }));
-  match = start(
-    cards.filter((card) => card.id !== 6),
-    stones,
-    1,
-    { collected: [[], theirs] },
-  );
+  ["the higher score wins, even for the player who is stuck", ["log", "log"], "win"],
+  ["equal scores draw", ["log", "fish"], "draw"],
+] as const)("ends when the next player cannot move: %s", (_, theirs, type) => {
+  // Ann skips from 4 to 3 and collects 4, which leaves only the cards with stones on them.
+  const cards = draw("PS PS FL FS FL");
+  const stones = [stone(0, 1, false), stone(0, 4, false), stone(1, 0, false), stone(1, 2, true)];
+  match = start(cards, stones, 1, {
+    collected: [[{ id: 10, thing: "log" }], theirs.map((thing, i) => ({ id: 11 + i, thing }))],
+  });
   expect(match.awaiting).toEqual(["ann"]);
   expect(play(1, 3)).toBe(true);
+  expect(look().pond.cards).toHaveLength(4);
   expect(match.isOver).toBe(true);
   expect(match.awaiting).toEqual([]);
-  expect(look()).toMatchObject({ turn: null, result });
+  expect(look()).toMatchObject({ turn: null, result: { type } });
+});
+
+test("goes on while a shift would free the next player", () => {
+  const cards = draw("PS PS .. FL WL", ".. .. .. .. ..", "PS FL PS .. ..");
+  const stones = [stone(0, 10, false), stone(0, 11, false), stone(1, 0, false), stone(1, 1, true)];
+  match = start(cards, stones);
+  expect(play(1, 12)).toBe(true);
+  expect(match.isOver).toBe(false);
+  expect(turnsOf(look().pond, 1).every((turn) => turn.shift !== null)).toBe(true);
+  expect(play(2, 3, match)).toBe(false);
+  expect(play(3, 3, match, { cell: 2, direction: "left" })).toBe(true);
 });
 
 test("a player who leaves forfeits, but not after the game is over", () => {
@@ -259,24 +296,9 @@ test("waits for whoever's turn it is", () => {
   expect(match.awaiting).toEqual(["bob"]);
 });
 
-test("whole games keep every card, keep the pond in one piece and end", () => {
+test("whole games keep every card and end", () => {
   for (let seed = 0; seed < 50; seed++) {
-    const m = skippingStones.start(["ann", "bob"], testEnv(seed));
-    const { random } = testEnv(seed + 1000);
-    while (!m.isOver) {
-      const { pond, collected, turn } = look(m);
-      expect(reachable(m)).toBe(pond.cards.length);
-      expect(new Set(pond.cards.map((card) => card.cell)).size).toBe(pond.cards.length);
-      expect(pond.cards.length + collected.flat().length).toBe(20);
-      const moves = pond.stones.flatMap((s, i) =>
-        s.seat === turn ? destinations(pond, s).map((card) => [i, card.id] as const) : [],
-      );
-      const [index, card] = random.pick(moves);
-      expect(play(index, card, m)).toBe(true);
-      const { last } = look(m);
-      const landing = (last?.rippled ?? last?.moved)?.cards.find((c) => c.id === card) as Card;
-      for (const { thing } of last?.collected ?? []) expect(thing).toBe(showing(landing));
-    }
+    finish(skippingStones.start(["ann", "bob"], testEnv(seed)), seed + 1000);
   }
 });
 

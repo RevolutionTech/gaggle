@@ -3,22 +3,23 @@ import {
   type Action,
   actionSchema,
   type Card,
-  COLUMNS,
   type Collected,
-  type Direction,
   destinations,
   type LastMove,
   meta,
   neighbours,
   type Pond,
   type Result,
-  ROWS,
   type Seat,
+  type Shift,
   type Stone,
   scoreOf,
+  shiftPond,
+  shiftsOf,
   showing,
   stoneOn,
   THINGS,
+  turnsOf,
   type View,
 } from "./shared.ts";
 
@@ -30,8 +31,6 @@ export interface State {
   last: LastMove | null;
   result: Result | null;
 }
-
-const DIRECTIONS: readonly Direction[] = ["up", "down", "left", "right"];
 
 /** Every pair of different things, twice. */
 const DECK = THINGS.flatMap((a, i) =>
@@ -54,7 +53,7 @@ const STONES: readonly Stone[] = [
 
 export const skippingStones = defineGame<State, Action, View>({
   meta,
-  stateVersion: 1,
+  stateVersion: 2,
   actionSchema,
 
   setup(players, { random }) {
@@ -73,36 +72,39 @@ export const skippingStones = defineGame<State, Action, View>({
     };
   },
 
-  act(state, action, player, { random }) {
+  act(state, action, player) {
     const seat = turnOf(state);
-    const stone = state.pond.stones[action.stone];
-    if (state.players[seat] !== player || stone?.seat !== seat) return null;
-    const target = destinations(state.pond, stone).find((card) => card.id === action.card);
+    if (state.players[seat] !== player) return null;
+    const shifted = action.shift && shifting(state.pond, action.shift);
+    if (action.shift && !shifted) return null;
+    const pond = shifted ?? state.pond;
+
+    const stone = pond.stones[action.stone];
+    if (stone?.seat !== seat) return null;
+    const target = destinations(pond, stone).find((card) => card.id === action.card);
     if (!target) return null;
 
-    const landed: Stone = { ...stone, card: target.id, ripple: !stone.ripple };
-    const moved = { ...state.pond, stones: state.pond.stones.with(action.stone, landed) };
-    const rippled = landed.ripple ? spreadRipple(moved, landed) : null;
-    const settled = rippled ?? moved;
+    const landed: Stone = { ...stone, card: target.id };
+    const moved = { ...pond, stones: pond.stones.with(action.stone, landed) };
+    const flipped = flipAround(moved, landed);
 
-    const matches = destinations(settled, landed).filter(
+    const matches = destinations(flipped, landed).filter(
       (card) => showing(card) === showing(target),
     );
     const collected = matches.map((card): Collected => ({ id: card.id, thing: showing(card) }));
-    const drift = matches.length > 0 ? random.pick(DIRECTIONS) : null;
-    const left = settled.cards.filter((card) => !matches.includes(card));
 
     const next: State = {
       ...state,
-      pond: { ...settled, cards: drift ? closeUp(left, drift) : left },
+      pond: { ...flipped, cards: flipped.cards.filter((card) => !matches.includes(card)) },
       collected: state.collected.with(seat, [
         ...state.collected[seat],
         ...collected,
       ]) as unknown as State["collected"],
       moves: state.moves + 1,
-      last: { seat, moved, rippled, collected, drift },
+      last: { seat, shifted, moved, flipped, collected },
     };
-    return canMove(next.pond, turnOf(next)) ? next : { ...next, result: resultOf(next) };
+    const stuck = turnsOf(next.pond, turnOf(next)).length === 0;
+    return stuck ? { ...next, result: resultOf(next) } : next;
   },
 
   // Nothing is secret, so everyone gets the same view.
@@ -121,42 +123,28 @@ export const skippingStones = defineGame<State, Action, View>({
 
 const turnOf = (state: State): Seat => (state.moves % 2 === 0 ? 0 : 1);
 
-const canMove = (pond: Pond, seat: Seat) =>
-  pond.stones.some((stone) => stone.seat === seat && destinations(pond, stone).length > 0);
+/** Returns null if no card would slide that way. */
+const shifting = (pond: Pond, shift: Shift): Pond | null =>
+  shiftsOf(pond).some((s) => s.cell === shift.cell && s.direction === shift.direction)
+    ? shiftPond(pond, shift)
+    : null;
 
-/** Turns over everything beside a stone. A card under another stone stays: that stone turns over. */
-function spreadRipple(pond: Pond, from: Stone): Pond {
-  const beside = new Set(neighbours(pond, from.card).map((card) => card.id));
+/**
+ * Turns over the stone that has just moved. If its ripple side was up, everything beside it
+ * turns over too. A card under another stone stays: that stone turns over instead.
+ */
+function flipAround(pond: Pond, from: Stone): Pond {
+  const beside = new Set(from.ripple ? neighbours(pond, from.card).map((card) => card.id) : []);
   return {
     cards: pond.cards.map((card) =>
       beside.has(card.id) && !stoneOn(pond, card) ? { ...card, up: card.up === 0 ? 1 : 0 } : card,
     ),
     stones: pond.stones.map((stone) =>
-      beside.has(stone.card) ? { ...stone, ripple: !stone.ripple } : stone,
+      stone.card === from.card || beside.has(stone.card)
+        ? { ...stone, ripple: !stone.ripple }
+        : stone,
     ),
   };
-}
-
-/** Slides every card as far as it goes in one direction. Stones ride along on their cards. */
-function closeUp(cards: readonly Card[], direction: Direction): Card[] {
-  const sideways = direction === "left" || direction === "right";
-  const lineOf = ({ cell }: Card) => (sideways ? Math.floor(cell / COLUMNS) : cell % COLUMNS);
-  const placeOf = ({ cell }: Card) => (sideways ? cell % COLUMNS : Math.floor(cell / COLUMNS));
-  const lastPlace = (sideways ? COLUMNS : ROWS) - 1;
-  const toEnd = direction === "right" || direction === "down";
-
-  // A whole line can be gone. Close that gap too, or the pond would split into islands.
-  const lines = [...new Set(cards.map(lineOf))].sort((a, b) => a - b);
-  return cards.map((card) => {
-    const ahead = cards.filter(
-      (other) =>
-        lineOf(other) === lineOf(card) &&
-        (toEnd ? placeOf(other) > placeOf(card) : placeOf(other) < placeOf(card)),
-    ).length;
-    const place = toEnd ? lastPlace - ahead : ahead;
-    const line = (lines[0] ?? 0) + lines.indexOf(lineOf(card));
-    return { ...card, cell: sideways ? line * COLUMNS + place : place * COLUMNS + line };
-  });
 }
 
 function resultOf({ collected }: State): Result {

@@ -19,8 +19,8 @@ import {
 } from "@gaggle/protocol";
 import { WebSocket } from "ws";
 import {
-  destinations,
-  type Stone,
+  type Seat,
+  turnsOf,
   type View,
 } from "../../../packages/games/src/skipping-stones/shared.ts";
 
@@ -119,13 +119,12 @@ async function play(phones: Phone[], until: number) {
       if (!host.view?.match || host.view.match.isOver) break;
       const { id: matchId, phaseKey, view } = host.view.match;
       const { players, pond } = view as Pick<View, "players" | "pond">;
-      const seat = move % 2;
+      const seat = (move % 2) as Seat;
       const mover = players[seat] === host.view.you ? host : guest;
-      const stone = pond.stones.findIndex((s) => s.seat === seat && destinations(pond, s).length);
-      const [card] = destinations(pond, pond.stones[stone] as Stone);
+      const [action] = turnsOf(pond, seat);
       const sentAt = performance.now();
       const seen = everyoneSees(phones, (v) => v.match?.phaseKey !== phaseKey);
-      send(mover, { type: "act", matchId, phaseKey, action: { stone, card: card?.id } });
+      send(mover, { type: "act", matchId, phaseKey, action });
       await seen;
       delays.push(performance.now() - sentAt);
       await sleep(MOVE_EVERY_MS);

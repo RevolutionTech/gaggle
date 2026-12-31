@@ -1,6 +1,6 @@
 import type { GameUiProps } from "@gaggle/game-kit/client";
 import { type ReactNode, useEffect, useState } from "react";
-import { Picture, StoneFace } from "./art.tsx";
+import { ArrowIcon, Picture, StoneFace } from "./art.tsx";
 import {
   type Action,
   type Card,
@@ -11,12 +11,16 @@ import {
   type Pond,
   ROWS,
   type Seat,
+  type Shift,
   type Stone,
   scoreOf,
+  shiftPond,
+  shiftsOf,
   showing,
   stoneOn,
   THINGS,
   type Thing,
+  turnsOf,
   type View,
 } from "./shared.ts";
 
@@ -30,19 +34,26 @@ const OPPOSITE: Record<Direction, Direction> = {
 };
 
 export function SkippingStones({ view, you, players, online, act }: Props) {
-  const { step, isReplaying } = useReplay(view);
-  // Picking belongs to one moment of play, so a new move clears it.
-  const [picked, setPicked] = useState<{ moves: number; stone: number } | null>(null);
-
-  const { pond } = step;
   const yourSeat = you === null ? null : (view.players.indexOf(you) as Seat);
+  const { step, isReplaying } = useReplay(view, yourSeat);
+  // Kept on this phone until the player skips a stone, so that they can undo a shift.
+  const [draft, setDraft] = useState<Draft>({ moves: view.moves, shift: null, stone: null });
+
   // Everyone sees the pond from their own side. Spectators sit with player 0.
   const nearSeat: Seat = yourSeat ?? 0;
   const farSeat: Seat = nearSeat === 0 ? 1 : 0;
   const yourTurn = view.turn !== null && view.turn === yourSeat && !isReplaying;
-  const pickedStone = yourTurn && picked?.moves === view.moves ? picked.stone : null;
+  // A draft belongs to one turn, so a new turn clears it.
+  const { shift, stone: pickedStone } =
+    yourTurn && draft.moves === view.moves ? draft : { shift: null, stone: null };
+  const pond = shift ? shiftPond(step.pond, shift) : step.pond;
   const stone = pickedStone === null ? undefined : pond.stones[pickedStone];
   const targets = stone ? destinations(pond, stone) : [];
+  const turns = yourTurn && !shift ? turnsOf(pond, yourSeat) : [];
+  // Leaves out a shift that would leave the player without a stone to skip.
+  const shifts = shiftsOf(pond).filter((s) =>
+    turns.some((t) => t.shift?.cell === s.cell && t.shift.direction === s.direction),
+  );
 
   const nameOf = (seat: Seat) =>
     players.find((p) => p.id === view.players[seat])?.name ?? "Someone";
@@ -52,9 +63,9 @@ export function SkippingStones({ view, you, players, online, act }: Props) {
   function tap(card: Card) {
     const index = pond.stones.findIndex((s) => s.card === card.id && s.seat === yourSeat);
     if (index !== -1) {
-      setPicked(index === pickedStone ? null : { moves: view.moves, stone: index });
+      setDraft({ moves: view.moves, shift, stone: index === pickedStone ? null : index });
     } else if (pickedStone !== null) {
-      act({ stone: pickedStone, card: card.id });
+      act({ shift, stone: pickedStone, card: card.id });
     }
   }
 
@@ -71,7 +82,18 @@ export function SkippingStones({ view, you, players, online, act }: Props) {
     <div className="flex flex-col gap-3">
       <div aria-live="polite" className="flex min-h-22 flex-col justify-center text-center">
         <h2 className="font-extrabold text-3xl">{headline()}</h2>
-        <p>{note()}</p>
+        <p>
+          {note()}
+          {shift && (
+            <button
+              type="button"
+              onClick={() => setDraft({ moves: view.moves, shift: null, stone: null })}
+              className="-my-3 min-h-11 px-2 font-bold underline"
+            >
+              Undo shift
+            </button>
+          )}
+        </p>
       </div>
 
       {panel(farSeat)}
@@ -110,6 +132,16 @@ export function SkippingStones({ view, you, players, online, act }: Props) {
               </Spot>
             );
           })}
+          {shifts.map((s) => (
+            <Spot key={`${s.cell}-${s.direction}`} cell={s.cell} turned={nearSeat === 1}>
+              <Arrow
+                label={shiftLabel(s)}
+                direction={nearSeat === 1 ? OPPOSITE[s.direction] : s.direction}
+                disabled={!online}
+                onClick={() => setDraft({ moves: view.moves, shift: s, stone: null })}
+              />
+            </Spot>
+          ))}
           {pond.stones.map((s, i) => {
             const card = pond.cards.find((c) => c.id === s.card);
             return (
@@ -137,7 +169,8 @@ export function SkippingStones({ view, you, players, online, act }: Props) {
   function headline(): string {
     const { result, turn, last } = view;
     if (isReplaying && last) {
-      return last.seat === yourSeat ? "You skip a stone" : `${nameOf(last.seat)} skips a stone`;
+      if (last.seat === yourSeat) return "You skip a stone";
+      return `${nameOf(last.seat)} ${step.shifting ? "shifts the pond" : "skips a stone"}`;
     }
     if (result?.type === "draw") return "It's a draw";
     if (result) return result.winner === yourSeat ? "You win!" : `${nameOf(result.winner)} wins!`;
@@ -154,21 +187,39 @@ export function SkippingStones({ view, you, players, online, act }: Props) {
       return stuck === yourSeat ? "You have no moves left." : `${nameOf(stuck)} has no moves left.`;
     }
     if (stone) return "Now tap a highlighted card to skip to.";
-    const recap = last ? recapOf(last.seat, last.collected, last.drift) : "";
-    return yourTurn ? `${recap} Tap one of your stones.`.trim() : recap;
+    if (shift) return "Now tap one of your stones.";
+    const recap = last ? recapOf(last.seat, last.collected) : "";
+    if (!yourTurn) return recap;
+    const hint = !turns.some((t) => t.shift === null)
+      ? "Your stones are stuck. Tap an arrow to shift the pond."
+      : shifts.length > 0
+        ? "Tap a stone, or first an arrow to shift the pond."
+        : "Tap one of your stones.";
+    return `${recap} ${hint}`.trim();
   }
 
-  function recapOf(seat: Seat, cards: readonly Collected[], drift: Direction | null): string {
+  function recapOf(seat: Seat, cards: readonly Collected[]): string {
     const who = seat === yourSeat ? "You" : nameOf(seat);
     const [first] = cards;
-    if (!first || !drift) return `${who} collected nothing.`;
-    const way = nearSeat === 1 ? OPPOSITE[drift] : drift;
-    return `${who} collected ${count(cards.length, first.thing)}. The pond drifted ${way}.`;
+    return `${who} collected ${first ? count(cards.length, first.thing) : "nothing"}.`;
+  }
+
+  function placeOf(at: number) {
+    const cell = turn(at, nearSeat === 1);
+    return { row: Math.floor(cell / COLUMNS) + 1, column: (cell % COLUMNS) + 1 };
+  }
+
+  function shiftLabel({ cell, direction }: Shift): string {
+    const { row, column } = placeOf(cell);
+    const way = nearSeat === 1 ? OPPOSITE[direction] : direction;
+    return way === "left" || way === "right"
+      ? `Shift row ${row} ${way} into column ${column}`
+      : `Shift column ${column} ${way} into row ${row}`;
   }
 
   function label(card: Card, on: Stone | undefined): string {
-    const cell = turn(card.cell, nearSeat === 1);
-    const place = `Row ${Math.floor(cell / COLUMNS) + 1}, column ${(cell % COLUMNS) + 1}`;
+    const { row, column } = placeOf(card.cell);
+    const place = `Row ${row}, column ${column}`;
     const sides = `${showing(card)}, ${card.sides[card.up === 0 ? 1 : 0]} underneath`;
     if (!on) return `${place}: ${sides}`;
     const owner = on.seat === yourSeat ? "your" : `${nameOf(on.seat)}'s`;
@@ -181,6 +232,15 @@ const turn = (cell: number, turned: boolean) => (turned ? COLUMNS * ROWS - 1 - c
 const count = (n: number, thing: Thing) =>
   n === 1 ? `1 ${thing}` : thing === "fish" ? `${n} fish` : `${n} ${thing}s`;
 
+/** What the player has chosen for their turn so far. */
+interface Draft {
+  /** The turn it is for. */
+  moves: number;
+  shift: Shift | null;
+  /** A position in `Pond.stones`. */
+  stone: number | null;
+}
+
 interface Step {
   pond: Pond;
   /** Cards to point out because they are about to be collected. */
@@ -189,13 +249,15 @@ interface Step {
   leaving: readonly number[];
   /** Cards that the score already includes, but that are still on the pond in this step. */
   pending: readonly number[];
+  /** Whether this step shows a row or column shifting. */
+  shifting: boolean;
   ms: number;
 }
 
-/** Plays each new move one step at a time, so that people can follow what it did. */
-function useReplay(view: View): { step: Step; isReplaying: boolean } {
+/** Plays each new turn one step at a time, so that people can follow what it did. */
+function useReplay(view: View, yourSeat: Seat | null): { step: Step; isReplaying: boolean } {
   const [played, setPlayed] = useState({ moves: view.moves, steps: Infinity });
-  const steps = stepsOf(view);
+  const steps = stepsOf(view, yourSeat);
   const done = played.moves === view.moves ? played.steps : 0;
   const current = prefersReducedMotion() ? undefined : steps[done];
   const ms = current?.ms;
@@ -206,21 +268,26 @@ function useReplay(view: View): { step: Step; isReplaying: boolean } {
     return () => clearTimeout(timer);
   }, [view.moves, done, ms]);
 
-  const settled = { pond: view.pond, matched: [], leaving: [], pending: [], ms: 0 };
+  const settled: Step = { ...PLAIN, pond: view.pond };
   return { step: current ?? settled, isReplaying: current !== undefined };
 }
 
-function stepsOf({ last }: View): Step[] {
+const PLAIN = { matched: [], leaving: [], pending: [], shifting: false, ms: 0 };
+
+function stepsOf({ last }: View, yourSeat: Seat | null): Step[] {
   if (!last) return [];
-  const { moved, rippled, collected } = last;
+  const { shifted, moved, flipped, collected } = last;
   const pending = collected.map((card) => card.id);
-  const step = { matched: [], leaving: [], pending };
-  const steps: Step[] = [{ ...step, pond: moved, ms: 600 }];
-  const pond = rippled ?? moved;
-  if (rippled) steps.push({ ...step, pond, ms: 700 });
+  const step = { ...PLAIN, pending };
+  const steps: Step[] = [];
+  // Whoever shifted the pond has seen it already.
+  if (shifted && last.seat !== yourSeat) {
+    steps.push({ ...step, pond: shifted, shifting: true, ms: 900 });
+  }
+  steps.push({ ...step, pond: moved, ms: 600 }, { ...step, pond: flipped, ms: 700 });
   if (pending.length > 0) {
-    steps.push({ ...step, pond, matched: pending, ms: 700 });
-    steps.push({ ...step, pond, leaving: pending, ms: 300 });
+    steps.push({ ...step, pond: flipped, matched: pending, ms: 700 });
+    steps.push({ ...step, pond: flipped, leaving: pending, ms: 300 });
   }
   return steps;
 }
@@ -250,6 +317,56 @@ function Spot({
     >
       {children}
     </div>
+  );
+}
+
+/** Each arrow has a quarter of the empty cell, on the side that the cards would come from. */
+const ARROWS: Record<Direction, { area: string; clip: string; rotate: string }> = {
+  down: {
+    area: "inset-x-0 top-0 h-1/2 items-start justify-center",
+    clip: "polygon(0 0, 100% 0, 50% 100%)",
+    rotate: "rotate-180",
+  },
+  up: {
+    area: "inset-x-0 bottom-0 h-1/2 items-end justify-center",
+    clip: "polygon(50% 0, 100% 100%, 0 100%)",
+    rotate: "",
+  },
+  right: {
+    area: "inset-y-0 left-0 w-1/2 items-center justify-start",
+    clip: "polygon(0 0, 100% 50%, 0 100%)",
+    rotate: "rotate-90",
+  },
+  left: {
+    area: "inset-y-0 right-0 w-1/2 items-center justify-end",
+    clip: "polygon(100% 0, 100% 100%, 0 50%)",
+    rotate: "-rotate-90",
+  },
+};
+
+function Arrow({
+  label,
+  direction,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  direction: Direction;
+  disabled: boolean;
+  onClick(): void;
+}) {
+  const { area, clip, rotate } = ARROWS[direction];
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      style={{ clipPath: clip }}
+      className={`pointer-events-auto absolute flex active:bg-yellow disabled:opacity-40 ${area}`}
+    >
+      <ArrowIcon className={`size-6 ${rotate}`} />
+    </button>
   );
 }
 

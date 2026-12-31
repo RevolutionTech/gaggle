@@ -21,7 +21,8 @@
    looking hears when it is their turn.
    _Done when a locked iPhone and a locked Android phone both get one._
 8. **Skipping Stones** (code complete, needs testing on real phones): a competitive game for two.
-   Players skip stones across a pond of double-sided cards to collect matching ones.
+   Players shift rows and skip stones across a pond of double-sided cards to collect matching
+   ones.
    _Done when two people finish a game on their own phones and want another._
 9. **Around the Word** (code complete, needs testing on real phones): a competitive spelling
    game. Players spell words that hop between countries to claim and lock letter tiles.
