@@ -23,7 +23,7 @@ export const credits: readonly Credit[] = [
     license: "CC BY 4.0",
   },
   {
-    art: "Fish",
+    art: "Fish and arrow",
     author: "Lucide Contributors",
     source: "Lucide",
     url: "https://lucide.dev",

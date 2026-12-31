@@ -22,4 +22,11 @@ export const credits: readonly Credit[] = [
     url: "https://hugeicons.com",
     license: "MIT",
   },
+  {
+    art: "Eye",
+    author: "Lucide Contributors",
+    source: "Lucide",
+    url: "https://lucide.dev",
+    license: "ISC",
+  },
 ];
