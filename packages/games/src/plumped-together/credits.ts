@@ -15,11 +15,4 @@ export const credits: readonly Credit[] = [
     url: "https://github.com/microsoft/fluentui-emoji",
     license: "MIT",
   },
-  {
-    art: "Watermelon and sun hat",
-    author: "Twitter and contributors",
-    source: "Twemoji",
-    url: "https://github.com/jdecked/twemoji",
-    license: "CC BY 4.0",
-  },
 ];

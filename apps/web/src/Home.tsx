@@ -39,7 +39,7 @@ export function Home() {
         </div>
         <img
           src="/logo.svg"
-          alt="Three geese at a party"
+          alt="Three laughing geese at a party"
           width={656}
           height={592}
           className="h-auto w-36"

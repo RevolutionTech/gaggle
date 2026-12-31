@@ -131,8 +131,7 @@ The rules for art above apply here too.
 
 Make it twice as wide as it is tall, such as 800 × 400. SVG is best, and WebP works too
 once `packages/games/src/assets.d.ts` declares it. Match the logo: flat colours, thick
-navy outlines, and geese where they fit. Copy the goose from another splash image, and use the
-same icons as the game itself. Give it a coloured background so that it stands
+navy outlines, and geese where they fit. Give it a coloured background so that it stands
 out from the white page. The game's name covers the bottom quarter, so keep that part
 simple.
 
