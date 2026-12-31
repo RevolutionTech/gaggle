@@ -1,7 +1,7 @@
 import { Button, TextField } from "@gaggle/game-kit/ui";
 import { createRoomResponseSchema, ROOM_CODE_LENGTH, ROOMS_PATH } from "@gaggle/protocol";
 import { useState } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { CREATED_STATE } from "./createdState.ts";
 import { GameButton, listedGames } from "./GameCard.tsx";
 import { Screen } from "./Screen.tsx";
@@ -97,6 +97,10 @@ export function Home() {
           />
         ))}
       </section>
+
+      <Link href="/credits" className="self-center rounded-lg px-3 py-2.5 font-bold underline">
+        Credits
+      </Link>
     </Screen>
   );
 }

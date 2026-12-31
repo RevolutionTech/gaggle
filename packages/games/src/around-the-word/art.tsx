@@ -1,150 +1,126 @@
-import type { ReactNode } from "react";
 import type { Kind } from "./countries.ts";
+import australia from "./flags/australia.svg";
+import canada from "./flags/canada.svg";
+import egypt from "./flags/egypt.svg";
+import france from "./flags/france.svg";
+import india from "./flags/india.svg";
+import italy from "./flags/italy.svg";
+import japan from "./flags/japan.svg";
+import mexico from "./flags/mexico.svg";
 
 const NAVY = "#18304a";
 
-/** Drawn on a 48 × 48 grid, in the ink of the stamp. */
-const PATHS: Record<Kind, string> = {
-  landmark: "M24 5V11M20 11H28L30 24H18ZM18 24L11 43M30 24L37 43M15 32H33M8 43H40",
-  museum: "M6 18L24 7L42 18ZM10 40H38M6 44H42M12 18V40M20 18V40M28 18V40M36 18V40",
-  temple: "M24 4V10M12 24Q12 12 24 10Q36 12 36 24ZM10 24H38V43H10ZM20 43V34Q24 28 28 34V43",
-  castle: "M7 43V13H12V18H17V13H22V22H26V13H31V18H36V13H41V43ZM20 43V34Q24 29 28 34V43",
-  mountain: "M4 41L19 12L28 29L33 21L44 41ZM14 22L19 25L23 20",
-  water:
-    "M5 24Q10 17 15 24T25 24T35 24T45 24M5 33Q10 26 15 33T25 33T35 33T45 33M10 15A6 6 0 0 1 22 15",
-  bridge: "M4 34H44M14 42V10M34 42V10M4 30Q12 26 14 12Q24 38 34 12Q36 26 44 30",
-  nature: "M24 44V26M24 34L31 28M24 28C10 30 9 16 17 15C17 5 31 5 31 15C39 16 38 30 24 28Z",
-  city: "M6 43V22H17V43M17 43V9H31V43M31 43V18H42V43M4 43H44M22 16H26M22 24H26M22 32H26M11 29H12M36 26H37M36 34H37",
+interface Drawing {
+  viewBox: string;
+  /** The width of its lines. Null for a filled shape. */
+  line: number | null;
+  path: string;
+}
+
+/** In the ink of the stamp. `credits.ts` says where these come from. */
+const DRAWINGS: Record<Kind, Drawing> = {
+  landmark: {
+    viewBox: "0 0 24 24",
+    line: 2,
+    path: "M11 4c0 4.889-2.292 12.111-5 17m7-17c0 4.889 2.292 12.111 5 17M3 21h18M8 14h8m-7-4h6m-5-6h4m-2-2v1.778M10 21s.27-1.406.667-2c.333-.5.666-1 1.333-1s1 .5 1.333 1c.448.672.667 2 .667 2",
+  },
+  museum: {
+    viewBox: "0 0 24 24",
+    line: 2,
+    path: "M10 18v-7m1.119-8.795a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949zM14 18v-7m4 7v-7M3 22h18M6 18v-7",
+  },
+  temple: {
+    viewBox: "0 0 24 24",
+    line: null,
+    path: "M20 11c0 .55-.45 1-1 1h-.22l-1.57-6.26A3 3 0 0 0 18.99 3V2h-2v1c0 .55-.45 1-1 1h-1V2h-2v2h-2V2h-2v2h-1c-.55 0-1-.45-1-1V2h-2v1c0 1.22.74 2.27 1.78 2.74L5.2 12h-.22c-.55 0-1-.45-1-1v-1h-2v1c0 .88.39 1.67 1 2.22V21c0 .55.45 1 1 1h16c.55 0 1-.45 1-1v-7.78c.61-.55 1-1.34 1-2.22v-1h-2v1ZM8.78 6h6.44l1.5 6H7.28zM19 20h-4v-4H9v4H5v-6h14z",
+  },
+  castle: {
+    viewBox: "0 0 24 24",
+    line: 2,
+    path: "M10 5V3m4 2V3m1 18v-3a3 3 0 0 0-6 0v3m9-18v8m0-6H6m16 6H2M22 9v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9m4-6v8",
+  },
+  mountain: {
+    viewBox: "0 0 24 24",
+    line: null,
+    path: "m14.799 11.812l.902-1.562c.261-.409.65-.676 1.134-.736c.169-.021.329-.008.496.028c.414.087.744.357.968.708l4.33 7.5c.283.539.264 1.19-.12 1.678c-.288.366-.721.554-1.179.572H3.072c-.566-.023-1.065-.309-1.331-.815c-.24-.458-.205-.985.032-1.435l6.928-12c.582-.911 1.821-1.019 2.495-.146l.103.146Zm1.155 2L18.372 18h2.092L17 12ZM3.938 18h12.124l-3.268-5.661c-1.454.969-1.307.854-2.794-.137c-1.487.991-1.34 1.106-2.794.137Zm4.27-7.396l.292.194c1.596-1.064 1.404-1.064 3 0l.292-.194L10 7.5Z",
+  },
+  water: {
+    viewBox: "0 0 24 24",
+    line: 2,
+    path: "M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1M2 12c.6.5 1.2 1 2.5 1c2.5 0 2.5-2 5-2c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1M2 18c.6.5 1.2 1 2.5 1c2.5 0 2.5-2 5-2c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1",
+  },
+  bridge: {
+    viewBox: "0 0 256 256",
+    line: null,
+    path: "M232 160h-32v-58.66a71.9 71.9 0 0 0 29 21.42a8 8 0 0 0 6-14.83A55.78 55.78 0 0 1 200 56a8 8 0 0 0-16 0a56 56 0 0 1-112 0a8 8 0 0 0-16 0a55.78 55.78 0 0 1-35 51.93a8 8 0 0 0 6 14.83a71.9 71.9 0 0 0 29-21.42V160H24a8 8 0 0 0 0 16h32v24a8 8 0 0 0 16 0v-24h112v24a8 8 0 0 0 16 0v-24h32a8 8 0 0 0 0-16m-88-33.8V160h-32v-33.8a72 72 0 0 0 32 0m-72-25a72.5 72.5 0 0 0 24 19.27V160H72Zm88 58.8v-39.52a72.5 72.5 0 0 0 24-19.27V160Z",
+  },
+  nature: {
+    viewBox: "0 0 256 256",
+    line: null,
+    path: "M198.1 62.59a76 76 0 0 0-140.2 0A71.71 71.71 0 0 0 16 127.8C15.9 166 48 199 86.14 200a72.1 72.1 0 0 0 33.86-7.53V232a8 8 0 0 0 16 0v-39.53a72.2 72.2 0 0 0 32 7.53h1.82c38.18-1 70.29-34 70.18-72.2a71.71 71.71 0 0 0-41.9-65.21M169.45 184A56.08 56.08 0 0 1 136 174v-41l43.58-21.78a8 8 0 1 0-7.16-14.32L136 115.06V88a8 8 0 0 0-16 0v51.06l-36.42-18.22a8 8 0 1 0-7.16 14.32L120 156.94v17a56 56 0 0 1-33.45 10c-29.65-.71-54.63-26.42-54.55-56.1A55.77 55.77 0 0 1 67.11 76a8 8 0 0 0 4.53-4.67a60 60 0 0 1 112.72 0a8 8 0 0 0 4.53 4.67A55.79 55.79 0 0 1 224 127.84c.08 29.68-24.9 55.39-54.55 56.16",
+  },
+  city: {
+    viewBox: "0 0 256 256",
+    line: null,
+    path: "M240 208h-8V88a8 8 0 0 0-8-8h-64a8 8 0 0 0-8 8v40h-48V40a8 8 0 0 0-8-8H32a8 8 0 0 0-8 8v168h-8a8 8 0 0 0 0 16h224a8 8 0 0 0 0-16M168 96h48v112h-48Zm-16 48v64h-48v-64ZM40 48h48v160H40Zm32 24v16a8 8 0 0 1-16 0V72a8 8 0 0 1 16 0m0 48v16a8 8 0 0 1-16 0v-16a8 8 0 0 1 16 0m0 48v16a8 8 0 0 1-16 0v-16a8 8 0 0 1 16 0m48 16v-16a8 8 0 0 1 16 0v16a8 8 0 0 1-16 0m64 0v-16a8 8 0 0 1 16 0v16a8 8 0 0 1-16 0m0-48v-16a8 8 0 0 1 16 0v16a8 8 0 0 1-16 0",
+  },
 };
 
 export function KindIcon({ kind, className = "" }: { kind: Kind; className?: string }) {
+  const { viewBox, line, path } = DRAWINGS[kind];
   return (
     <svg
-      viewBox="0 0 48 48"
+      viewBox={viewBox}
       aria-hidden="true"
       className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="3"
+      fill={line === null ? "currentColor" : "none"}
+      stroke={line === null ? "none" : "currentColor"}
+      strokeWidth={line ?? 0}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d={PATHS[kind]} />
+      <path d={path} />
     </svg>
   );
 }
 
 export function PassportCover({ className = "" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 36 48" aria-hidden="true" className={className} fill="none" strokeWidth="2.5">
-      <rect x="2" y="2" width="32" height="44" rx="5" fill="#ed6977" stroke={NAVY} />
-      <g stroke="#fff">
-        <circle cx="18" cy="20" r="9" />
-        <path d="M9 20H27M18 11Q10 20 18 29Q26 20 18 11M10 38H26" strokeLinecap="round" />
-      </g>
+    <svg viewBox="16 4 68 92" aria-hidden="true" className={className} fill={NAVY}>
+      <rect x="18" y="6.5" width="64" height="87" rx="5" fill="#ed6977" />
+      <path d="M56.213,48.12c-1.754-0.554-3.566-0.866-5.387-0.939v8.36C53.258,53.454,55.063,50.898,56.213,48.12z M49.175,55.542v-8.361c-1.821,0.073-3.635,0.386-5.392,0.94c0.762,1.831,1.811,3.577,3.157,5.169 C47.62,54.098,48.373,54.854,49.175,55.542z M57.716,41.244h-6.89v4.284c2.012,0.075,4.016,0.42,5.955,1.039C57.333,44.84,57.646,43.048,57.716,41.244z M38.615,50.586c2.06,2.303,4.804,3.982,7.907,4.709c-0.29-0.305-0.573-0.618-0.844-0.939 c-1.459-1.728-2.617-3.64-3.457-5.671C40.974,49.191,39.766,49.826,38.615,50.586z M56.738,34.284c-1.926,0.609-3.916,0.951-5.912,1.025v4.283h6.883C57.629,37.8,57.307,36.013,56.738,34.284z M49.175,41.244h-6.891c0.065,1.796,0.375,3.588,0.931,5.324c1.94-0.619,3.945-0.966,5.96-1.041V41.244z M57.721,32.177c1.268-0.51,2.493-1.151,3.66-1.923c-2.104-2.353-4.923-4.055-8.104-4.758 c0.361,0.371,0.711,0.754,1.046,1.149C55.748,28.334,56.887,30.197,57.721,32.177z M53.061,27.711c-0.681-0.807-1.433-1.563-2.233-2.251v8.196c1.801-0.072,3.593-0.379,5.329-0.921 C55.398,30.958,54.37,29.262,53.061,27.711z M41.647,47.133c-0.613-1.893-0.96-3.871-1.027-5.889h-5.877c0.161,2.99,1.188,5.755,2.833,8.049 C38.873,48.423,40.237,47.703,41.647,47.133z M65.257,41.244h-5.879c-0.012,0.353-0.032,0.706-0.063,1.061c-0.141,1.661-0.467,3.278-0.967,4.827 c1.414,0.57,2.78,1.292,4.08,2.165C64.07,47.001,65.098,44.235,65.257,41.244z M53.48,55.297c3.106-0.727,5.853-2.402,7.91-4.707c-1.152-0.763-2.361-1.398-3.611-1.906 C56.777,51.124,55.328,53.361,53.48,55.297z M49.175,35.309c-1.996-0.074-3.984-0.415-5.908-1.023c-0.564,1.72-0.891,3.506-0.974,5.306h6.882V35.309z M59.374,39.592h5.883c-0.161-2.985-1.188-5.75-2.838-8.045c-1.31,0.877-2.688,1.604-4.114,2.176 C58.93,35.608,59.294,37.58,59.374,39.592z M40.686,38.698c0.145-1.714,0.488-3.38,1.014-4.974c-1.43-0.573-2.814-1.301-4.127-2.184 c-1.644,2.295-2.669,5.062-2.829,8.052h5.887C40.643,39.294,40.66,38.996,40.686,38.698z M49.175,33.656V25.46c-2.391,2.05-4.172,4.553-5.326,7.276C45.584,33.278,47.375,33.584,49.175,33.656z M46.724,25.493c-3.192,0.7-6.012,2.4-8.115,4.753c1.17,0.774,2.4,1.419,3.67,1.931 C43.315,29.703,44.814,27.439,46.724,25.493z M76.936,5H23.065c-3.556,0-6.45,2.894-6.45,6.45v77.1c0,3.558,2.894,6.45,6.45,6.45h53.869c3.558,0,6.45-2.893,6.45-6.45 v-77.1C83.385,7.894,80.491,5,76.936,5z M80.16,88.55c0,1.778-1.447,3.226-3.227,3.226H23.065c-1.778,0-3.225-1.446-3.225-3.226 v-77.1c0-1.778,1.446-3.225,3.225-3.225h53.869c1.778,0,3.227,1.447,3.227,3.225V88.55z M68.887,71.857H32.768c-1.336,0-2.419,1.082-2.419,2.418s1.083,2.418,2.419,2.418h36.119c1.336,0,2.418-1.082,2.418-2.418 S70.223,71.857,68.887,71.857z" />
     </svg>
   );
 }
 
 export function Lock({ className = "" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 20 20" aria-hidden="true" className={className}>
-      <path d="M6 9V6.5a4 4 0 0 1 8 0V9" fill="none" stroke={NAVY} strokeWidth="2.5" />
-      <rect x="3" y="9" width="14" height="9" rx="2" fill={NAVY} />
+    <svg viewBox="2 2 20 20" aria-hidden="true" className={className} fill={NAVY}>
+      <path d="M6 22h12c1.1 0 2-.9 2-2v-9c0-1.1-.9-2-2-2h-1V7c0-2.76-2.24-5-5-5S7 4.24 7 7v2H6c-1.1 0-2 .9-2 2v9c0 1.1.9 2 2 2M9 7c0-1.65 1.35-3 3-3s3 1.35 3 3v2H9z" />
     </svg>
   );
 }
 
-const UNION_JACK = (
-  <>
-    <path d="M0 0L15 10M15 0L0 10" stroke="#fff" strokeWidth="2.4" />
-    <path d="M0 0L15 10M15 0L0 10" stroke="#c8102e" strokeWidth="1" />
-    <path d="M7.5 0V10M0 5H15" stroke="#fff" strokeWidth="3.4" />
-    <path d="M7.5 0V10M0 5H15" stroke="#c8102e" strokeWidth="2" />
-  </>
-);
-
-/** Three bands of equal size. */
-const bands = (upright: boolean, ...colours: [string, string, string]) =>
-  colours.map((colour, i) => (
-    <rect
-      key={colour}
-      x={upright ? i * 10 : 0}
-      y={upright ? 0 : (i * 20) / 3}
-      width={upright ? 10 : 30}
-      height={upright ? 20 : 20 / 3}
-      fill={colour}
-    />
-  ));
-
-/** Simplified for their size, on a 30 × 20 grid. */
-const FLAGS: Record<string, ReactNode> = {
-  Australia: (
-    <>
-      <rect width="30" height="20" fill="#012169" />
-      {UNION_JACK}
-      <g fill="#fff">
-        <circle cx="7.5" cy="15" r="2" />
-        <circle cx="23" cy="3.5" r="1.2" />
-        <circle cx="19" cy="9" r="1.2" />
-        <circle cx="27" cy="8" r="1.2" />
-        <circle cx="23" cy="16.5" r="1.2" />
-      </g>
-    </>
-  ),
-  Canada: (
-    <>
-      <rect width="30" height="20" fill="#fff" />
-      <path
-        d="M0 0H7.5V20H0ZM22.5 0H30V20H22.5ZM15 3L16.5 6L18.2 5.200L17.6 9L20.5 7.500L20 9.500L21.5 10L18 13L18.3 14.200L15.4 13.800V17H14.600V13.800L11.7 14.200L12 13L8.5 10L10 9.500L9.5 7.500L12.4 9L11.8 5.200L13.5 6Z"
-        fill="#d80621"
-      />
-    </>
-  ),
-  Egypt: (
-    <>
-      {bands(false, "#ce1126", "#fff", "#000")}
-      <path
-        d="M15 7L16 8.500L18 8V11.500L16 12.500L15 13.200L14 12.500L12 11.500V8L14 8.500Z"
-        fill="#c09300"
-      />
-    </>
-  ),
-  France: bands(true, "#0055a4", "#fff", "#ef4135"),
-  India: (
-    <>
-      {bands(false, "#ff9933", "#fff", "#138808")}
-      <g fill="none" stroke="#000080" strokeWidth="0.6">
-        <circle cx="15" cy="10" r="2.5" />
-        <path d="M15 7.500V12.500M12.5 10H17.500M13.2 8.200L16.8 11.800M16.8 8.200L13.2 11.8" />
-      </g>
-    </>
-  ),
-  Italy: bands(true, "#009246", "#fff", "#ce2b37"),
-  Japan: (
-    <>
-      <rect width="30" height="20" fill="#fff" />
-      <circle cx="15" cy="10" r="6" fill="#bc002d" />
-    </>
-  ),
-  Mexico: (
-    <>
-      {bands(true, "#006847", "#fff", "#ce1126")}
-      <path d="M12 11Q15 15 18 11" fill="none" stroke="#006847" strokeWidth="1.2" />
-      <path d="M12.5 9L15 6L17.5 8.500L15.5 11.500H14Z" fill="#8f4620" />
-    </>
-  ),
+const FLAGS: Record<string, string> = {
+  Australia: australia,
+  Canada: canada,
+  Egypt: egypt,
+  France: france,
+  India: india,
+  Italy: italy,
+  Japan: japan,
+  Mexico: mexico,
 };
 
 /** Decorative, because the country's name is always beside it. */
 export function Flag({ country, className = "" }: { country: string; className?: string }) {
   return (
-    <svg
-      viewBox="0 0 30 20"
-      aria-hidden="true"
-      className={`rounded-sm outline-2 outline-navy ${className}`}
-    >
-      {FLAGS[country]}
-    </svg>
+    <img
+      src={FLAGS[country]}
+      alt=""
+      width={20}
+      height={15}
+      className={`w-auto rounded-sm outline-2 outline-navy ${className}`}
+    />
   );
 }

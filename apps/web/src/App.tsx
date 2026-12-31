@@ -1,5 +1,6 @@
 import { ROOM_CODE_LENGTH, roomCodeSchema } from "@gaggle/protocol";
 import { Route, Switch } from "wouter";
+import { CreditsPage } from "./Credits.tsx";
 import { HelpPage } from "./Help.tsx";
 import { Home } from "./Home.tsx";
 import { RoomMissing, RoomPage } from "./RoomPage.tsx";
@@ -9,6 +10,9 @@ export function App() {
     <Switch>
       <Route path="/">
         <Home />
+      </Route>
+      <Route path="/credits">
+        <CreditsPage />
       </Route>
       <Route path="/help/:gameId">{({ gameId }) => <HelpPage gameId={gameId} />}</Route>
       <Route path="/:code">

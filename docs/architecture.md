@@ -67,6 +67,8 @@ else with a seat watches. People who have not joined the room see nothing of the
   `Game`, and starting one gives a `Match`, which is all the room deals with.
 - `packages/games` holds the games, with separate lists for the server and the web app.
 
+The page at `/credits` lists whoever made the art, from each game's `credits.ts`.
+
 **A move** arrives as `act` with the match ID and the phase it was made in. The match
 drops it if either is out of date, so double taps and late messages are harmless.
 
