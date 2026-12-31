@@ -47,8 +47,6 @@ export function Spectrums({
   const column = (kind: Kind, cards: { label: string; slot: number }[]) => (
     <Column kind={kind} cards={cards} board={board} editing={editing} />
   );
-  const slotOf = (adjective: string) =>
-    board.adjectives.find(({ word }) => word === adjective)?.slot ?? 0;
   return (
     <section
       aria-label="Spectrums"
@@ -66,23 +64,7 @@ export function Spectrums({
         "adjective",
         board.adjectives.map(({ word, slot }) => ({ label: word, slot })),
       )}
-      <svg
-        viewBox={`0 0 10 ${SLOTS}`}
-        preserveAspectRatio="none"
-        aria-hidden="true"
-        className="size-full"
-        stroke="#ffffff"
-        strokeWidth="3"
-        strokeDasharray="5 5"
-      >
-        {board.links.map(({ adjective, guess }) => (
-          <path
-            key={`${guess} ${adjective}`}
-            d={`M0 ${slotOf(adjective) + 0.5}L10 ${(board.guesses[guess] ?? 0) + 0.5}`}
-            vectorEffect="non-scaling-stroke"
-          />
-        ))}
-      </svg>
+      <span />
       {column(
         "guess",
         board.guesses.map((slot, i) => ({ label: guesses[i] ?? "", slot })),

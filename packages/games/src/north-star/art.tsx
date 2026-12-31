@@ -54,3 +54,23 @@ export function AsToken({ pair, className = "" }: { pair: number; className?: st
     </svg>
   );
 }
+
+/** An eye, crossed out to hide something and open to show it. */
+export function EyeIcon({ open, className = "" }: { open: boolean; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M2 12C6 3 18 3 22 12C18 21 6 21 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+      {!open && <path d="M4 3L20 21" />}
+    </svg>
+  );
+}

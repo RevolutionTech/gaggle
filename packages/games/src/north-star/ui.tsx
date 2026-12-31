@@ -2,7 +2,7 @@ import { isSingleWord, type PlayerId } from "@gaggle/game-kit";
 import type { GameUiProps } from "@gaggle/game-kit/client";
 import { Button, TextField } from "@gaggle/game-kit/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { NorthStarIcon } from "./art.tsx";
+import { EyeIcon, NorthStarIcon } from "./art.tsx";
 import { Spectrums } from "./board.tsx";
 import { GuideTurn, Links } from "./guideTurn.tsx";
 import {
@@ -32,7 +32,7 @@ export function NorthStar(props: Props) {
     case "guess":
       return (
         <Screen>
-          {isGuide ? <Listen {...props} /> : <Discuss key={turn} {...props} />}
+          {isGuide ? <Listen key={turn} {...props} /> : <Discuss key={turn} {...props} />}
           <SharedBoard {...props} />
           {isGuide && <HandPreview hand={view.yourHand ?? []} />}
         </Screen>
@@ -47,7 +47,7 @@ export function NorthStar(props: Props) {
                   ? "Does it describe your secret word?"
                   : "How relevant is it to your secret word?"}
               </Intro>
-              <SecretWord word={view.secretWord} />
+              <GuidesWord key={`word ${turn}`} view={view} />
               <GuideTurn key={turn} {...props} />
             </>
           ) : (
@@ -153,7 +153,7 @@ function Listen(props: Props) {
       <Intro title="Shh! They're thinking">
         Listen in, but don't give anything away. {guessesLeft(view)}.
       </Intro>
-      <SecretWord word={view.secretWord} />
+      <GuidesWord view={view} />
       <Suggestion {...props} />
     </>
   );
@@ -322,17 +322,51 @@ function SharedBoard({ view: { board, guesses } }: { view: View }) {
   );
 }
 
-function SecretWord({ word, label = "Your secret word" }: { word: string | null; label?: string }) {
+/** Covered once the Guide has made their first move, in case others see the phone. */
+function GuidesWord({ view }: { view: View }) {
+  const [shown, setShown] = useState(view.board.adjectives.length === 0);
+  return (
+    <SecretWord word={shown ? view.secretWord : null} label="Your secret word">
+      <button
+        type="button"
+        aria-label={shown ? "Hide secret word" : "Show secret word"}
+        onClick={() => setShown(!shown)}
+        className="-mr-2 ml-auto flex size-12 shrink-0 items-center justify-center rounded-lg"
+      >
+        <EyeIcon open={shown} className="size-7" />
+      </button>
+    </SecretWord>
+  );
+}
+
+/** Shows dots in place of a word that is null. */
+function SecretWord({
+  word,
+  label,
+  children,
+}: {
+  word: string | null;
+  label: string;
+  children?: ReactNode;
+}) {
   return (
     <section
       aria-label={label}
       className="flex items-center gap-3 rounded-2xl border-2 border-navy bg-navy px-4 py-2 text-white"
     >
       <NorthStarIcon className="size-9 shrink-0" />
-      <div>
+      <div className="min-w-0">
         <p className="text-sm">{label}</p>
-        <p className="font-extrabold text-2xl leading-tight">{word}</p>
+        <p className="font-extrabold text-2xl leading-tight">
+          {word ?? (
+            <>
+              <span aria-hidden="true">••••••</span>
+              <span className="sr-only">Hidden</span>
+            </>
+          )}
+        </p>
       </div>
+      {children}
     </section>
   );
 }

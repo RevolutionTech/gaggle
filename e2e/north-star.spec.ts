@@ -84,6 +84,13 @@ test("three find the secret word together while a fourth watches", async ({ brow
     await expect(page.getByText(secret, { exact: true })).toHaveCount(0);
   }
   await expect(heading(ann)).toHaveText("Shh! They're thinking");
+  // The Guide's word is covered after their first move, until they ask to see it.
+  await expect(card).toContainText("Hidden");
+  await expect(card).not.toContainText(secret);
+  await ann.getByRole("button", { name: "Show secret word" }).click();
+  await expect(card).toContainText(secret);
+  await ann.getByRole("button", { name: "Hide secret word" }).click();
+  await expect(card).not.toContainText(secret);
 
   // One guesser suggests and the other replaces it.
   await bob.getByRole("textbox").fill("ice cream");
