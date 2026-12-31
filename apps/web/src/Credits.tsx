@@ -4,8 +4,26 @@ import { Link } from "wouter";
 import { Screen } from "./Screen.tsx";
 import { SettingsBar } from "./Settings.tsx";
 
-/** Art used outside the games. */
-const APP_CREDITS: readonly Credit[] = [
+/** Art in the logo, the app icons and the pictures of more than one game. */
+const PICTURE_CREDITS: readonly Credit[] = [
+  {
+    art: "Geese, caps, sunglasses and pencil",
+    author: "Twitter and contributors",
+    source: "Twemoji",
+    url: "https://github.com/jdecked/twemoji",
+    license: "CC BY 4.0",
+  },
+  {
+    art: "Flower",
+    author: "Lucide Contributors",
+    source: "Lucide Lab",
+    url: "https://github.com/lucide-icons/lucide-lab",
+    license: "ISC",
+  },
+];
+
+/** Icons used outside the games. */
+const BUTTON_CREDITS: readonly Credit[] = [
   {
     art: "Help, leave, share and settings",
     author: "Lucide Contributors",
@@ -28,7 +46,8 @@ export function CreditsPage() {
         Thank you to everyone who shares the icons we use. We changed the colors and sizes of some
         of them.
       </p>
-      <CreditList title="Buttons" credits={APP_CREDITS} />
+      <CreditList title="Logo and pictures" credits={PICTURE_CREDITS} />
+      <CreditList title="Buttons" credits={BUTTON_CREDITS} />
       {games.map(({ meta, credits }) => (
         <CreditList key={meta.id} title={meta.name} credits={credits} />
       ))}

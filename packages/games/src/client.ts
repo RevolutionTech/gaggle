@@ -23,6 +23,7 @@ import { SkippingStonesHelp } from "./skipping-stones/help.tsx";
 import { meta as skippingStones } from "./skipping-stones/shared.ts";
 import skippingStonesSplash from "./skipping-stones/splash.svg";
 import { SkippingStones } from "./skipping-stones/ui.tsx";
+import { credits as surfwordsCredits } from "./surfwords/credits.ts";
 import { SurfwordsHelp } from "./surfwords/help.tsx";
 import { meta as surfwords } from "./surfwords/shared.ts";
 import surfwordsSplash from "./surfwords/splash.svg";
@@ -45,7 +46,7 @@ import { TrickPaperScissors } from "./trick-paper-scissors/ui.tsx";
 
 /** Every playable game. */
 export const clientGames: readonly ClientGame[] = [
-  defineClientGame(surfwords, surfwordsSplash, Surfwords, SurfwordsHelp),
+  defineClientGame(surfwords, surfwordsSplash, Surfwords, SurfwordsHelp, surfwordsCredits),
   defineClientGame(
     skippingStones,
     skippingStonesSplash,
