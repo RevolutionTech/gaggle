@@ -171,26 +171,30 @@ test("a shift slides cards until they touch the next card or the edge", () => {
   expect(shifted(column, 10, "up")).toEqual(["01...", "f6...", ".b...", ".g..."]);
 });
 
-test("offers a shift from each side of an empty cell that has a card", () => {
-  expect(shiftsOf({ cards: plain(), stones: [] })).toEqual([]);
-  const middle = plain().filter((card) => card.id !== 7);
-  expect(shiftsOf({ cards: middle, stones: [] })).toEqual([
-    { cell: 7, direction: "up" },
-    { cell: 7, direction: "down" },
+test("offers shifts only in the stone's own row and column", () => {
+  const without = (...gone: number[]) => ({
+    cards: plain().filter((card) => !gone.includes(card.id)),
+    stones: [],
+  });
+  const at = (card: number) => stone(0, card, false);
+  expect(shiftsOf(without(), at(6))).toEqual([]);
+  // The gap at 7 is in the same row as 5 and the same column as 17, but neither for 10.
+  expect(shiftsOf(without(7), at(5))).toEqual([
     { cell: 7, direction: "left" },
     { cell: 7, direction: "right" },
   ]);
-  const corner = plain().filter((card) => card.id !== 0);
-  expect(shiftsOf({ cards: corner, stones: [] })).toEqual([
-    { cell: 0, direction: "up" },
-    { cell: 0, direction: "left" },
+  expect(shiftsOf(without(7), at(17))).toEqual([
+    { cell: 7, direction: "up" },
+    { cell: 7, direction: "down" },
   ]);
+  expect(shiftsOf(without(7), at(10))).toEqual([]);
+  // Nothing can slide in from beyond the edge, or from another empty cell.
+  expect(shiftsOf(without(5, 6), at(9))).toEqual([{ cell: 6, direction: "left" }]);
 });
 
 test("a player can shift before they skip, and stones ride along", () => {
   const cards = plain().filter((card) => card.id !== 17);
   match = start(cards, corners);
-  // 16 and 18 only become neighbours once the gap between them closes.
   const shift: Shift = { cell: 17, direction: "left" };
   expect(play(0, 19)).toBe(false);
   expect(play(1, 12, match, shift)).toBe(true);
@@ -201,14 +205,16 @@ test("a player can shift before they skip, and stones ride along", () => {
   expect(pond.stones[1]?.card).toBe(12);
 });
 
-test("rejects shifts into a card, or from where there is none", () => {
+test("rejects shifts into a card, from where there is none, or away from the stone", () => {
+  // Stone 0 is on 16, so the gap at 15 is in its row but not its column.
   match = start(
-    plain().filter((card) => card.id !== 5),
+    plain().filter((card) => card.id !== 15),
     corners,
   );
-  expect(play(0, 15, match, { cell: 6, direction: "left" })).toBe(false);
-  expect(play(0, 15, match, { cell: 5, direction: "right" })).toBe(false);
-  expect(play(0, 15, match, { cell: 5, direction: "down" })).toBe(true);
+  expect(play(0, 11, match, { cell: 14, direction: "left" })).toBe(false);
+  expect(play(0, 11, match, { cell: 15, direction: "right" })).toBe(false);
+  expect(play(0, 11, match, { cell: 15, direction: "down" })).toBe(false);
+  expect(play(0, 10, match, { cell: 15, direction: "left" })).toBe(true);
 });
 
 test("rejects moves that are not allowed", () => {

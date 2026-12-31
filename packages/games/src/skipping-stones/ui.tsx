@@ -49,11 +49,19 @@ export function SkippingStones({ view, you, players, online, act }: Props) {
   const pond = shift ? shiftPond(step.pond, shift) : step.pond;
   const stone = pickedStone === null ? undefined : pond.stones[pickedStone];
   const targets = stone ? destinations(pond, stone) : [];
-  const turns = yourTurn && !shift ? turnsOf(pond, yourSeat) : [];
-  // Leaves out a shift that would leave the player without a stone to skip.
-  const shifts = shiftsOf(pond).filter((s) =>
-    turns.some((t) => t.shift?.cell === s.cell && t.shift.direction === s.direction),
-  );
+  const turns = yourTurn ? turnsOf(step.pond, yourSeat) : [];
+  // Leaves out a shift after which the stone could not move.
+  const shifts =
+    stone && !shift
+      ? shiftsOf(pond, stone).filter((s) =>
+          turns.some(
+            (t) =>
+              t.stone === pickedStone &&
+              t.shift?.cell === s.cell &&
+              t.shift.direction === s.direction,
+          ),
+        )
+      : [];
 
   const nameOf = (seat: Seat) =>
     players.find((p) => p.id === view.players[seat])?.name ?? "Someone";
@@ -63,7 +71,8 @@ export function SkippingStones({ view, you, players, online, act }: Props) {
   function tap(card: Card) {
     const index = pond.stones.findIndex((s) => s.card === card.id && s.seat === yourSeat);
     if (index !== -1) {
-      setDraft({ moves: view.moves, shift, stone: index === pickedStone ? null : index });
+      // A shift goes with the stone it was made for, so this also undoes it.
+      setDraft({ moves: view.moves, shift: null, stone: index === pickedStone ? null : index });
     } else if (pickedStone !== null) {
       act({ shift, stone: pickedStone, card: card.id });
     }
@@ -87,7 +96,7 @@ export function SkippingStones({ view, you, players, online, act }: Props) {
           {shift && (
             <button
               type="button"
-              onClick={() => setDraft({ moves: view.moves, shift: null, stone: null })}
+              onClick={() => setDraft({ ...draft, shift: null })}
               className="-my-3 min-h-11 px-2 font-bold underline"
             >
               Undo shift
@@ -104,7 +113,7 @@ export function SkippingStones({ view, you, players, online, act }: Props) {
             const on = stoneOn(pond, card);
             const isTarget = targets.includes(card);
             const isYours = on !== undefined && on.seat === yourSeat;
-            const stuck = on !== undefined && destinations(pond, on).length === 0;
+            const stuck = !turns.some((t) => pond.stones[t.stone] === on);
             return (
               <Spot key={card.id} cell={card.cell} turned={nearSeat === 1}>
                 <button
@@ -138,7 +147,7 @@ export function SkippingStones({ view, you, players, online, act }: Props) {
                 label={shiftLabel(s)}
                 direction={nearSeat === 1 ? OPPOSITE[s.direction] : s.direction}
                 disabled={!online}
-                onClick={() => setDraft({ moves: view.moves, shift: s, stone: null })}
+                onClick={() => setDraft({ ...draft, shift: s })}
               />
             </Spot>
           ))}
@@ -186,16 +195,12 @@ export function SkippingStones({ view, you, players, online, act }: Props) {
       const stuck: Seat = view.moves % 2 === 0 ? 0 : 1;
       return stuck === yourSeat ? "You have no moves left." : `${nameOf(stuck)} has no moves left.`;
     }
-    if (stone) return "Now tap a highlighted card to skip to.";
-    if (shift) return "Now tap one of your stones.";
+    if (shift) return "Now tap a highlighted card.";
+    if (stone && shifts.length === 0) return "Now tap a highlighted card to skip to.";
+    if (stone && targets.length === 0) return "Tap an arrow to shift a row or column first.";
+    if (stone) return "Tap a highlighted card, or first an arrow to shift a row or column.";
     const recap = last ? recapOf(last.seat, last.collected) : "";
-    if (!yourTurn) return recap;
-    const hint = !turns.some((t) => t.shift === null)
-      ? "Your stones are stuck. Tap an arrow to shift the pond."
-      : shifts.length > 0
-        ? "Tap a stone, or first an arrow to shift the pond."
-        : "Tap one of your stones.";
-    return `${recap} ${hint}`.trim();
+    return yourTurn ? `${recap} Tap one of your stones.`.trim() : recap;
   }
 
   function recapOf(seat: Seat, cards: readonly Collected[]): string {

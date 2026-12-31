@@ -33,14 +33,17 @@ export function SkippingStonesHelp() {
       </HelpSection>
       <HelpSection title="On your turn">
         <li>
+          <strong>Pick:</strong> tap the stone you want to skip.
+        </li>
+        <li>
           <strong>Shift, if you like:</strong> tap an arrow{" "}
           <ArrowIcon className="inline size-6 rotate-90" /> in an empty space to slide the cards
           beside it that way. They stop when they touch the next card or the edge of the pond. You
-          can do this once, before you skip.
+          can do this once, and only in the row or column that your stone is in.
         </li>
         <li>
-          <strong>Skip:</strong> move one of your stones to a card next to it, but not diagonally or
-          onto another stone or an empty space.
+          <strong>Skip:</strong> move that stone to a card next to it, but not diagonally or onto
+          another stone or an empty space.
         </li>
         <li>
           <strong>Flip:</strong> your stone turns over. If it was on its ripple side, every card

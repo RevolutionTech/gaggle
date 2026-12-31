@@ -57,8 +57,8 @@ const shiftSchema = z.object({ cell: cellSchema, direction: z.enum(DIRECTIONS) }
 export type Shift = z.infer<typeof shiftSchema>;
 
 /**
- * A whole turn: a shift if the player wants one, and then a skip. `stone` is a position in
- * `Pond.stones`, and `card` the id of the card to move it to.
+ * A whole turn: the player picks a stone, may shift its row or column, and then skips it.
+ * `stone` is a position in `Pond.stones`, and `card` the id of the card to move it to.
  */
 export const actionSchema = z.object({
   shift: shiftSchema.nullable(),
@@ -143,17 +143,18 @@ function cellsBeyond(cell: number, direction: Direction, backwards = false): num
   return cells;
 }
 
-/** Every shift that would move a card: one for each side of an empty cell that has a card. */
-export function shiftsOf(pond: Pond): Shift[] {
+/** Every shift in a stone's row or column that would move a card, whether or not its own. */
+export function shiftsOf(pond: Pond, stone: Stone): Shift[] {
   const taken = new Set(pond.cards.map((card) => card.cell));
-  return Array.from({ length: COLUMNS * ROWS }, (_, cell) => cell)
-    .filter((cell) => !taken.has(cell))
-    .flatMap((cell) =>
-      DIRECTIONS.filter((direction) => {
-        const [behind] = cellsBeyond(cell, direction, true);
-        return behind !== undefined && taken.has(behind);
-      }).map((direction) => ({ cell, direction })),
-    );
+  const from = pond.cards.find((card) => card.id === stone.card)?.cell;
+  if (from === undefined) return [];
+  return DIRECTIONS.flatMap((direction) => {
+    const line = [...cellsBeyond(from, direction), ...cellsBeyond(from, direction, true)];
+    return line
+      .filter((cell) => !taken.has(cell))
+      .filter((cell) => taken.has(cellsBeyond(cell, direction, true)[0] ?? -1))
+      .map((cell) => ({ cell, direction }));
+  });
 }
 
 /**
@@ -178,14 +179,17 @@ export function shiftPond(pond: Pond, { cell, direction }: Shift): Pond {
 
 /** Everything a player could do with their turn. */
 export const turnsOf = (pond: Pond, seat: Seat): Action[] =>
-  [null, ...shiftsOf(pond)].flatMap((shift) => {
-    const shifted = shift ? shiftPond(pond, shift) : pond;
-    return shifted.stones.flatMap((stone, i) =>
-      stone.seat === seat
-        ? destinations(shifted, stone).map((card) => ({ shift, stone: i, card: card.id }))
-        : [],
-    );
-  });
+  pond.stones.flatMap((stone, i) =>
+    stone.seat === seat
+      ? [null, ...shiftsOf(pond, stone)].flatMap((shift) =>
+          destinations(shift ? shiftPond(pond, shift) : pond, stone).map((card) => ({
+            shift,
+            stone: i,
+            card: card.id,
+          })),
+        )
+      : [],
+  );
 
 export function scoreOf(collected: readonly Collected[]) {
   const counts = THINGS.map((thing) => collected.filter((card) => card.thing === thing).length);

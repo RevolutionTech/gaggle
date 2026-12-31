@@ -70,21 +70,30 @@ export async function inTurnOrder(a: Page, b: Page): Promise<[Page, Page]> {
   return (await headline(a).textContent()) === "Your turn" ? [a, b] : [b, a];
 }
 
-/** The arrows that shift a row or column in Skipping Stones. */
+/** The arrows that shift the picked stone's row or column in Skipping Stones. */
 export const arrows = (page: Page) => page.getByRole("button", { name: /^Shift / });
+
+/** The player's own stones that they can pick in Skipping Stones. */
+export const stones = (page: Page) =>
+  page.getByRole("button", { name: /your (smooth|ripple) stone$/, disabled: false });
+
+/** The cards that the picked stone can skip to. */
+export const targets = (page: Page) =>
+  page.getByRole("button", { name: /^Row .* underneath$/, disabled: false });
 
 /** Takes any one turn in Skipping Stones. `pick` chooses from a number of options. */
 export async function skipStone(page: Page, pick = (_options: number) => 0) {
   await expect(headline(page)).toHaveText("Your turn");
-  // Before a stone is picked, only the player's own stones that can move are enabled.
-  const stones = page.getByRole("button", { name: /your (smooth|ripple) stone$/, disabled: false });
+  await stones(page)
+    .nth(pick(await stones(page).count()))
+    .click();
   const shifts = await arrows(page).count();
-  if ((await stones.count()) === 0 || (shifts > 0 && pick(2) === 1)) {
+  if ((await targets(page).count()) === 0 || (shifts > 0 && pick(2) === 1)) {
     await arrows(page).nth(pick(shifts)).click();
     await expect(page.getByRole("button", { name: "Undo shift" })).toBeVisible();
   }
-  await stones.nth(pick(await stones.count())).click();
-  const cards = page.getByRole("button", { name: /^Row .* underneath$/, disabled: false });
-  await cards.nth(pick(await cards.count())).click();
+  await targets(page)
+    .nth(pick(await targets(page).count()))
+    .click();
   await expect(headline(page)).not.toHaveText("Your turn");
 }

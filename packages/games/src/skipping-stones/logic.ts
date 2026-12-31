@@ -75,12 +75,11 @@ export const skippingStones = defineGame<State, Action, View>({
   act(state, action, player) {
     const seat = turnOf(state);
     if (state.players[seat] !== player) return null;
-    const shifted = action.shift && shifting(state.pond, action.shift);
+    const stone = state.pond.stones[action.stone];
+    if (stone?.seat !== seat) return null;
+    const shifted = action.shift && shifting(state.pond, stone, action.shift);
     if (action.shift && !shifted) return null;
     const pond = shifted ?? state.pond;
-
-    const stone = pond.stones[action.stone];
-    if (stone?.seat !== seat) return null;
     const target = destinations(pond, stone).find((card) => card.id === action.card);
     if (!target) return null;
 
@@ -123,9 +122,9 @@ export const skippingStones = defineGame<State, Action, View>({
 
 const turnOf = (state: State): Seat => (state.moves % 2 === 0 ? 0 : 1);
 
-/** Returns null if no card would slide that way. */
-const shifting = (pond: Pond, shift: Shift): Pond | null =>
-  shiftsOf(pond).some((s) => s.cell === shift.cell && s.direction === shift.direction)
+/** Returns null if no card would slide that way, or it is not the stone's row or column. */
+const shifting = (pond: Pond, stone: Stone, shift: Shift): Pond | null =>
+  shiftsOf(pond, stone).some((s) => s.cell === shift.cell && s.direction === shift.direction)
     ? shiftPond(pond, shift)
     : null;
 

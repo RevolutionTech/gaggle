@@ -8,6 +8,8 @@ import {
   player,
   skipStone,
   startRoom,
+  stones,
+  targets,
   test,
 } from "./helpers.ts";
 
@@ -99,9 +101,18 @@ test("a player can shift the pond, undo it, and shift it again", async ({ browse
   let [mover, other] = await inTurnOrder(ann, bob);
   await expect(arrows(mover)).toHaveCount(0);
 
+  /** Picks a stone with an arrow in its row or column, if there is one. */
+  const pickShiftable = async (page: Page) => {
+    for (const stone of await stones(page).all()) {
+      await stone.click();
+      if ((await arrows(page).count()) > 0) return true;
+      await stone.click();
+    }
+    return false;
+  };
   // There is nowhere to shift to until someone has collected a card.
   const random = (options: number) => Math.floor(Math.random() * options);
-  while ((await arrows(mover).count()) === 0) {
+  while (!(await pickShiftable(mover))) {
     await skipStone(mover, random);
     [mover, other] = [other, mover];
     await expect(headline(mover)).toHaveText("Your turn");
@@ -122,14 +133,7 @@ test("a player can shift the pond, undo it, and shift it again", async ({ browse
   await other.emulateMedia({ reducedMotion: "no-preference" });
   await arrows(mover).first().click();
   expect(await names(other)).toEqual(theirs);
-  await mover
-    .getByRole("button", { name: /your (smooth|ripple) stone$/, disabled: false })
-    .first()
-    .click();
-  await mover
-    .getByRole("button", { name: /^Row .* underneath$/, disabled: false })
-    .first()
-    .click();
+  await targets(mover).first().click();
   await expect(headline(other)).toHaveText(/ shifts the pond$/);
   await expect(headline(other)).toHaveText(/ skips a stone$/);
   await expect(headline(other)).toHaveText(/Your turn|win|draw/);
