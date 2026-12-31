@@ -71,28 +71,19 @@ export function GameScreen({ match, endsAt, streams, onOpenLobby, ...room }: Pro
 
       {match.isOver &&
         (isHost ? (
-          <div className="flex flex-col gap-2">
-            {canRematch && (
-              <Button
-                disabled={!online}
-                onClick={() =>
-                  send({
-                    type: "startGame",
-                    playerIds: match.players.map((p) => p.id),
-                  })
-                }
-              >
-                Play again
-              </Button>
-            )}
+          canRematch && (
             <Button
-              variant="secondary"
               disabled={!online}
-              onClick={() => send({ type: "endGame" })}
+              onClick={() =>
+                send({
+                  type: "startGame",
+                  playerIds: match.players.map((p) => p.id),
+                })
+              }
             >
-              Change players
+              Play again
             </Button>
-          </div>
+          )
         ) : (
           <p className="text-center">Waiting for {hostName} to start the next game.</p>
         ))}
