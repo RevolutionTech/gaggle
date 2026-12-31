@@ -23,6 +23,7 @@ export function Lobby({ notifications, onReturnToGame, ...props }: Props) {
   const [managing, setManaging] = useState<string | null>(null);
   const isHost = you === view.hostId;
   const hostName = view.players.find((p) => p.id === view.hostId)?.name;
+  const isPlaying = view.match !== null && !view.match.isOver;
 
   return (
     <>
@@ -30,7 +31,7 @@ export function Lobby({ notifications, onReturnToGame, ...props }: Props) {
       {view.match && (
         <div className="flex flex-col gap-2">
           <Button onClick={onReturnToGame}>Back to the game</Button>
-          {isHost && (
+          {isHost && isPlaying && (
             <Button variant="danger" disabled={!online} onClick={() => send({ type: "endGame" })}>
               End the game
             </Button>
@@ -96,7 +97,7 @@ export function Lobby({ notifications, onReturnToGame, ...props }: Props) {
         </ul>
       </section>
 
-      {!view.match &&
+      {!isPlaying &&
         (isHost ? (
           <StartGame {...props} />
         ) : (

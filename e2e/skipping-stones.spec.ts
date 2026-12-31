@@ -172,8 +172,17 @@ test("leaving forfeits, and the host can open the room during a game", async ({ 
   await expect(ann.getByText("Bob left.")).toBeVisible();
   await expect(ann.getByRole("button", { name: "Play again" })).toBeHidden();
   await ann.getByRole("button", { name: /^Room/ }).click();
-  await ann.getByRole("button", { name: "End the game" }).click();
+  await expect(ann.getByRole("button", { name: "End the game" })).toBeHidden();
   await expect(ann.getByRole("button", { name: "Needs 1 more player" })).toBeDisabled();
+
+  const cat = await phone(browser);
+  await cat.goto(ann.url());
+  // Cat lands on the finished game rather than the lobby, so `join` does not fit.
+  await cat.getByLabel("Your name").fill("Cat");
+  await cat.getByRole("button", { name: "Join", exact: true }).click();
+  await expect(player(ann, "Cat")).toBeVisible();
+  await ann.getByRole("button", { name: START }).click();
+  for (const page of [ann, cat]) await expect(headline(page)).toContainText("turn");
 });
 
 test("the pond and the help fit a narrow phone", async ({ browser }) => {
