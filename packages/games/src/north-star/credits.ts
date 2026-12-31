@@ -29,4 +29,11 @@ export const credits: readonly Credit[] = [
     url: "https://lucide.dev",
     license: "ISC",
   },
+  {
+    art: "Black hole",
+    author: "Simon Martin",
+    source: "The Noun Project",
+    url: "https://thenounproject.com/icon/black-hole-110006/",
+    license: "CC BY 3.0",
+  },
 ];

@@ -15,4 +15,18 @@ export const credits: readonly Credit[] = [
     url: "https://github.com/jdecked/twemoji",
     license: "CC BY 4.0",
   },
+  {
+    art: "Mango",
+    author: "Wahyuntitle",
+    source: "The Noun Project",
+    url: "https://thenounproject.com/icon/mango-1137984/",
+    license: "CC BY 3.0",
+  },
+  {
+    art: "Dragon fruit",
+    author: "Oksana Latysheva",
+    source: "The Noun Project",
+    url: "https://thenounproject.com/icon/dragon-fruit-891132/",
+    license: "CC BY 3.0",
+  },
 ];

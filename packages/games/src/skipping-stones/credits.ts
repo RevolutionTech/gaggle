@@ -29,4 +29,11 @@ export const credits: readonly Credit[] = [
     url: "https://lucide.dev",
     license: "ISC",
   },
+  {
+    art: "Lily pad",
+    author: "KP Arts",
+    source: "The Noun Project",
+    url: "https://thenounproject.com/icon/lotus-leaf-4408193/",
+    license: "CC BY 3.0",
+  },
 ];
