@@ -37,8 +37,8 @@ The ones that are easy to get wrong:
   the move number. When everyone answers at once, keep it the same for the whole round,
   or one player's answer would cancel another's.
 - **`awaiting`** lists the players the game cannot go on without. They get a notification if
-  they turned them on and are not looking at the game. Everyone listed is told once per
-  `phaseKey`. Leave out moves that anyone may make.
+  they turned them on and are not looking at the game. Everyone listed is told at most once
+  per `phaseKey`, and not again until they have looked. Leave out moves that anyone may make.
 - **`removePlayer`** must leave a game that can still finish. Do not wait for the player
   who left.
 
