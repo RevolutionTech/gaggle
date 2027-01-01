@@ -28,8 +28,8 @@ sockets that send no `hello` within 10 seconds, and sockets opened by other site
 Creating a room means choosing its game, which never changes. To play something else, people
 create another room.
 
-`POST /api/rooms` creates an empty room and returns its code. The page for a room,
-`/:code`, then opens a socket. The home page has none.
+`POST /api/rooms` creates an empty room and returns its code. The home page and each game's
+landing page send it. Only the page for a room, `/:code`, opens a socket.
 
 1. After `welcome`, the client sends `enter` with the room code and its seat token.
 2. The server replies `noRoom`, or `room` with the full view for that client. It
@@ -67,7 +67,10 @@ else with a seat watches. People who have not joined the room see nothing of the
   `Game`, and starting one gives a `Match`, which is all the room deals with.
 - `packages/games` holds the games, with separate lists for the server and the web app.
 
-The page at `/credits` lists whoever made the art, from each game's `credits.ts`.
+Each game has a landing page at `/games/:gameId`, for links from elsewhere: the app itself
+does not link to it. How to play has no page of its own, and opens over the landing page, the
+lobby or the game. The page at `/credits` lists each game's designer, if its `meta` names one,
+and whoever made the art, from its `credits.ts`.
 
 **A move** arrives as `act` with the match ID and the phase it was made in. The match
 drops it if either is out of date, so double taps and late messages are harmless.

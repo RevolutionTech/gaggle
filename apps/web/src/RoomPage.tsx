@@ -1,10 +1,9 @@
 import type { NoticeReason } from "@gaggle/protocol";
-import { Link } from "wouter";
 import type { ConnectionStatus } from "./connection.ts";
 import { JoinRoom } from "./JoinRoom.tsx";
+import { PageHeader } from "./PageHeader.tsx";
 import { RoomScreen } from "./RoomScreen.tsx";
 import { Screen } from "./Screen.tsx";
-import { SettingsBar } from "./Settings.tsx";
 import { useRoom } from "./useRoom.ts";
 
 const STATUS: Record<Exclude<ConnectionStatus, "connected">, string> = {
@@ -42,7 +41,7 @@ export function RoomPage({ code }: { code: string }) {
           {NOTICES[shownNotice]}
         </p>
       )}
-      {!view?.you && <SettingsBar />}
+      {!view?.you && <PageHeader />}
       {view &&
         (view.you ? (
           <RoomScreen
@@ -64,7 +63,7 @@ export function RoomPage({ code }: { code: string }) {
 export function RoomMissing({ code }: { code?: string }) {
   return (
     <Screen>
-      <SettingsBar />
+      <PageHeader />
       <div className="flex grow flex-col items-center justify-center gap-4 text-center">
         <h1 className="font-extrabold text-3xl">
           {code ? `No room called ${code}` : "Page not found"}
@@ -74,12 +73,6 @@ export function RoomMissing({ code }: { code?: string }) {
             ? "Check the code, or the room may have ended."
             : "That link doesn't lead anywhere."}
         </p>
-        <Link
-          href="/"
-          className="rounded-xl border-2 border-navy bg-yellow px-6 py-3 font-bold text-lg"
-        >
-          Back to start
-        </Link>
       </div>
     </Screen>
   );

@@ -19,18 +19,20 @@ for (const { id, name } of [
   { id: "take-a-gander", name: "Take a Gander" },
   { id: "playground", name: "Playground" },
 ]) {
-  test(`help for ${name} has its own page, and opens from the lobby and the game`, async ({
+  test(`help for ${name} opens from the landing page, the lobby and the game`, async ({
     browser,
   }) => {
     const ann = await phone(browser);
     await ann.setViewportSize({ width: 360, height: 640 });
-    await ann.goto(`/help/${id}?labs`);
-    await expect(ann.getByRole("heading", { name: "How to play" })).toBeVisible();
-    await expect(ann.getByRole("heading", { name: "Example" })).toBeVisible();
-    await expectFits(ann);
+    const help = ann.getByRole("dialog", { name: `How to play ${name}` });
+    await ann.goto(`/games/${id}?labs`);
+    await ann.getByRole("button", { name: "How to play" }).click();
+    await expect(help.getByRole("heading", { name: "Example" })).toBeVisible();
+    // The dialog scrolls by itself, so the page's width says nothing about it.
+    expect(await help.evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth)).toBe(0);
+    await help.getByRole("button", { name: "Close" }).click();
 
     const code = await startRoom(ann, "Ann", name);
-    const help = ann.getByRole("dialog", { name: `How to play ${name}` });
     await ann.getByRole("button", { name: "How to play" }).click();
     await expect(help).toBeVisible();
     await help.getByRole("button", { name: "Close" }).click();
@@ -56,8 +58,3 @@ for (const { id, name } of [
     await expectFits(ann);
   });
 }
-
-test("there is no help page for a game that does not exist", async ({ page }) => {
-  await page.goto("/help/tic-tac-toe");
-  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
-});

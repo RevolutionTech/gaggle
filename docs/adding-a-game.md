@@ -89,9 +89,9 @@ whether the phone is online, when time runs out, the live `stream`, and `act`. T
 ## 4. Explain how to play
 
 Write a component in `help.tsx` from `<HelpIntro>`, `<HelpSection>` and `<HelpExample>`, all
-in `@gaggle/game-kit/ui`. Once it is registered, the app gives the game a page at
-`/help/<id>`, and buttons in the lobby and during play. It opens over
-the game, so nobody loses their place.
+in `@gaggle/game-kit/ui`. Once it is registered, the app gives the game buttons that open it
+on its landing page, `/games/<id>`, in the lobby and during play. Help has no page of its own:
+it opens over the page underneath, so nobody loses their place.
 
 Import numbers such as round counts from `shared.ts` instead of repeating them. Phones
 receive this file, so keep secrets out of it. A game that everyone knows can leave help out.
@@ -117,7 +117,8 @@ ask, not draw it. Plain shapes such as circles, lines and rounded boxes are fine
 - **Check the licence** of each piece. It must allow changes and commercial use, as CC BY,
   MIT, ISC and Apache 2.0 do. Avoid NonCommercial (NC), NoDerivatives (ND) and ShareAlike (SA).
 - **Credit it.** List it in the game's `credits.ts`, and pass that to `defineClientGame`. The
-  page at `/credits` then shows it. Add a new licence to `packages/game-kit/src/credits.ts`,
+  pages at `/credits` and `/games/<id>` then show it, below the game design credit from
+  `designer` in `meta`, which is optional. Add a new licence to `packages/game-kit/src/credits.ts`,
   and its text to `apps/web/public/licenses.txt` if it must be included in copies.
 - **Download Noun Project icons by hand**, from an account. Its terms ban automated
   collection, so an agent should suggest icons with links and ask for the files. Its previews

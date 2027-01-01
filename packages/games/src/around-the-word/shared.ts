@@ -5,6 +5,7 @@ export const meta: GameMeta = {
   id: "around-the-word",
   name: "Around the Word",
   description: "Spell words that hop between countries, and fill your passport with stamps.",
+  designer: "Lucas Connors",
   genres: ["Spelling", "Puzzle"],
   minPlayers: 2,
   maxPlayers: 6,

@@ -1,8 +1,8 @@
 import { Button, TextField } from "@gaggle/game-kit/ui";
-import { createRoomResponseSchema, ROOM_CODE_LENGTH, ROOMS_PATH } from "@gaggle/protocol";
+import { ROOM_CODE_LENGTH } from "@gaggle/protocol";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { CREATED_STATE } from "./createdState.ts";
+import { CreateRoomFailure, useCreateRoom } from "./createRoom.tsx";
 import { GameButton, listedGames } from "./GameCard.tsx";
 import { Screen } from "./Screen.tsx";
 import { SettingsButton } from "./Settings.tsx";
@@ -10,26 +10,7 @@ import { SettingsButton } from "./Settings.tsx";
 export function Home() {
   const [, navigate] = useLocation();
   const [code, setCode] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  async function createRoom(gameId: string) {
-    setCreating(true);
-    setFailed(false);
-    try {
-      const response = await fetch(ROOMS_PATH, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gameId }),
-      });
-      if (!response.ok) throw new Error(`Creating a room failed: ${response.status}`);
-      const room = createRoomResponseSchema.parse(await response.json());
-      navigate(`/${room.code}`, { state: CREATED_STATE });
-    } catch {
-      setFailed(true);
-      setCreating(false);
-    }
-  }
+  const { createRoom, creating, failed } = useCreateRoom();
 
   return (
     <Screen>
@@ -83,11 +64,7 @@ export function Home() {
 
       <section className="flex flex-col gap-3 border-navy/20 border-t-2 pt-6">
         <h2 className="font-bold text-xl">Or pick a game to start a room</h2>
-        {failed && (
-          <p role="alert" className="font-medium text-coral-deep">
-            Couldn't start a room. Check your connection and try again.
-          </p>
-        )}
+        {failed && <CreateRoomFailure />}
         {listedGames().map((game) => (
           <GameButton
             key={game.meta.id}

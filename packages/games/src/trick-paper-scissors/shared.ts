@@ -5,6 +5,7 @@ export const meta: GameMeta = {
   id: "trick-paper-scissors",
   name: "Trick Paper Scissors",
   description: "Win tricks with rock, paper and scissors, but never the most.",
+  designer: "Lucas Connors",
   genres: ["Trick-taking"],
   minPlayers: 3,
   maxPlayers: 5,

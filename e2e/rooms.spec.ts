@@ -129,7 +129,7 @@ test("the settings are on every page, and a name set outside a room is used in t
   const code = await startRoom(ann, "Ann");
   const bob = await phone(browser);
   const settings = bob.getByRole("button", { name: "Settings" });
-  for (const path of ["/help/surfwords", "/help/nothing", "/BCDF", `/${code}`, "/"]) {
+  for (const path of ["/games/surfwords", "/BCDF", `/${code}`, "/"]) {
     await bob.goto(path);
     await expect(settings).toBeVisible();
   }
@@ -197,7 +197,7 @@ test("an unknown code leads back to the start", async ({ page }) => {
     await page.goto(path);
     await expect(page.getByRole("heading")).toContainText("No room called");
   }
-  await page.getByRole("link", { name: "Back to start" }).click();
+  await page.getByRole("link", { name: "Gaggle home" }).click();
   await expect(page.getByRole("button", { name: "Skipping Stones" })).toBeVisible();
 });
 

@@ -34,10 +34,11 @@ export interface ClientGame {
   readonly Ui: ComponentType<GameUiProps<unknown, unknown>>;
   /**
    * Explains how to play, made from the `Help` components in the kit's UI. The app adds the
-   * page, the buttons that open it and the title. Null if everyone knows the game.
+   * title, and the buttons that open it on the landing page, in the lobby and during play.
+   * Null if everyone knows the game.
    */
   readonly Help: ComponentType | null;
-  /** Everyone whose art the game uses, for the credits page. */
+  /** Everyone whose art the game uses, for the credits and landing pages. */
   readonly credits: readonly Credit[];
 }
 
