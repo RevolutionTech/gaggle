@@ -1,5 +1,8 @@
 import { fileURLToPath } from "node:url";
+import { exitOnCrash, logInfo } from "./log.ts";
 import { startServer } from "./server.ts";
+
+exitOnCrash();
 
 // Resolves to apps/web/dist from both src/main.ts and dist/main.mjs.
 const webRoot = fileURLToPath(new URL("../../web/dist", import.meta.url));
@@ -9,11 +12,11 @@ const server = await startServer({
   webRoot,
   dataDir: process.env.DATA_DIR,
 });
-console.log(`Gaggle server listening on port ${server.port}`);
+logInfo("server-started", { port: server.port });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, async () => {
-    console.log(`${signal} received, shutting down`);
+    logInfo("server-stopping", { signal });
     await server.close();
     process.exit(0);
   });

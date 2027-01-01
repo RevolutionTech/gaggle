@@ -17,6 +17,9 @@ WORKDIR /app
 COPY --from=build /app/apps/server/dist apps/server/dist
 COPY --from=build /app/apps/web/dist apps/web/dist
 COPY start.sh ./
+# The commit, for the logs.
+ARG RELEASE
+ENV RELEASE=$RELEASE
 ENV NODE_ENV=production PORT=8080 DATA_DIR=/data
 EXPOSE 8080
 CMD ["./start.sh"]

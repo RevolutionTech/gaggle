@@ -47,5 +47,5 @@
 
 ## Not planned
 
-Accounts, a database, stats, audience mode, native apps, public matchmaking, a
+Accounts, a database, audience mode, native apps, public matchmaking, a
 third-party SDK, multiple servers, or an application-level outbound data limit.

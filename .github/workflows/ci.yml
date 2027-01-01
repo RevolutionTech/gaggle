@@ -42,7 +42,7 @@ jobs:
             region=$(flyctl machine list --json | jq -r '.[0].region // "sjc"')
             flyctl volumes create gaggle_data --region "$region" --size 1 --scheduled-snapshots=false --yes
           fi
-      - run: flyctl deploy --remote-only --ha=false
+      - run: flyctl deploy --remote-only --ha=false --build-arg RELEASE=${{ github.sha }}
       # Rooms live in one process, so a second machine would split players up.
       - run: flyctl scale count 1 --yes
       - name: Verify exactly one machine is running

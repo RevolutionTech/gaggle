@@ -8,7 +8,7 @@ import {
 } from "@gaggle/protocol";
 import { type WebSocket, WebSocketServer } from "ws";
 import { type AddressLimits, clientAddress } from "./limits.ts";
-import { logError } from "./logError.ts";
+import { logError } from "./log.ts";
 import { RateLimiter } from "./rateLimit.ts";
 import type { Peer, Room } from "./room.ts";
 import type { RoomRegistry } from "./rooms.ts";
@@ -161,7 +161,7 @@ function handleConnection(
       room?.handle(peer, message);
     } catch (error) {
       // A bug in one game must not end every other room.
-      logError(`Handling "${message.type}" failed`, error);
+      logError("message-failed", error, { type: message.type, ...room?.logContext });
     }
   });
 }

@@ -5,7 +5,7 @@ import {
   type RoomView,
   type ServerMessage,
 } from "@gaggle/protocol";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, type MockInstance, test, vi } from "vitest";
 import { z } from "zod";
 import {
   HOST_AWAY_MS,
@@ -554,6 +554,103 @@ test("a game that breaks when its time runs out returns the room to its lobby", 
   expect(log).toHaveBeenCalledOnce();
   log.mockRestore();
 });
+
+/** Secrets, with one rule that throws once `isBroken` is set. */
+function breakableGame(rule: "view" | "phaseKey" | "awaiting" | "deadline") {
+  const broken = { isBroken: false };
+  const check = (name: string) => {
+    if (broken.isBroken && name === rule) throw new Error("Ann's secret");
+  };
+  const game = defineGame<{ players: readonly string[] }, never, null>({
+    meta: secretsGame.meta,
+    stateVersion: 1,
+    actionSchema: z.never(),
+    setup: (players) => ({ players }),
+    act: () => null,
+    view: () => {
+      check("view");
+      return null;
+    },
+    phaseKey: () => {
+      check("phaseKey");
+      return "";
+    },
+    awaiting: ({ players }) => {
+      check("awaiting");
+      return players;
+    },
+    removePlayer: (state) => state,
+    isOver: () => false,
+    timer: {
+      deadline: () => {
+        check("deadline");
+        return Date.now() + 10 * HOST_AWAY_MS;
+      },
+      expire: (state) => state,
+    },
+  });
+  return { game, broken };
+}
+
+describe.each(["view", "phaseKey", "awaiting", "deadline"] as const)(
+  "a game whose %s breaks returns the room to its lobby",
+  (rule) => {
+    let log: MockInstance<typeof console.error>;
+    let ann: Phone;
+    let bob: Phone;
+    let broken: { isBroken: boolean };
+    let game: Game;
+
+    beforeEach(() => {
+      log = vi.spyOn(console, "error").mockImplementation(() => {});
+      ({ game, broken } = breakableGame(rule));
+      room = new Room("BCDF", game);
+      ann = join("Ann");
+      bob = join("Bob");
+      room.handle(ann, { type: "startGame", playerIds: [idOf(ann), idOf(bob)] });
+      expect(ann.view.match).not.toBeNull();
+    });
+
+    afterEach(() => log.mockRestore());
+
+    const expectLobby = (phone: Phone) => {
+      expect(phone.view.match).toBeNull();
+      expect(names(phone)).toEqual(["Ann", "Bob"]);
+      expect(log).toHaveBeenCalledOnce();
+      const [line] = log.mock.calls[0] ?? [];
+      const match = expect.any(String);
+      expect(JSON.parse(line)).toMatchObject({ event: "game-failed", room: "BCDF", match });
+      expect(line).not.toContain("Ann");
+    };
+
+    test("when someone enters", () => {
+      broken.isBroken = true;
+      expectLobby(visit(bob.token));
+      expectLobby(ann);
+    });
+
+    test("when someone disconnects", () => {
+      broken.isBroken = true;
+      room.exit(bob);
+      expectLobby(ann);
+    });
+
+    test("when the host has been away for too long", () => {
+      room.exit(ann);
+      broken.isBroken = true;
+      vi.advanceTimersByTime(HOST_AWAY_MS);
+      expectLobby(bob);
+      expect(hostName(bob)).toBe("Bob");
+    });
+
+    test("when the room is restored", () => {
+      const saved = room.save();
+      broken.isBroken = true;
+      room = Room.restore(saved, [game]);
+      expectLobby(visit(ann.token));
+    });
+  },
+);
 
 test("streams reach everyone with a seat, at once or on arrival", () => {
   const [ann, bob, cat] = startTimed("Ann", "Bob", "Cat") as [Phone, Phone, Phone];

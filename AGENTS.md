@@ -35,7 +35,8 @@ Create a new package only when there is code to put in it.
 3. Validate every inbound message with a schema in `packages/protocol`. Bump
    `PROTOCOL_VERSION` when older clients would break.
 4. Assume any phone can disconnect at any moment, without a close event.
-5. Never log player names, text, drawings or secrets.
+5. Never log player names, text, drawings or secrets. Room codes are fine. Log with
+   `apps/server/src/log.ts`, which leaves out error messages because they can quote players.
 6. A change to `apps/server/src/savedRoom.ts` must still read files from the last deploy,
    or bump its `version` and accept that open rooms end.
 7. Production runs exactly one machine. Never add autoscaling or a second machine.

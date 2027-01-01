@@ -1,5 +1,6 @@
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { logError } from "./log.ts";
 import { type SavedRoom, savedRoomSchema } from "./savedRoom.ts";
 
 /** Keeps each room in its own file, so that rooms survive a restart. */
@@ -42,9 +43,8 @@ export class RoomStore {
 async function readRoom(path: string): Promise<SavedRoom | null> {
   try {
     return savedRoomSchema.parse(JSON.parse(await readFile(path, "utf8")));
-  } catch {
-    // The reason could quote player text, so it is not logged.
-    console.error("Discarded a saved room that could not be read");
+  } catch (error) {
+    logError("room-discarded", error, { room: basename(path, ".json") });
     return null;
   }
 }

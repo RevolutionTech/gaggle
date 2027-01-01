@@ -7,7 +7,7 @@ import {
 } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { logError } from "./logError.ts";
+import { logError } from "./log.ts";
 
 /** Resolves to false once the address no longer works. Never rejects. */
 export type NotifyTurn = (endpoint: string) => Promise<boolean>;
@@ -62,6 +62,8 @@ function keyFrom(privateKey: KeyObject): PushKey {
  */
 export function turnNotifier(key: PushKey, send: typeof fetch = fetch): NotifyTurn {
   return async (endpoint) => {
+    // The rest of the endpoint is secret, and so must not be logged.
+    const service = URL.parse(endpoint)?.host;
     try {
       const response = await send(endpoint, {
         method: "POST",
@@ -77,10 +79,9 @@ export function turnNotifier(key: PushKey, send: typeof fetch = fetch): NotifyTu
       });
       await response.body?.cancel();
       if (response.status === 404 || response.status === 410) return false;
-      if (!response.ok) console.error(`A push service answered ${response.status}`);
+      if (!response.ok) logError("push-refused", undefined, { service, status: response.status });
     } catch (error) {
-      // The endpoint is secret, and so must not be logged.
-      logError("Could not reach a push service", error);
+      logError("push-failed", error, { service });
     }
     return true;
   };
