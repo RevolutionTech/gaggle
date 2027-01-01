@@ -1,4 +1,5 @@
 import type { GameUiProps } from "@gaggle/game-kit/client";
+import { HighlightFrame } from "@gaggle/game-kit/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { ArrowIcon, Picture, StoneFace } from "./art.tsx";
 import {
@@ -114,6 +115,8 @@ export function SkippingStones({ view, you, players, online, act }: Props) {
             const isTarget = targets.includes(card);
             const isYours = on !== undefined && on.seat === yourSeat;
             const stuck = !turns.some((t) => pond.stones[t.stone] === on);
+            const isPicked = stone !== undefined && on === stone;
+            const isLeaving = step.leaving.includes(card.id);
             return (
               <Spot key={card.id} cell={card.cell} turned={nearSeat === 1}>
                 <button
@@ -122,14 +125,8 @@ export function SkippingStones({ view, you, players, online, act }: Props) {
                   aria-pressed={isYours ? on === stone : undefined}
                   disabled={!online || !yourTurn || (isYours ? stuck : !isTarget)}
                   onClick={() => tap(card)}
-                  className={`pointer-events-auto block size-full rounded-lg transition duration-300 motion-reduce:transition-none ${
-                    step.leaving.includes(card.id)
-                      ? "scale-0 opacity-0"
-                      : stone && on === stone
-                        ? "ring-4 ring-navy"
-                        : step.matched.includes(card.id) || isTarget
-                          ? "ring-4 ring-yellow"
-                          : ""
+                  className={`pointer-events-auto relative block size-full rounded-lg transition duration-300 motion-reduce:transition-none ${
+                    isLeaving ? "scale-0 opacity-0" : ""
                   }`}
                 >
                   <Flip
@@ -137,6 +134,15 @@ export function SkippingStones({ view, you, players, online, act }: Props) {
                     front={<Face shown={card.sides[0]} hidden={card.sides[1]} covered={!!on} />}
                     back={<Face shown={card.sides[1]} hidden={card.sides[0]} covered={!!on} />}
                   />
+                  {!isLeaving &&
+                    (isPicked ? (
+                      <HighlightFrame color="navy" className="inset-0 rounded-lg border-5" />
+                    ) : (
+                      (step.matched.includes(card.id) || isTarget) && (
+                        // Inset, so that the card's own border still shows around it.
+                        <HighlightFrame color="yellow" className="inset-0.5 rounded-md border-4" />
+                      )
+                    ))}
                 </button>
               </Spot>
             );

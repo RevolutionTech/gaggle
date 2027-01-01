@@ -1,6 +1,6 @@
 import type { PlayerId } from "@gaggle/game-kit";
 import type { GameUiProps } from "@gaggle/game-kit/client";
-import { Button } from "@gaggle/game-kit/ui";
+import { Button, HighlightFrame } from "@gaggle/game-kit/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { CardFace, cardName, SUIT_NAMES, SuitIcon } from "./art.tsx";
 import {
@@ -192,11 +192,12 @@ function Table({ plays, done, ...props }: Props & { plays: readonly Play[]; done
             {play ? (
               <>
                 <span className="sr-only">{cardName(play.card)}</span>
-                <span
-                  aria-hidden="true"
-                  className={`block w-12 rounded-lg ${player === winner ? "ring-4 ring-yellow" : ""}`}
-                >
+                <span aria-hidden="true" className="relative block w-12 rounded-lg">
                   <CardFace card={play.card} />
+                  {player === winner && (
+                    // Inset, so that the card's own border still shows around it.
+                    <HighlightFrame color="yellow" className="inset-0.5 rounded-md border-4" />
+                  )}
                 </span>
               </>
             ) : (
@@ -240,8 +241,7 @@ function Hand({
               className={`relative block w-full rounded-lg ${dimmed(card) ? "opacity-35" : ""}`}
             >
               <CardFace card={card} />
-              {/* Inside the card, as some phones leave a trace of a ring around it behind. */}
-              {isPicked && <span className="absolute inset-0 rounded-lg border-5 border-navy" />}
+              {isPicked && <HighlightFrame color="navy" className="inset-0 rounded-lg border-5" />}
             </button>
           </li>
         );

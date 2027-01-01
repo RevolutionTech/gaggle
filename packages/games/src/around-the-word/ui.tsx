@@ -1,5 +1,5 @@
 import type { GameUiProps } from "@gaggle/game-kit/client";
-import { Button, Countdown, useTimeUp } from "@gaggle/game-kit/ui";
+import { Button, Countdown, HighlightFrame, useTimeUp } from "@gaggle/game-kit/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { Flag, KindIcon, Lock, PassportCover } from "./art.tsx";
 import { attractionAt } from "./countries.ts";
@@ -497,7 +497,7 @@ function TileButton({
       aria-label={`${letter.toUpperCase()}${locked ? ", locked" : ""}`}
       disabled={disabled}
       onClick={onTap}
-      className={`size-11 rounded-lg ${effect ? "ring-4 ring-coral" : used ? "ring-4 ring-yellow" : ""}`}
+      className="relative size-11 rounded-lg"
     >
       <span
         className={`relative block size-full transition-transform duration-300 transform-3d motion-reduce:transition-none ${flipped ? "rotate-y-180" : ""}`}
@@ -512,6 +512,13 @@ function TileButton({
           <KindIcon kind={attractionAt(country, letter).kind} className="size-8" />
         </span>
       </span>
+      {/* Beside the faces, so that it does not turn with them, and inside their borders. */}
+      {(effect || used) && (
+        <HighlightFrame
+          color={effect ? "coral" : "yellow"}
+          className="inset-0.5 rounded-md border-3"
+        />
+      )}
     </button>
   );
 }

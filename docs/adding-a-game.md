@@ -86,6 +86,8 @@ whether the phone is online, when time runs out, the live `stream`, and `act`. T
 - Always make clear what to do now, or who everyone is waiting for.
 - Disable actions while `online` is false.
 - Fit 360 px wide, and never rely on colour alone.
+- Draw highlights inside an element with `<HighlightFrame>` from `@gaggle/game-kit/ui`, not around
+  it with a ring or box shadow, because Safari can leave traces of those behind.
 
 ## 4. Explain how to play
 
