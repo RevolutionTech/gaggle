@@ -22,16 +22,20 @@ export function Button({
 
 export function TextField({
   label,
+  labelPosition = "above",
   className = "",
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+}: InputHTMLAttributes<HTMLInputElement> & { label: string; labelPosition?: "above" | "beside" }) {
+  const beside = labelPosition === "beside";
   return (
-    <label className="flex flex-col gap-1 text-left font-medium">
+    <label
+      className={`flex text-left font-medium ${beside ? "flex-wrap items-center gap-x-2 gap-y-1" : "flex-col gap-1"}`}
+    >
       {label}
       <input
         autoComplete="off"
         spellCheck={false}
-        className={`min-h-12 w-full rounded-xl border-2 border-navy bg-white px-4 text-xl ${className}`}
+        className={`min-h-12 ${beside ? "min-w-0 flex-1 basis-36" : "w-full"} rounded-xl border-2 border-navy bg-white px-4 text-xl ${className}`}
         {...props}
       />
     </label>
