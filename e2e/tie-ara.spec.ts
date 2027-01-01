@@ -70,10 +70,15 @@ test("three play a full game while a fourth watches", async ({ browser }) => {
   const over = heading(watcher).filter({ hasText: /wins!|the win!/ });
   const action = /^(Bid \$\d+|Give up a .+|Lose the \$\d+)$/;
   while (!(await over.isVisible())) {
+    let tied = 0;
     for (const [i, page] of players.entries()) {
       const title = (await heading(page).textContent()) ?? "";
-      if (title === "Place your bid" || title === "You tied! Bid again") {
+      if (title === "Place your bid") {
         await bid(page, i * 2);
+      } else if (title === "You tied! Bid again") {
+        // Tied cards come straight back, so the same bids could tie at $1 for ever.
+        await bid(page, tied === 0 ? 0 : 4);
+        tied++;
       } else if (title.startsWith("Give up")) {
         await expectFits(page);
         await (title.endsWith("jewelry") ? jewelry(page) : cards(page)).first().click();
