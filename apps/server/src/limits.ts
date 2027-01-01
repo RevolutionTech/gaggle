@@ -30,7 +30,7 @@ export class AddressLimits {
 }
 
 /** Fly's proxy sets this header. Anywhere else, a client could set it to anything. */
-const BEHIND_FLY = process.env.FLY_APP_NAME !== undefined;
+export const BEHIND_FLY = process.env.FLY_APP_NAME !== undefined;
 
 export function clientAddress(
   headers: IncomingHttpHeaders,

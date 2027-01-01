@@ -1,5 +1,12 @@
 import { randomInt, randomUUID } from "node:crypto";
-import { createRandom, type Game, type GameEnv, type Match, type PlayerId } from "@gaggle/game-kit";
+import {
+  createRandom,
+  type Game,
+  type GameEnv,
+  type GameMeta,
+  type Match,
+  type PlayerId,
+} from "@gaggle/game-kit";
 import {
   MAX_PLAYERS,
   type MatchView,
@@ -154,6 +161,11 @@ export class Room {
         ...current.match.save(),
       },
     };
+  }
+
+  /** The game this room plays, which anyone who knows the code may learn. */
+  get gameMeta(): GameMeta {
+    return this.#game.meta;
   }
 
   get isEmpty(): boolean {

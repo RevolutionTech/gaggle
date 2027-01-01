@@ -94,6 +94,17 @@ game's schema and passes it on without sending new views. It keeps up to 128 KB 
 current phase, to catch up anyone who arrives or reloads. Streams are never saved. After a
 restart, the artist's phone sends its whole drawing again.
 
+## Link previews
+
+Services that show a preview of a link run no JavaScript, so the server writes the tags into
+`index.html`. It replaces the block marked `link-preview` with tags for the game on
+`/games/:gameId` and on the page of a room that exists. Other pages keep the general tags.
+The images are each game's `preview.png`, served at `/previews/<id>.png`.
+
+A room's preview names its game and nothing else about the room. It also tells whether a code
+is real, so a wrong code counts against the same limit as on a socket. An address that has
+run out gets the general tags for every room.
+
 ## Turn notifications
 
 Players can turn on notifications in the settings, on any page. A locked phone suspends the page, so these
@@ -148,9 +159,10 @@ limited by address. These are:
 | Messages per connection      | 100 at once, then 20 a second                    |
 | Open pages per room          | 40, though players with a seat can always return |
 
-An address that runs out of wrong codes cannot enter any room until it slows down. For
-IPv6, a whole /64 network counts as one address. The address comes from Fly's
-`Fly-Client-IP` header, which is trusted only when running on Fly.
+Wrong codes sent on sockets and in page requests count together. An address that runs out
+cannot enter any room until it slows down. For IPv6, a whole /64 network counts as one
+address. The address comes from Fly's `Fly-Client-IP` header, which is trusted only when
+running on Fly.
 
 A bug that throws while handling a message is logged and affects only that message.
 

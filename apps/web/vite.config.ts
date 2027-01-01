@@ -1,3 +1,4 @@
+import { readdir, readFile } from "node:fs/promises";
 import { PUSH_KEY_PATH, ROOMS_PATH, SOCKET_PATH } from "@gaggle/protocol";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -14,8 +15,27 @@ const keepGameLogicOnServer: Plugin = {
   },
 };
 
+const GAMES = new URL("../../packages/games/src/", import.meta.url);
+
+/** Link previews name these images, so unlike other assets they keep a fixed address. */
+const emitPreviewImages: Plugin = {
+  name: "emit-preview-images",
+  apply: "build",
+  async buildStart() {
+    // Each folder is a game, named by its id.
+    for (const entry of await readdir(GAMES, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      this.emitFile({
+        type: "asset",
+        fileName: `previews/${entry.name}.png`,
+        source: await readFile(new URL(`${entry.name}/preview.png`, GAMES)),
+      });
+    }
+  },
+};
+
 export default defineConfig({
-  plugins: [keepGameLogicOnServer, react(), tailwindcss()],
+  plugins: [keepGameLogicOnServer, emitPreviewImages, react(), tailwindcss()],
   server: {
     // Lets phones on the same network open the dev server.
     host: true,

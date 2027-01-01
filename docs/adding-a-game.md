@@ -16,6 +16,7 @@ In `packages/games/src/<your-game>/`:
 | `ui.tsx`        | Phones  | The component                                             |
 | `help.tsx`      | Phones  | How to play. Leave it out if everyone knows the game      |
 | `splash.svg`    | Phones  | The picture on the game's button and in the lobby         |
+| `preview.png`   | Others  | The picture in link previews, drawn by `pnpm previews`    |
 | `credits.ts`    | Phones  | Who made the art. Leave it out if nobody needs credit     |
 | `logic.test.ts` | Tests   | Tests of the rules                                        |
 
@@ -135,6 +136,10 @@ once `packages/games/src/assets.d.ts` declares it. Match the logo: flat colours,
 navy outlines, and geese where they fit. Give it a coloured background so that it stands
 out from the white page. The game's name covers the bottom quarter, so keep that part
 simple.
+
+Link previews cannot show SVG. Run `pnpm previews` after you make or change the splash image
+or the game's name, and commit the `preview.png` that it draws. The web build fails without
+one.
 
 ## 7. Register it
 

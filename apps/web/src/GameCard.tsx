@@ -1,4 +1,4 @@
-import type { ClientGame } from "@gaggle/game-kit/client";
+import { type ClientGame, playerCount } from "@gaggle/game-kit/client";
 import { clientGames } from "@gaggle/games/client";
 import { labsEnabled } from "./labs.ts";
 import { Tag } from "./Tag.tsx";
@@ -74,8 +74,7 @@ function Splash({
   game: ClientGame;
   nameIsPageHeading?: boolean;
 }) {
-  const { name, minPlayers, maxPlayers } = game.meta;
-  const range = minPlayers === maxPlayers ? minPlayers : `${minPlayers} to ${maxPlayers}`;
+  const { name } = game.meta;
   // A button may hold only phrasing content, but a heading may not sit inside a span.
   const Box = nameIsPageHeading ? "div" : "span";
   const Name = nameIsPageHeading ? "h1" : "span";
@@ -85,7 +84,7 @@ function Splash({
       {/* A solid strip keeps the text readable on any picture. */}
       <Box className="absolute inset-x-0 bottom-0 flex items-baseline justify-between gap-2 border-navy border-t-2 bg-white px-3 py-1.5 text-left">
         <Name className="font-extrabold text-xl tracking-tight">{name}</Name>{" "}
-        <span className="shrink-0">{range} players</span>
+        <span className="shrink-0">{playerCount(game.meta)}</span>
       </Box>
     </Box>
   );

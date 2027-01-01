@@ -4,6 +4,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { type AddressLimits, clientAddress } from "./limits.ts";
+import { servePage } from "./linkPreview.ts";
 import type { RoomRegistry } from "./rooms.ts";
 
 export function createApp(
@@ -44,6 +45,11 @@ export function createApp(
   // A missing asset must be a 404, not the HTML page served below.
   app.all("/assets/*", (c) => c.notFound());
 
+  const page = servePage(webRoot, rooms, limits);
+  // Ahead of the static files, which would otherwise send the page as it was built.
+  app.get("/", page);
+  app.get("/index.html", page);
+
   const revalidate = serveStatic({
     root: webRoot,
     onFound: (_path, c) => c.header("Cache-Control", "no-cache"),
@@ -51,14 +57,7 @@ export function createApp(
   app.use("*", revalidate);
 
   // Every other path is a client-side route.
-  app.get(
-    "*",
-    serveStatic({
-      root: webRoot,
-      path: "index.html",
-      onFound: (_path, c) => c.header("Cache-Control", "no-cache"),
-    }),
-  );
+  app.get("*", page);
 
   return app;
 }
