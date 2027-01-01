@@ -168,6 +168,7 @@ test("three play a full game while a fourth watches", async ({ browser }) => {
     for (const i of others) {
       await players[i]?.getByRole("button", { name: "It's about none of mine" }).click();
     }
+    if (given === 1) await expect(yourBox(ann, 0)).toContainText("wobbly: not picked");
   }
 
   for (const page of [...players, watcher]) await expect(heading(page)).toHaveText("Last guesses");

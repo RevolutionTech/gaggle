@@ -22,6 +22,7 @@ import {
   type Phase,
   sameWord,
   suppliesFor,
+  type Tally,
   type View,
   wrongWords,
 } from "./shared.ts";
@@ -158,7 +159,7 @@ export const takeAGander = defineGame<State, Action, View>({
           word: clue.word,
           counts: countMaterials(clue.boxes),
           boxes: over || clue.giver === viewer ? clue.boxes : null,
-          tallies: picking ? null : talliesOf(clue),
+          tallies: picking ? null : talliesOf(state, i),
         };
       }),
       score,
@@ -353,14 +354,37 @@ const withCurrent = (state: State, change: (clue: GivenClue) => GivenClue): Stat
   clues: state.clues.map((clue, i) => (i === state.clues.length - 1 ? change(clue) : clue)),
 });
 
-const talliesOf = ({ boxes, picks }: GivenClue) =>
-  MATERIALS.map((material) => {
+function talliesOf(state: State, index: number): Tally[] {
+  const { boxes, picks } = state.clues[index] as GivenClue;
+  return countMaterials(boxes).map(({ material }) => {
+    const about = (player: PlayerId) =>
+      boxes.some((box) => box.player === player && box.material === material);
     const pickers = Object.keys(picks).filter((player) => picks[player]?.includes(material));
-    const right = pickers.filter((player) =>
-      boxes.some((box) => box.player === player && box.material === material),
-    ).length;
-    return { material, pickers, right };
-  }).filter(({ pickers }) => pickers.length > 0);
+    // From the picks, not the seats: someone who left while picking never got to answer.
+    const passers = Object.keys(picks).filter(
+      (player) => !pickers.includes(player) && couldPick(state, player, material, index),
+    );
+    return {
+      material,
+      pickers,
+      right: pickers.filter(about).length,
+      passers,
+      missed: passers.filter(about).length,
+    };
+  });
+}
+
+/** Whether a player had a box of this material, still unsolved, when a clue was given. */
+function couldPick(state: State, player: PlayerId, material: Material, index: number) {
+  const box = boxOf(state, player, material);
+  if (!box) return false;
+  if (!box.solved) return true;
+  // It may have been solved since, which does not change what could be picked then.
+  const solving = state.guesses.findLast(
+    (guess) => guess.right && guess.player === player && guess.material === material,
+  );
+  return solving !== undefined && solving.cluesBefore > index;
+}
 
 const without = <T>(answers: Answers<T>, player: PlayerId): Answers<T> =>
   Object.fromEntries(Object.entries(answers).filter(([id]) => id !== player));
