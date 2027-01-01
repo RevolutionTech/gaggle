@@ -145,11 +145,16 @@ export const countMaterials = (boxes: readonly BoxRef[]): Count[] =>
     count: boxes.filter((box) => box.material === material).length,
   })).filter(({ count }) => count > 0);
 
-/** Who picked a kind of material, and how many of them were right. */
+/** What came of one of a clue's materials. */
 export interface Tally {
   material: Material;
   pickers: readonly PlayerId[];
+  /** How many of the pickers' boxes the clue was about. */
   right: number;
+  /** Players who could have picked this material but did not. */
+  passers: readonly PlayerId[];
+  /** How many of the passers' boxes the clue was about. */
+  missed: number;
 }
 
 /** A box in a clue, with the word that it had then. */
@@ -164,7 +169,7 @@ export interface Clue {
   counts: readonly Count[];
   /** Only for the giver, until the game is over. */
   boxes: readonly ClueBox[] | null;
-  /** Null while players are still picking. Leaves out material that nobody picked. */
+  /** One for each material in the clue. Null while players are still picking. */
   tallies: readonly Tally[] | null;
 }
 

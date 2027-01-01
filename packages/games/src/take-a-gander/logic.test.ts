@@ -173,9 +173,72 @@ test("a clue tells everyone how many picks of each material were right", () => {
   expect(pick("cat", "wood")).toBe(true);
   expect(view()).toMatchObject({ phase: "clue", waiting: [] });
   expect(view().clues[0]?.tallies).toEqual([
-    { material: "wood", pickers: ["bob", "cat"], right: 1 },
+    { material: "wood", pickers: ["bob", "cat"], right: 1, passers: [], missed: 0 },
+    // The clue was about Cat's plastic box, which Cat passed over.
+    { material: "plastic", pickers: [], right: 0, passers: ["cat"], missed: 1 },
   ]);
   expect(view().seats[0]).toMatchObject({ player: "ann", ownClues: 2 });
+});
+
+test("a clue that nobody picks still tells everyone how many boxes were missed", () => {
+  clue("ann", [BOB_WOOD]);
+  pick("bob");
+  pick("cat");
+  expect(view().clues[0]?.tallies).toEqual([
+    { material: "wood", pickers: [], right: 0, passers: ["bob", "cat"], missed: 1 },
+  ]);
+});
+
+test("missed boxes are counted alongside the picked ones", () => {
+  clue("ann", [BOB_WOOD, CAT_WOOD]);
+  pick("bob", "wood");
+  pick("cat");
+  expect(view().clues[0]?.tallies).toEqual([
+    { material: "wood", pickers: ["bob"], right: 1, passers: ["cat"], missed: 1 },
+  ]);
+});
+
+test("when every box is found, nothing counts as missed", () => {
+  clue("ann", [BOB_WOOD]);
+  pick("bob", "wood");
+  pick("cat");
+  expect(view().clues[0]?.tallies).toEqual([
+    { material: "wood", pickers: ["bob"], right: 1, passers: ["cat"], missed: 0 },
+  ]);
+});
+
+test("the giver and players without a material never pass on it", () => {
+  // Cat has a wood box and gives the clue, and Ann has none.
+  clue("cat", [BOB_WOOD]);
+  pick("bob");
+  expect(view().clues[0]?.tallies).toEqual([
+    { material: "wood", pickers: [], right: 0, passers: ["bob"], missed: 1 },
+  ]);
+});
+
+test("a box solved before a clue could not be picked, so its owner does not pass on it", () => {
+  rig((state) => {
+    state.deck = [];
+  });
+  guess("cat", "wood", "Cactus");
+  clue("ann", [BOB_WOOD]);
+  pick("bob");
+  expect(view().clues[0]?.tallies).toEqual([
+    { material: "wood", pickers: [], right: 0, passers: ["bob"], missed: 1 },
+  ]);
+});
+
+test("a box solved after a clue still counts as missed by it", () => {
+  rig((state) => {
+    state.deck = [];
+  });
+  clue("ann", [BOB_WOOD]);
+  pick("bob");
+  pick("cat");
+  guess("bob", "wood", "Banjo");
+  expect(view().clues[0]?.tallies).toEqual([
+    { material: "wood", pickers: [], right: 0, passers: ["bob", "cat"], missed: 1 },
+  ]);
 });
 
 test("everyone is told how many boxes of each material a clue is about", () => {
@@ -245,7 +308,9 @@ test("picks can be changed until everyone has picked", () => {
   expect(act("bob", { type: "edit" })).toBe(true);
   expect(pick("bob", "wood")).toBe(true);
   pick("cat");
-  expect(view().clues[0]?.tallies).toEqual([{ material: "wood", pickers: ["bob"], right: 1 }]);
+  expect(view().clues[0]?.tallies).toEqual([
+    { material: "wood", pickers: ["bob"], right: 1, passers: ["cat"], missed: 0 },
+  ]);
   expect(act("bob", { type: "edit" })).toBe(false);
 });
 
@@ -471,7 +536,10 @@ test("the game goes on when someone leaves", () => {
   pick("bob", "wood");
   match.removePlayer("cat");
   expect(view()).toMatchObject({ phase: "clue" });
-  expect(view().clues[0]?.tallies).toEqual([{ material: "wood", pickers: ["bob"], right: 1 }]);
+  // Cat left without answering, so Cat's box does not count as missed.
+  expect(view().clues[0]?.tallies).toEqual([
+    { material: "wood", pickers: ["bob"], right: 1, passers: [], missed: 0 },
+  ]);
   expect(clue("ann", [CAT_WOOD])).toBe(false);
   // The giver can leave while others are picking.
   clue("ann", [BOB_WOOD]);
@@ -485,7 +553,9 @@ test("the giver's clue still counts if they leave", () => {
   expect(match.awaiting).toEqual(["bob", "cat"]);
   pick("bob", "wood");
   pick("cat");
-  expect(view().clues[0]?.tallies).toEqual([{ material: "wood", pickers: ["bob"], right: 1 }]);
+  expect(view().clues[0]?.tallies).toEqual([
+    { material: "wood", pickers: ["bob"], right: 1, passers: ["cat"], missed: 0 },
+  ]);
 });
 
 test("leaving with the last clues moves the game on to the last guesses", () => {
