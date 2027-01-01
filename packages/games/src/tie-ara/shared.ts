@@ -16,7 +16,7 @@ export const LOTS_PER_ROUND = 4;
 
 /** What everyone's bid cards are worth at the start. */
 export const STARTING_BIDS = [2, 5, 9, 13, 16] as const;
-/** Ties cannot push a bid card below this. */
+/** A bid card cannot go below this, so one that ties at this value is used up instead. */
 export const LOWEST_BID = 1;
 
 /** One brooch for each of these, worth that many points. */
@@ -71,7 +71,8 @@ export interface Attempt {
 export interface Result {
   lot: Lot;
   attempts: readonly Attempt[];
-  taker: PlayerId;
+  /** Null if nobody could bid. */
+  taker: PlayerId | null;
   /** What a fake cost its taker, once that is known. */
   lost: { piece: Lot } | { card: number } | null;
 }
@@ -97,7 +98,7 @@ export interface View {
   next: Lot | null;
   /** Tied bids so far on this lot. */
   attempts: readonly Attempt[];
-  /** The lot that was last settled, if any. Empty while a tie is being settled. */
+  /** The lots that ended when bids were last revealed. Usually one. */
   recent: readonly Result[];
   seats: readonly Seat[];
   /** Who may bid now. */

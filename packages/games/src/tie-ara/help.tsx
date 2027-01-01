@@ -39,9 +39,18 @@ export function TieAraHelp() {
       </HelpSection>
       <HelpSection title="Ties">
         <li>
-          If players tie to take a lot, the cards they tied with go down by $1 for good, but never
-          below ${LOWEST_BID}. They get those cards straight back, and then only those players bid
-          again with any card they have left.
+          If players tie to take a lot, the cards they tied with go down by $1 for good. They get
+          those cards straight back, and then only those players bid again with any card they have
+          left.
+        </li>
+        <li>A ${LOWEST_BID} cannot go any lower, so it is used up if it ties.</li>
+        <li>
+          If all the tied players have only the card they tied with, nobody gets the lot and those
+          cards are used up.
+        </li>
+        <li>
+          If you have no cards left, you sit out until the next round. If only one player can still
+          bid, they take the lot without using a card. If nobody can, nobody gets it.
         </li>
       </HelpSection>
       <HelpSection title="A new round">

@@ -148,14 +148,23 @@ test("the lowest bid takes a fake, and ties for the lowest bid again", () => {
   expect(seat("ann")).toMatchObject({ won: [GLASS], points: -5 });
 });
 
-test("a card never goes below 1, and still comes back", () => {
+test("a card never goes below 1, and is used up if it ties at 1", () => {
   rig((state) => {
     for (const cards of Object.values(state.cards)) cards[0] = { value: 1, spent: false };
   });
   rigLots(GLASS);
   bidAll({ ann: 1, bob: 1, cat: 5 });
-  expect(seat("ann").cards[0]).toEqual({ value: 1, spent: false });
+  expect(seat("ann").cards[0]).toEqual({ value: 1, spent: true });
   expect(view().bidders).toEqual(["ann", "bob"]);
+  expect(bid("ann", 1)).toBe(false);
+  // It comes back for the next round, still worth 1.
+  bidAll({ ann: 5, bob: 9 });
+  rig((state) => {
+    state.current = LOTS_PER_ROUND - 1;
+  });
+  bidAll({ ann: 16, bob: 13, cat: 9 });
+  expect(view().round).toBe(2);
+  expect(seat("ann").cards[0]).toEqual({ value: 1, spent: false });
 });
 
 test("unused cards go up at the end of the round and all cards come back", () => {
@@ -172,6 +181,32 @@ test("unused cards go up at the end of the round and all cards come back", () =>
   expect(unused("cat")).toEqual([2, 5, 9, 13, 16]);
 });
 
+test("players without cards sit out, and a lone bidder takes the lot for free", () => {
+  rig((state) => {
+    for (const player of ["ann", "bob"]) {
+      state.cards[player] = STARTING_BIDS.map((value, i) => ({ value, spent: i > 0 }));
+    }
+  });
+  bidAll({ ann: 2, bob: 2, cat: 16 });
+  // Only Cat can bid on the rest of the round.
+  expect(view().recent.map(({ taker }) => taker)).toEqual(["cat", "cat", "cat", "cat"]);
+  expect(view()).toMatchObject({ round: 2, lotNumber: 1, bidders: PLAYERS });
+  expect(values("cat")).toEqual([3, 6, 10, 14, 16]);
+});
+
+test("players who tie with the last card they each have leave the lot unsold", () => {
+  rig((state) => {
+    for (const player of ["ann", "bob"]) {
+      state.cards[player] = STARTING_BIDS.map((value, i) => ({ value, spent: i < 4 }));
+    }
+  });
+  bidAll({ ann: 16, bob: 16, cat: 2 });
+  expect(view().recent[0]).toMatchObject({ lot: RING, taker: null });
+  // Cat takes the rest of the round alone. The tied cards were used, so they do not go up.
+  expect(view().round).toBe(2);
+  expect(values("ann")).toEqual([2, 5, 9, 13, 15]);
+});
+
 test("a tied player with a single card left can bid it again", () => {
   rig((state) => {
     state.cards.ann = STARTING_BIDS.map((value, i) => ({ value, spent: i < 4 }));
@@ -180,6 +215,17 @@ test("a tied player with a single card left can bid it again", () => {
   expect(view().bidders).toEqual(["ann", "bob"]);
   bidAll({ ann: 15, bob: 13 });
   expect(seat("ann").won).toEqual([RING]);
+});
+
+test("a tied player whose only card was a 1 drops out", () => {
+  rigLots(GLASS);
+  rig((state) => {
+    state.cards.ann = [{ value: 1, spent: false }];
+    state.cards.bob = [1, 5].map((value) => ({ value, spent: false }));
+  });
+  bidAll({ ann: 1, bob: 1, cat: 2 });
+  expect(seat("bob").won).toEqual([GLASS]);
+  expect(unused("bob")).toEqual([5]);
 });
 
 test("whoever takes stolen goods chooses a piece to give up, but not a fake", () => {
@@ -246,12 +292,6 @@ test.each([3, 4, 5])("%i players can always finish a game", (count) => {
     let lots = 0;
     while (!match.isOver) {
       const before = view().recent;
-      // Nobody runs out of cards, and no tie can be forced to go on for ever.
-      const choices = view().bidders.map((player) => unused(player).length);
-      if (choices.length > 0) {
-        expect(Math.min(...choices)).toBeGreaterThan(0);
-        expect(Math.max(...choices)).toBeGreaterThan(1);
-      }
       playOne();
       const { recent, phase } = view();
       if (recent !== before && phase !== "piece" && phase !== "card") lots += recent.length;

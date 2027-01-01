@@ -163,6 +163,9 @@ const cardsOf = ({ cards }: State, player: PlayerId) => cards[player] ?? [];
 const waiting = ({ phase, bidders, bids }: State): PlayerId[] =>
   phase === "bid" ? waitingFor(bidders, bids) : [];
 
+const unspent = (state: State, player: PlayerId) =>
+  cardsOf(state, player).filter(({ spent }) => !spent).length;
+
 function currentLot({ lots, current }: State): Lot {
   const lot = lots[current];
   if (!lot) throw new Error("There is no lot to bid on");
@@ -177,19 +180,10 @@ const changeCard = (state: State, player: PlayerId, index: number, card: BidCard
   },
 });
 
-function firstOf(players: readonly PlayerId[]): PlayerId {
-  const [first] = players;
-  if (first === undefined) throw new Error("There is nobody to take the lot");
-  return first;
-}
-
-/**
- * Lets these players bid, or hands over the lot if the others have left. They always have a
- * card: a lot uses up one each at most, and a round has fewer lots than players have cards.
- * The one counterfeit in the deck can take another, which still leaves enough.
- */
-function openBidding(state: State, bidders: readonly PlayerId[]): State {
-  if (bidders.length < 2) return settle(state, firstOf(bidders));
+/** Lets these players bid, unless so few of them have cards left that there is no contest. */
+function openBidding(state: State, players: readonly PlayerId[]): State {
+  const bidders = players.filter((player) => unspent(state, player) > 0);
+  if (bidders.length < 2) return settle(state, bidders[0] ?? null);
   return { ...state, phase: "bid", bidders, bids: {} };
 }
 
@@ -216,19 +210,23 @@ function revealIfReady(state: State): State {
       { bids: played.map(({ player, value }) => ({ player, value })), tied: isTie ? takers : [] },
     ],
   };
+  // If all they have left is the cards they tied with, they would only tie again for ever.
+  const stuck = isTie && takers.every((player) => unspent(state, player) === 1);
   for (const { player, index, value } of played) {
     // A card that ties for the lot comes straight back, worth less, to be bid again.
-    const returned = isTie && value === best;
+    const downgraded = isTie && value === best && value > LOWEST_BID;
     next = changeCard(next, player, index, {
-      value: returned ? Math.max(LOWEST_BID, value - 1) : value,
-      spent: !returned,
+      value: downgraded ? value - 1 : value,
+      spent: stuck || !downgraded,
     });
   }
-  return isTie ? openBidding(next, takers) : settle(next, firstOf(takers));
+  return isTie && !stuck
+    ? openBidding(next, takers)
+    : settle(next, isTie ? null : (takers[0] ?? null));
 }
 
 /** Hands over the lot, then moves on unless its taker has to choose something to lose. */
-function settle(state: State, taker: PlayerId): State {
+function settle(state: State, taker: PlayerId | null): State {
   const lot = currentLot(state);
   const result: Result = { lot, attempts: state.attempts, taker, lost: null };
   const settled: State = {
@@ -238,6 +236,7 @@ function settle(state: State, taker: PlayerId): State {
     attempts: [],
     recent: [...state.recent, result],
   };
+  if (taker === null) return nextLot(settled);
   if (lot.kind !== "fake" || lot.fake === "glass") {
     const won = { ...state.won, [taker]: [...(state.won[taker] ?? []), lot] };
     return nextLot({ ...settled, won });
