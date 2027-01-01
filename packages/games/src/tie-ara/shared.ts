@@ -16,7 +16,7 @@ export const LOTS_PER_ROUND = 4;
 
 /** What everyone's bid cards are worth at the start. */
 export const STARTING_BIDS = [2, 5, 9, 13, 16] as const;
-/** Ties cannot push a bid card below this. */
+/** A bid card cannot go below this, so one that ties at this value is used up instead. */
 export const LOWEST_BID = 1;
 
 /** One brooch for each of these, worth that many points. */

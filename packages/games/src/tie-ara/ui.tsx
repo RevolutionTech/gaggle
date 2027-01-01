@@ -112,7 +112,7 @@ function Bidding(props: Props) {
               disabled={!online || picked === null}
               onClick={() => picked !== null && act({ type: "bid", card: picked })}
             >
-              {value === undefined ? "Pick a card" : `Bid ${value}`}
+              {value === undefined ? "Pick a card" : `Bid $${value}`}
             </Button>
           ) : (
             mayBid && (
@@ -126,7 +126,7 @@ function Bidding(props: Props) {
       <Recent {...props} />
       {newRound && (
         <p className="text-center">
-          A new round! Everyone has their cards back, and each card that was not used went up by 1.
+          A new round! Everyone has their cards back, and each card that was not used went up by $1.
         </p>
       )}
     </>
@@ -205,7 +205,7 @@ function Losing(props: Props) {
               ? `Pick a ${thing}`
               : isPiece
                 ? `Give up ${piece ? inSentence(piece) : ""}`
-                : `Lose the ${value}`}
+                : `Lose the $${value}`}
           </Button>
         </>
       )}
@@ -230,16 +230,24 @@ function LotPanel({
     <div className="flex items-stretch gap-2">
       <section
         aria-label="Up for auction"
-        className={`flex min-w-0 flex-1 items-center gap-3 rounded-2xl border-2 border-navy p-3 ${tintOf(lot)} ${
+        className={`flex min-w-0 flex-1 items-center gap-2 rounded-2xl border-2 border-navy p-3 ${tintOf(lot)} ${
           lot.kind === "fake" ? "border-dashed" : ""
         }`}
       >
         <LotIcon lot={lot} className="size-16 shrink-0" />
         <div className="min-w-0">
-          <h3 className="font-extrabold text-xl leading-tight">
+          <h3
+            className={`font-extrabold leading-tight ${lot.kind === "fake" ? "text-lg" : "text-xl"}`}
+          >
             {lot.kind === "fake" && <span className="block text-sm">Fake!</span>}
             {lotName(lot)}
           </h3>
+          {(lot.kind === "ring" || lot.kind === "necklace") && (
+            <Totals
+              totals={lot.kind === "ring" ? RINGS : NECKLACES}
+              reaching={owned === null ? null : countOf(owned, lot.kind) + 1}
+            />
+          )}
           <p className="text-sm">{worth(lot, owned)}</p>
         </div>
       </section>
@@ -265,6 +273,23 @@ function LotPanel({
   );
 }
 
+/** What each size of collection is worth, marking the one that this lot would make. */
+function Totals({ totals, reaching }: { totals: readonly number[]; reaching: number | null }) {
+  return (
+    <p className="whitespace-nowrap font-medium">
+      <span className="sr-only">Worth in total: </span>
+      {totals.slice(1).map((total, i) => (
+        <span key={total}>
+          {i > 0 && "/"}
+          <span className={i + 1 === reaching ? "font-extrabold underline decoration-2" : ""}>
+            {total}
+          </span>
+        </span>
+      ))}
+    </p>
+  );
+}
+
 /** What taking a lot would mean, in terms of what the player already has. */
 function worth(lot: Lot, owned: readonly Lot[] | null): string {
   switch (lot.kind) {
@@ -273,7 +298,7 @@ function worth(lot: Lot, owned: readonly Lot[] | null): string {
     case "ring":
     case "necklace": {
       const totals = lot.kind === "ring" ? RINGS : NECKLACES;
-      if (owned === null) return `Worth more the more you have: ${totals.slice(1).join(", ")}.`;
+      if (owned === null) return `Points in total for 1 to ${totals.length - 1}.`;
       const count = countOf(owned, lot.kind);
       const gain = (totals[count + 1] ?? 0) - (totals[count] ?? 0);
       return `You have ${count}. One more is worth ${pointsText(gain)}.`;
@@ -312,16 +337,23 @@ function BidCards({
         <li key={index}>
           <button
             type="button"
-            aria-label={spent ? `${value}, used` : `${value}`}
+            aria-label={spent ? `$${value}, used` : `$${value}`}
             aria-pressed={picked === index}
             disabled={!enabled || spent}
             onClick={() => onPick(index)}
-            className={`flex h-16 w-full flex-col items-center justify-center rounded-lg border-2 border-navy font-extrabold text-2xl leading-tight transition motion-reduce:transition-none ${
-              spent ? "border-dashed bg-white opacity-50" : "bg-yellow/50"
+            className={`flex h-14 w-full rounded-md border-2 border-navy p-0.5 font-extrabold text-xl leading-tight transition motion-reduce:transition-none ${
+              spent ? "border-dashed bg-white opacity-50" : "bg-green"
             } ${picked === index ? "-translate-y-1 ring-4 ring-navy" : ""}`}
           >
-            {value}
-            {spent && <span className="font-medium text-xs">Used</span>}
+            {/* The inner frame makes it look like a banknote. */}
+            <span
+              className={`flex h-full w-full flex-col items-center justify-center rounded-sm ${
+                spent ? "" : "border border-navy/50"
+              }`}
+            >
+              ${value}
+              {spent && <span className="font-medium text-xs">Used</span>}
+            </span>
           </button>
         </li>
       ))}
@@ -361,15 +393,18 @@ function Recent(props: Props) {
   );
 }
 
-function outcome(props: Props, { lot, taker, lost }: Result): string {
+function outcome(props: Props, { lot, attempts, taker, lost }: Result): string {
   const nameOf = nameFinder(props);
-  if (taker === null) return `Nobody could bid, so nobody got ${inSentence(lot)}.`;
+  if (taker === null) {
+    const why = attempts.length > 0 ? "Nobody could break the tie" : "Nobody could bid";
+    return `${why}, so nobody got ${inSentence(lot)}.`;
+  }
   const who = taker === props.you ? "You" : nameOf(taker);
   const took = `${who} ${lot.kind === "fake" ? "got stuck with" : "won"} ${inSentence(lot)}`;
   if (lost === null) return `${took}.`;
   return "piece" in lost
     ? `${took} and gave up ${inSentence(lost.piece)}.`
-    : `${took} and lost a ${lost.card} for the round.`;
+    : `${took} and lost a $${lost.card} for the round.`;
 }
 
 function Attempts({ attempts, ...props }: Props & { attempts: readonly Attempt[] }) {
@@ -381,12 +416,14 @@ function Attempts({ attempts, ...props }: Props & { attempts: readonly Attempt[]
       <p key={i}>
         {bids
           .toSorted((a, b) => b.value - a.value)
-          .map((bid) => `${nameOf(bid.player)} ${bid.value}`)
+          .map((bid) => `${nameOf(bid.player)} $${bid.value}`)
           .join(", ")}
         .
         {tied.length > 0 &&
           ` ${joinNames(tied.map(nameOf))} tied${
-            value > LOWEST_BID ? `, so their ${value}s became ${value - 1}s` : ""
+            value > LOWEST_BID
+              ? `, so their $${value}s became $${value - 1}s`
+              : `, so their $${value}s are used up`
           }.`}
       </p>
     );
@@ -451,10 +488,10 @@ function Collections(props: Props) {
                   <span
                     key={index}
                     className={`min-w-7 rounded border-2 border-navy px-1 text-center font-bold ${
-                      spent ? "border-dashed line-through opacity-50" : "bg-yellow/50"
+                      spent ? "border-dashed line-through opacity-50" : "bg-green"
                     }`}
                   >
-                    {value}
+                    ${value}
                     {spent && <span className="sr-only"> used</span>}
                   </span>
                 ))}

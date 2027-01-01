@@ -10,6 +10,8 @@
   --color-coral-deep: #c0344a;
   --color-teal: #4eb5c4;
   --color-teal-deep: #1b7a8a;
+  /* Not from the logo: for money. */
+  --color-green: #8ed1a0;
 }
 
 body {

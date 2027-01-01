@@ -121,11 +121,15 @@ test("a tie for the lot lowers the tied cards, and only those players bid again"
   expect(values("ann")).toEqual([2, 5, 9, 12, 16]);
   expect(values("cat")).toEqual(STARTING_BIDS);
   expect(bid("cat", 16)).toBe(false);
-  // They can tie again.
-  bidAll({ ann: 16, bob: 16 });
-  expect(values("bob")).toEqual([2, 5, 9, 12, 15]);
-  bidAll({ ann: 5, bob: 2 });
+  // The tied cards came back, so they can be bid again and even tie again.
+  expect(unused("ann")).toEqual([2, 5, 9, 12, 16]);
+  expect(unused("cat")).toEqual([2, 5, 13, 16]);
+  bidAll({ ann: 12, bob: 12 });
+  expect(unused("bob")).toEqual([2, 5, 9, 11, 16]);
+  bidAll({ ann: 11, bob: 2 });
   expect(seat("ann").won).toEqual([RING]);
+  expect(unused("ann")).toEqual([2, 5, 9, 16]);
+  expect(unused("bob")).toEqual([5, 9, 11, 16]);
   expect(view().recent[0]?.attempts).toHaveLength(3);
 });
 
@@ -144,13 +148,14 @@ test("the lowest bid takes a fake, and ties for the lowest bid again", () => {
   expect(seat("ann")).toMatchObject({ won: [GLASS], points: -5 });
 });
 
-test("a card never goes below 1", () => {
+test("a card never goes below 1, and is used up if it ties at 1", () => {
   rig((state) => {
     for (const cards of Object.values(state.cards)) cards[0] = { value: 1, spent: false };
   });
   rigLots(GLASS);
   bidAll({ ann: 1, bob: 1, cat: 5 });
-  expect(values("ann")[0]).toBe(1);
+  expect(seat("ann").cards[0]).toEqual({ value: 1, spent: true });
+  expect(view().bidders).toEqual(["ann", "bob"]);
 });
 
 test("unused cards go up at the end of the round and all cards come back", () => {
@@ -158,13 +163,13 @@ test("unused cards go up at the end of the round and all cards come back", () =>
   bidAll({ ann: 5, bob: 9, cat: 2 });
   bidAll({ ann: 9, bob: 2, cat: 5 });
   bidAll({ ann: 13, bob: 16, cat: 16 });
-  // Bob and Cat tied, so both use their last card.
-  bidAll({ bob: 13, cat: 13 });
-  // Neither has a card left, so nobody gets the lot.
-  expect(view().recent).toMatchObject([{ lot: brooch(3), taker: null }]);
+  // Bob and Cat tied, and then Bob outbids Cat with the card he got back.
+  bidAll({ bob: 15, cat: 13 });
+  expect(view().recent).toMatchObject([{ lot: brooch(3), taker: "bob" }]);
   expect(view()).toMatchObject({ round: 2, lotNumber: 1 });
   expect(unused("ann")).toEqual([2, 5, 9, 13, 17]);
-  expect(unused("bob")).toEqual([2, 5, 9, 12, 15]);
+  expect(unused("bob")).toEqual([2, 5, 9, 14, 15]);
+  expect(unused("cat")).toEqual([2, 5, 9, 13, 16]);
 });
 
 test("players without cards sit out, and a lone bidder takes the lot for free", () => {
@@ -180,13 +185,38 @@ test("players without cards sit out, and a lone bidder takes the lot for free", 
   expect(values("cat")).toEqual([3, 6, 10, 14, 16]);
 });
 
-test("a tied player who has no card left drops out", () => {
+test("players who tie with the last card they each have leave the lot unsold", () => {
+  rig((state) => {
+    for (const player of ["ann", "bob"]) {
+      state.cards[player] = STARTING_BIDS.map((value, i) => ({ value, spent: i < 4 }));
+    }
+  });
+  bidAll({ ann: 16, bob: 16, cat: 2 });
+  expect(view().recent[0]).toMatchObject({ lot: RING, taker: null });
+  // Cat takes the rest of the round alone. The tied cards were used, so they do not go up.
+  expect(view().round).toBe(2);
+  expect(values("ann")).toEqual([2, 5, 9, 13, 15]);
+});
+
+test("a tied player with a single card left can bid it again", () => {
   rig((state) => {
     state.cards.ann = STARTING_BIDS.map((value, i) => ({ value, spent: i < 4 }));
   });
   bidAll({ ann: 16, bob: 16, cat: 2 });
-  expect(seat("bob").won).toEqual([RING]);
-  expect(unused("bob")).toEqual([2, 5, 9, 13]);
+  expect(view().bidders).toEqual(["ann", "bob"]);
+  bidAll({ ann: 15, bob: 13 });
+  expect(seat("ann").won).toEqual([RING]);
+});
+
+test("a tied player whose only card was a 1 drops out", () => {
+  rigLots(GLASS);
+  rig((state) => {
+    state.cards.ann = [{ value: 1, spent: false }];
+    state.cards.bob = [1, 5].map((value) => ({ value, spent: false }));
+  });
+  bidAll({ ann: 1, bob: 1, cat: 2 });
+  expect(seat("bob").won).toEqual([GLASS]);
+  expect(unused("bob")).toEqual([5]);
 });
 
 test("whoever takes stolen goods chooses a piece to give up, but not a fake", () => {
@@ -276,7 +306,7 @@ test("if someone leaves a tie, the player they tied with takes the lot", () => {
   expect(bid("ann", 16)).toBe(true);
   match.removePlayer("bob");
   expect(seat("ann").won).toEqual([RING]);
-  expect(unused("ann")).toEqual([2, 5, 9, 16]);
+  expect(unused("ann")).toEqual([2, 5, 9, 12, 16]);
   expect(view()).toMatchObject({ phase: "bid", lotNumber: 2, bidders: ["ann", "cat"] });
 });
 

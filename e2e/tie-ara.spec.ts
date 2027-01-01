@@ -21,7 +21,7 @@ async function bid(page: Page, nth: number) {
   await cards(page)
     .nth(Math.min(nth, (await cards(page).count()) - 1))
     .click();
-  await page.getByRole("button", { name: /^Bid \d+$/ }).click();
+  await page.getByRole("button", { name: /^Bid \$\d+$/ }).click();
 }
 
 test("three play a full game while a fourth watches", async ({ browser }) => {
@@ -58,7 +58,8 @@ test("three play a full game while a fourth watches", async ({ browser }) => {
   for (const page of players) await bid(page, 3);
   for (const page of players) await expect(heading(page)).toHaveText("You tied! Bid again");
   await expect(heading(watcher)).toHaveText("Ann, Bob and Cat tied");
-  await expect(ann.getByText("so their 13s became 12s")).toBeVisible();
+  await expect(ann.getByText("so their $13s became $12s")).toBeVisible();
+  await expect(cards(ann)).toHaveText(["$2", "$5", "$9", "$12", "$16"]);
   await expectFits(ann);
   await bid(ann, 0);
   await bid(bob, 1);
@@ -67,7 +68,7 @@ test("three play a full game while a fourth watches", async ({ browser }) => {
 
   // Everyone acts whenever their phone lets them, until the game is over.
   const over = heading(watcher).filter({ hasText: /wins!|the win!/ });
-  const action = /^(Bid \d+|Give up a .+|Lose the \d+)$/;
+  const action = /^(Bid \$\d+|Give up a .+|Lose the \$\d+)$/;
   while (!(await over.isVisible())) {
     for (const [i, page] of players.entries()) {
       const title = (await heading(page).textContent()) ?? "";

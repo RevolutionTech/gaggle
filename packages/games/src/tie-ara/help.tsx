@@ -16,8 +16,10 @@ import {
 
 const DECK_SIZE = BROOCHES.length + RINGS.length - 1 + NECKLACES.length - 1 + TIARAS + FAKES.length;
 
-const list = (values: readonly number[]) =>
-  `${values.slice(0, -1).join(", ")} and ${values.at(-1)}`;
+const list = (values: readonly number[], unit = "") => {
+  const items = values.map((value) => `${unit}${value}`);
+  return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+};
 
 export function TieAraHelp() {
   return (
@@ -27,7 +29,7 @@ export function TieAraHelp() {
         The most valuable collection after {ROUNDS} rounds wins.
       </HelpIntro>
       <HelpSection title="Bidding">
-        <li>Everyone starts with the same bid cards: {list(STARTING_BIDS)}.</li>
+        <li>Everyone starts with the same bid cards: {list(STARTING_BIDS, "$")}.</li>
         <li>
           Each round has {LOTS_PER_ROUND} lots. You can always see the current lot and the next one.
         </li>
@@ -37,8 +39,14 @@ export function TieAraHelp() {
       </HelpSection>
       <HelpSection title="Ties">
         <li>
-          If players tie to take a lot, the cards they tied with go down by 1 for good, but never
-          below {LOWEST_BID}. Then only those players bid again with another card.
+          If players tie to take a lot, the cards they tied with go down by $1 for good. They get
+          those cards straight back, and then only those players bid again with any card they have
+          left.
+        </li>
+        <li>A ${LOWEST_BID} cannot go any lower, so it is used up if it ties.</li>
+        <li>
+          If all the tied players have only the card they tied with, nobody gets the lot and those
+          cards are used up.
         </li>
         <li>
           If you have no cards left, you sit out until the next round. If only one player can still
@@ -46,7 +54,7 @@ export function TieAraHelp() {
         </li>
       </HelpSection>
       <HelpSection title="A new round">
-        <li>Each card you did not use goes up by 1 for good.</li>
+        <li>Each card you did not use goes up by $1 for good.</li>
         <li>Then everyone gets all their bid cards back.</li>
       </HelpSection>
       <HelpSection title="Jewelry">
@@ -78,10 +86,10 @@ export function TieAraHelp() {
       </HelpSection>
       <HelpExample>
         <p>
-          A necklace is up for auction. Ann and Bob both bid 13, and Cat bids 9. Ann and Bob have
-          tied, so both of their 13s become 12s.
+          A necklace is up for auction. Ann and Bob both bid $13, and Cat bids $9. Ann and Bob have
+          tied, so both of their $13s become $12s and go back to them.
         </p>
-        <p>They bid again. Ann bids 5 and Bob bids 9, so Bob takes the necklace.</p>
+        <p>They bid again. Ann bids her $12 and Bob bids $16, so Bob takes the necklace.</p>
       </HelpExample>
     </>
   );

@@ -163,8 +163,8 @@ const cardsOf = ({ cards }: State, player: PlayerId) => cards[player] ?? [];
 const waiting = ({ phase, bidders, bids }: State): PlayerId[] =>
   phase === "bid" ? waitingFor(bidders, bids) : [];
 
-const canBid = (state: State, player: PlayerId) =>
-  cardsOf(state, player).some(({ spent }) => !spent);
+const unspent = (state: State, player: PlayerId) =>
+  cardsOf(state, player).filter(({ spent }) => !spent).length;
 
 function currentLot({ lots, current }: State): Lot {
   const lot = lots[current];
@@ -182,12 +182,12 @@ const changeCard = (state: State, player: PlayerId, index: number, card: BidCard
 
 /** Lets these players bid, unless so few of them have cards left that there is no contest. */
 function openBidding(state: State, players: readonly PlayerId[]): State {
-  const bidders = players.filter((player) => canBid(state, player));
+  const bidders = players.filter((player) => unspent(state, player) > 0);
   if (bidders.length < 2) return settle(state, bidders[0] ?? null);
   return { ...state, phase: "bid", bidders, bids: {} };
 }
 
-/** Once everyone has bid, spends the cards. The highest bid takes a lot, or the lowest a fake. */
+/** Once everyone has bid, spends their cards. The highest bid takes a lot, or the lowest a fake. */
 function revealIfReady(state: State): State {
   if (waiting(state).length > 0) return state;
   const played = state.bidders.map((player) => {
@@ -210,14 +210,19 @@ function revealIfReady(state: State): State {
       { bids: played.map(({ player, value }) => ({ player, value })), tied: isTie ? takers : [] },
     ],
   };
+  // If all they have left is the cards they tied with, they would only tie again for ever.
+  const stuck = isTie && takers.every((player) => unspent(state, player) === 1);
   for (const { player, index, value } of played) {
-    const downgraded = isTie && value === best;
+    // A card that ties for the lot comes straight back, worth less, to be bid again.
+    const downgraded = isTie && value === best && value > LOWEST_BID;
     next = changeCard(next, player, index, {
-      value: downgraded ? Math.max(LOWEST_BID, value - 1) : value,
-      spent: true,
+      value: downgraded ? value - 1 : value,
+      spent: stuck || !downgraded,
     });
   }
-  return isTie ? openBidding(next, takers) : settle(next, takers[0] ?? null);
+  return isTie && !stuck
+    ? openBidding(next, takers)
+    : settle(next, isTie ? null : (takers[0] ?? null));
 }
 
 /** Hands over the lot, then moves on unless its taker has to choose something to lose. */
