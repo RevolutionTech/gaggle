@@ -4,11 +4,13 @@ import { beforeEach, expect, test } from "vitest";
 import { takeAGander } from "./logic.ts";
 import {
   type Action,
-  type CartonRef,
-  cluesEach,
+  type BoxRef,
   EXTRA_WORDS,
-  type Fruit,
+  MATERIALS,
+  type Material,
   meta,
+  SUPPLIES,
+  suppliesFor,
   type View,
 } from "./shared.ts";
 import { WORDS } from "./words.ts";
@@ -17,8 +19,9 @@ const PLAYERS = ["ann", "bob", "cat"];
 const ALL = Array.from({ length: meta.maxPlayers }, (_, i) => `p${i}`);
 
 interface Saved {
-  cartons: Record<PlayerId, { fruit: Fruit; word: string }[]>;
-  cluesLeft: Record<PlayerId, number>;
+  boxes: Record<PlayerId, { material: Material; word: string }[]>;
+  ownClues: Record<PlayerId, number>;
+  sharedClues: number;
   extraWords: string[];
 }
 
@@ -28,7 +31,7 @@ let match: Match;
 const view = (viewer: PlayerId = "") => match.view(viewer) as View;
 const act = (player: PlayerId, action: Action) => match.act(player, match.phaseKey, action);
 const saved = () => JSON.parse(JSON.stringify(match.save())) as { state: Saved } & object;
-const wordsOf = (player: PlayerId) => (saved().state.cartons[player] ?? []).map(({ word }) => word);
+const wordsOf = (player: PlayerId) => (saved().state.boxes[player] ?? []).map(({ word }) => word);
 
 /** Changes the match as if it had been saved like this. */
 function rig(change: (state: Saved) => void) {
@@ -37,22 +40,23 @@ function rig(change: (state: Saved) => void) {
   match = takeAGander.restore(copy, env);
 }
 
-/** Three players share three fruits: ann has a and b, bob has a and c, cat has b and c. */
-const clue = (player: PlayerId, cartons: CartonRef[], word = "zigzag") =>
-  act(player, { type: "clue", word, cartons });
-const pick = (player: PlayerId, ...fruits: Fruit[]) => act(player, { type: "pick", fruits });
+const clue = (player: PlayerId, boxes: BoxRef[], word = "zigzag") =>
+  act(player, { type: "clue", word, boxes });
+const pick = (player: PlayerId, ...materials: Material[]) =>
+  act(player, { type: "pick", materials });
 const guess = (player: PlayerId, words: string[]) => act(player, { type: "guess", words });
 
-const BOB_MANGO: CartonRef = { player: "bob", fruit: "mango" };
-const CAT_MANGO: CartonRef = { player: "cat", fruit: "mango" };
+const BOB_WOOD: BoxRef = { player: "bob", material: "wood" };
+const CAT_WOOD: BoxRef = { player: "cat", material: "wood" };
 
 /** Uses up every clue, with nobody picking anything. */
 function skipToGuess() {
   while (view().phase === "clue") {
-    const giver = view().seats.find(({ cluesLeft }) => cluesLeft > 0)?.player ?? "";
+    const giver =
+      (view().seats.find(({ ownClues }) => ownClues > 0) ?? view().seats[0])?.player ?? "";
     const other = view().seats.find(({ player }) => player !== giver);
-    const fruit = other?.cartons[0]?.fruit ?? "mango";
-    expect(clue(giver, [{ player: other?.player ?? "", fruit }])).toBe(true);
+    const material = other?.boxes[0]?.material ?? "wood";
+    expect(clue(giver, [{ player: other?.player ?? "", material }])).toBe(true);
     for (const player of view().waiting) expect(pick(player)).toBe(true);
   }
   expect(view().phase).toBe("guess");
@@ -61,18 +65,18 @@ function skipToGuess() {
 beforeEach(() => {
   match = takeAGander.start(PLAYERS, env);
   rig((state) => {
-    state.cartons = {
+    state.boxes = {
       ann: [
-        { fruit: "coconut", word: "Anchor" },
-        { fruit: "pineapple", word: "Angel" },
+        { material: "metal", word: "Anchor" },
+        { material: "plastic", word: "Angel" },
       ],
       bob: [
-        { fruit: "mango", word: "Banjo" },
-        { fruit: "coconut", word: "Barrel" },
+        { material: "wood", word: "Banjo" },
+        { material: "metal", word: "Barrel" },
       ],
       cat: [
-        { fruit: "mango", word: "Cactus" },
-        { fruit: "pineapple", word: "Camel" },
+        { material: "wood", word: "Cactus" },
+        { material: "plastic", word: "Camel" },
       ],
     };
     state.extraWords = WORDS.filter((word) => word.startsWith("S")).slice(0, EXTRA_WORDS);
@@ -84,95 +88,129 @@ test("there are enough different words for a full game", () => {
   expect(WORDS.length).toBeGreaterThan((meta.maxPlayers * 2 + EXTRA_WORDS) * 3);
 });
 
-test("deals every number of players two fruits each, shared out evenly", () => {
+test("deals every number of players different materials, shared out evenly", () => {
   for (let count = meta.minPlayers; count <= meta.maxPlayers; count++) {
     const game = takeAGander.start(ALL.slice(0, count), env);
-    const { seats } = game.view("") as View;
-    const counts = new Map<Fruit, number>();
-    for (const { cartons, cluesLeft } of seats) {
-      expect(new Set(cartons.map(({ fruit }) => fruit)).size).toBe(2);
-      expect(cluesLeft).toBe(cluesEach(count));
-      for (const { fruit } of cartons) counts.set(fruit, (counts.get(fruit) ?? 0) + 1);
+    const { seats, sharedClues } = game.view("") as View;
+    const supplies = suppliesFor(count);
+    expect(sharedClues).toBe(supplies.sharedClues);
+    const counts = new Map<Material, number>();
+    for (const { boxes, ownClues } of seats) {
+      expect(boxes).toHaveLength(supplies.boxesEach);
+      expect(new Set(boxes.map(({ material }) => material)).size).toBe(boxes.length);
+      expect(ownClues).toBe(supplies.ownClues);
+      for (const { material } of boxes) counts.set(material, (counts.get(material) ?? 0) + 1);
     }
+    expect(counts.size).toBe(MATERIALS.length);
     expect(Math.min(...counts.values())).toBeGreaterThanOrEqual(2);
     expect(Math.max(...counts.values()) - Math.min(...counts.values())).toBeLessThanOrEqual(1);
   }
 });
 
-test("small groups get more clues each, and big groups one", () => {
-  expect([3, 4, 5, 6, 9, 10, 12].map(cluesEach)).toEqual([4, 3, 3, 2, 2, 1, 1]);
+test("at least a quarter of the clues are shared, and everyone sees at least 8 words", () => {
+  for (let count = meta.minPlayers; count <= meta.maxPlayers; count++) {
+    const { boxesEach, ownClues, sharedClues } = suppliesFor(count);
+    expect(sharedClues / (ownClues * count + sharedClues)).toBeGreaterThanOrEqual(0.25);
+    expect(ownClues).toBeGreaterThanOrEqual(1);
+    expect((count - 1) * boxesEach).toBeGreaterThanOrEqual(8);
+  }
+  expect(Object.keys(SUPPLIES)).toHaveLength(meta.maxPlayers - meta.minPlayers + 1);
 });
 
-test("a clue tells everyone how many picks of each fruit were right", () => {
+test("a player's own clues are used before the shared ones", () => {
+  rig((state) => {
+    state.ownClues = { ann: 1, bob: 1, cat: 0 };
+    state.sharedClues = 1;
+  });
+  const give = (player: PlayerId, target: BoxRef) => {
+    expect(clue(player, [target])).toBe(true);
+    for (const id of view().waiting) pick(id);
+  };
+  give("ann", BOB_WOOD);
+  expect(view()).toMatchObject({ sharedClues: 1 });
   expect(match.awaiting).toEqual([]);
-  expect(clue("ann", [BOB_MANGO, { player: "cat", fruit: "pineapple" }])).toBe(true);
+  give("ann", BOB_WOOD);
+  expect(view()).toMatchObject({ phase: "clue", sharedClues: 0 });
+  // Only Bob's own clue is left.
+  expect(match.awaiting).toEqual(["bob"]);
+  expect(clue("ann", [BOB_WOOD])).toBe(false);
+  expect(clue("cat", [BOB_WOOD])).toBe(false);
+  give("bob", CAT_WOOD);
+  expect(view().phase).toBe("guess");
+});
+
+test("a clue tells everyone how many picks of each material were right", () => {
+  expect(match.awaiting).toEqual([]);
+  expect(clue("ann", [BOB_WOOD, { player: "cat", material: "plastic" }])).toBe(true);
   expect(match.awaiting).toEqual(["bob", "cat"]);
-  expect(pick("bob", "mango", "coconut")).toBe(true);
-  expect(view("cat").clues[0]).toMatchObject({ word: "zigzag", cartons: null, tallies: null });
-  expect(pick("cat", "mango")).toBe(true);
+  expect(pick("bob", "wood", "metal")).toBe(true);
+  expect(view("cat").clues[0]).toMatchObject({ word: "zigzag", boxes: null, tallies: null });
+  expect(pick("cat", "wood")).toBe(true);
   expect(view()).toMatchObject({ phase: "clue", waiting: [] });
   expect(view().clues[0]?.tallies).toEqual([
-    { fruit: "mango", pickers: ["bob", "cat"], right: 1 },
-    { fruit: "coconut", pickers: ["bob"], right: 0 },
+    { material: "wood", pickers: ["bob", "cat"], right: 1 },
+    { material: "metal", pickers: ["bob"], right: 0 },
   ]);
-  expect(view().seats[0]).toMatchObject({ player: "ann", cluesLeft: 3 });
+  expect(view().seats[0]).toMatchObject({ player: "ann", ownClues: 2 });
 });
 
 test("anyone with a clue left may go next, but only one clue is given at a time", () => {
   const { phaseKey } = match;
-  expect(clue("cat", [BOB_MANGO])).toBe(true);
-  const late: Action = { type: "clue", word: "late", cartons: [BOB_MANGO] };
+  expect(clue("cat", [BOB_WOOD])).toBe(true);
+  const late: Action = { type: "clue", word: "late", boxes: [BOB_WOOD] };
   expect(match.act("ann", phaseKey, late)).toBe(false);
-  expect(clue("ann", [BOB_MANGO])).toBe(false);
+  expect(clue("ann", [BOB_WOOD])).toBe(false);
   pick("ann");
   pick("bob");
-  expect(clue("cat", [BOB_MANGO])).toBe(true);
+  expect(clue("cat", [BOB_WOOD])).toBe(true);
   pick("ann");
   pick("bob");
   rig((state) => {
-    state.cluesLeft = { ann: 0, bob: 0, cat: 1 };
+    state.ownClues = { ann: 0, bob: 0, cat: 1 };
+    state.sharedClues = 0;
   });
-  expect(clue("ann", [BOB_MANGO])).toBe(false);
+  expect(clue("ann", [BOB_WOOD])).toBe(false);
   expect(match.awaiting).toEqual(["cat"]);
 });
 
 test("rejects clues that are not allowed", () => {
   expect(clue("ann", [])).toBe(false);
-  expect(clue("ann", [BOB_MANGO, BOB_MANGO])).toBe(false);
-  expect(clue("bob", [BOB_MANGO])).toBe(false);
-  expect(clue("ann", [{ player: "bob", fruit: "pineapple" }])).toBe(false);
-  expect(clue("ann", [{ player: "nobody", fruit: "mango" }])).toBe(false);
-  expect(clue("ann", [BOB_MANGO], "two words")).toBe(false);
-  expect(clue("ann", [BOB_MANGO], "cactus")).toBe(false);
-  expect(clue("watcher", [BOB_MANGO])).toBe(false);
-  // Refusing this would tell Ann that it is on one of her cartons.
-  expect(clue("ann", [BOB_MANGO], "anchor")).toBe(true);
+  expect(clue("ann", [BOB_WOOD, BOB_WOOD])).toBe(false);
+  expect(clue("bob", [BOB_WOOD])).toBe(false);
+  expect(clue("ann", [{ player: "bob", material: "plastic" }])).toBe(false);
+  expect(clue("ann", [{ player: "nobody", material: "wood" }])).toBe(false);
+  expect(clue("ann", [BOB_WOOD], "two words")).toBe(false);
+  expect(clue("ann", [BOB_WOOD], "cactus")).toBe(false);
+  expect(clue("watcher", [BOB_WOOD])).toBe(false);
+  // Refusing this would tell Ann that it is on one of her boxes.
+  expect(clue("ann", [BOB_WOOD], "anchor")).toBe(true);
 });
 
 test("picks can be changed until everyone has picked", () => {
-  clue("ann", [BOB_MANGO]);
-  expect(pick("ann", "coconut")).toBe(false);
-  expect(pick("bob", "pineapple")).toBe(false);
-  expect(pick("bob", "mango", "mango")).toBe(false);
+  clue("ann", [BOB_WOOD]);
+  expect(pick("ann", "metal")).toBe(false);
+  expect(pick("bob", "plastic")).toBe(false);
+  expect(pick("bob", "wood", "wood")).toBe(false);
   expect(act("bob", { type: "edit" })).toBe(false);
-  expect(pick("bob", "coconut")).toBe(true);
-  expect(view("bob").yourPicks).toEqual(["coconut"]);
-  expect(pick("bob", "mango")).toBe(false);
+  expect(pick("bob", "metal")).toBe(true);
+  expect(view("bob").yourPicks).toEqual(["metal"]);
+  expect(pick("bob", "wood")).toBe(false);
   expect(act("bob", { type: "edit" })).toBe(true);
-  expect(pick("bob", "mango")).toBe(true);
+  expect(pick("bob", "wood")).toBe(true);
   pick("cat");
-  expect(view().clues[0]?.tallies).toEqual([{ fruit: "mango", pickers: ["bob"], right: 1 }]);
+  expect(view().clues[0]?.tallies).toEqual([{ material: "wood", pickers: ["bob"], right: 1 }]);
   expect(act("bob", { type: "edit" })).toBe(false);
 });
 
 test("when the clues run out, everyone guesses and each right word is a point", () => {
   skipToGuess();
-  expect(view().clues).toHaveLength(PLAYERS.length * cluesEach(PLAYERS.length));
+  expect(view().clues).toHaveLength(12);
   const options = view("ann").yourOptions ?? [];
   expect(options).toHaveLength(EXTRA_WORDS + 2);
   expect(options).toEqual(expect.arrayContaining(wordsOf("ann")));
   expect(options).not.toContain("Banjo");
   expect(guess("ann", ["Anchor", "Anchor"])).toBe(false);
+  expect(guess("ann", ["Anchor"])).toBe(false);
   expect(guess("ann", ["Anchor", "Banjo"])).toBe(false);
   expect(guess("ann", ["Angel", "Anchor"])).toBe(true);
   expect(act("ann", { type: "edit" })).toBe(true);
@@ -182,16 +220,16 @@ test("when the clues run out, everyone guesses and each right word is a point", 
   expect(guess("cat", ["Cactus", options.find((word) => word.startsWith("S")) ?? ""])).toBe(true);
   expect(match.isOver).toBe(true);
   const right = view()
-    .seats.flatMap(({ cartons }) => cartons)
+    .seats.flatMap(({ boxes }) => boxes)
     .filter(({ word, guess }) => word === guess);
   expect(right.map(({ word }) => word)).toEqual(["Anchor", "Angel", "Cactus"]);
-  expect(view().clues[0]?.cartons).not.toBeNull();
+  expect(view().clues[0]?.boxes).not.toBeNull();
 });
 
 test("nobody can learn their own words, and spectators see none", () => {
   const swapAnnsWords = () =>
     rig((state) => {
-      const [first, second] = state.cartons.ann ?? [];
+      const [first, second] = state.boxes.ann ?? [];
       const [a, b] = state.extraWords;
       if (!first || !second || !a || !b) throw new Error("Not dealt");
       state.extraWords.splice(0, 2, first.word, second.word);
@@ -206,7 +244,7 @@ test("nobody can learn their own words, and spectators see none", () => {
     expect(view("bob")).not.toEqual(bobs);
   };
   expectHidden();
-  clue("bob", [{ player: "ann", fruit: "coconut" }]);
+  clue("bob", [{ player: "ann", material: "metal" }]);
   expectHidden();
   pick("ann");
   pick("cat");
@@ -215,10 +253,10 @@ test("nobody can learn their own words, and spectators see none", () => {
   expect(JSON.stringify(view())).not.toMatch(/Banjo|Cactus/);
 });
 
-test("only the giver knows which cartons a clue is about", () => {
-  const seenAfter = (cartons: CartonRef[], picks: Fruit[]) => {
+test("only the giver knows which boxes a clue is about", () => {
+  const seenAfter = (boxes: BoxRef[], picks: Material[]) => {
     const start = match.save();
-    clue("ann", cartons);
+    clue("ann", boxes);
     const picking = [view("bob"), view("cat"), view()];
     pick("cat");
     const waiting = [view("bob"), view("cat"), view()];
@@ -227,40 +265,41 @@ test("only the giver knows which cartons a clue is about", () => {
     match = takeAGander.restore(start, env);
     return [picking, waiting, after];
   };
-  // Nobody picked the mango on Cat's stall, so nothing says whether it should have been.
-  expect(seenAfter([BOB_MANGO], ["mango"])).toEqual(seenAfter([BOB_MANGO, CAT_MANGO], ["mango"]));
-  clue("ann", [BOB_MANGO]);
-  expect(view("ann").clues[0]?.cartons).toEqual([BOB_MANGO]);
+  // Nobody picked the wood on Cat's stall, so nothing says whether it should have been.
+  expect(seenAfter([BOB_WOOD], ["wood"])).toEqual(seenAfter([BOB_WOOD, CAT_WOOD], ["wood"]));
+  clue("ann", [BOB_WOOD]);
+  expect(view("ann").clues[0]?.boxes).toEqual([BOB_WOOD]);
   expect(view("cat").yourPicks).toBeNull();
-  pick("bob", "mango");
+  pick("bob", "wood");
   expect(view("cat")).toMatchObject({ yourPicks: null, waiting: ["cat"] });
 });
 
 test("the game goes on when someone leaves", () => {
-  clue("ann", [BOB_MANGO, CAT_MANGO]);
-  pick("bob", "mango");
+  clue("ann", [BOB_WOOD, CAT_WOOD]);
+  pick("bob", "wood");
   match.removePlayer("cat");
   expect(view()).toMatchObject({ phase: "clue" });
-  expect(view().clues[0]?.tallies).toEqual([{ fruit: "mango", pickers: ["bob"], right: 1 }]);
-  expect(clue("ann", [CAT_MANGO])).toBe(false);
+  expect(view().clues[0]?.tallies).toEqual([{ material: "wood", pickers: ["bob"], right: 1 }]);
+  expect(clue("ann", [CAT_WOOD])).toBe(false);
   // The giver can leave while others are picking.
-  clue("ann", [BOB_MANGO]);
+  clue("ann", [BOB_WOOD]);
   match.removePlayer("ann");
   expect(view()).toMatchObject({ phase: "over", cutShort: true });
 });
 
 test("the giver's clue still counts if they leave", () => {
-  clue("ann", [BOB_MANGO]);
+  clue("ann", [BOB_WOOD]);
   match.removePlayer("ann");
   expect(match.awaiting).toEqual(["bob", "cat"]);
-  pick("bob", "mango");
+  pick("bob", "wood");
   pick("cat");
-  expect(view().clues[0]?.tallies).toEqual([{ fruit: "mango", pickers: ["bob"], right: 1 }]);
+  expect(view().clues[0]?.tallies).toEqual([{ material: "wood", pickers: ["bob"], right: 1 }]);
 });
 
 test("leaving with the last clues, or as the last to guess, moves the game on", () => {
   rig((state) => {
-    state.cluesLeft = { ann: 0, bob: 0, cat: 2 };
+    state.ownClues = { ann: 0, bob: 0, cat: 2 };
+    state.sharedClues = 0;
   });
   match.removePlayer("cat");
   expect(view().phase).toBe("guess");
@@ -275,8 +314,8 @@ test("leaving with the last clues, or as the last to guess, moves the game on", 
 });
 
 test("a saved match can be finished", () => {
-  clue("ann", [BOB_MANGO]);
-  pick("bob", "mango");
+  clue("ann", [BOB_WOOD]);
+  pick("bob", "wood");
   match = takeAGander.restore(JSON.parse(JSON.stringify(match.save())), env);
   pick("cat");
   skipToGuess();

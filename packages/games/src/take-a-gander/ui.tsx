@@ -2,14 +2,14 @@ import { cleanText, isSingleWord, type PlayerId } from "@gaggle/game-kit";
 import type { GameUiProps } from "@gaggle/game-kit/client";
 import { Button, TextField } from "@gaggle/game-kit/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Back, Crate, FRUIT_NAMES, FruitIcon, Label } from "./art.tsx";
+import { Back, Box, Label, MATERIAL_NAMES, Swatch } from "./art.tsx";
 import {
   type Action,
-  type Carton,
-  type CartonRef,
+  type Box as BoxInfo,
+  type BoxRef,
   type Clue,
-  type Fruit,
   MAX_CLUE_LENGTH,
+  type Material,
   type Seat,
   sameWord,
   type View,
@@ -19,9 +19,9 @@ type Props = GameUiProps<View, Action>;
 
 interface Draft {
   word: string;
-  cartons: readonly CartonRef[];
+  boxes: readonly BoxRef[];
 }
-const EMPTY_DRAFT: Draft = { word: "", cartons: [] };
+const EMPTY_DRAFT: Draft = { word: "", boxes: [] };
 
 export function TakeAGander(props: Props) {
   const { view, you } = props;
@@ -34,7 +34,7 @@ export function TakeAGander(props: Props) {
   }, [yoursIsOut]);
   useScrollToTop(`${view.phase}-${view.clues.length}`);
 
-  const cluesLeft = view.seats.reduce((sum, seat) => sum + seat.cluesLeft, 0);
+  const cluesLeft = view.seats.reduce((sum, seat) => sum + seat.ownClues, view.sharedClues);
   return (
     <div className="flex flex-col gap-5">
       {(view.phase === "clue" || view.phase === "pick") && (
@@ -74,19 +74,19 @@ function Giving(props: Props & { draft: Draft; setDraft(draft: Draft): void }) {
   const nameOf = nameFinder(props);
   const yours = view.seats.find(({ player }) => player === you);
   const others = view.seats.filter(({ player }) => player !== you);
-  const canGive = yours !== undefined && yours.cluesLeft > 0;
-  const holders = view.seats.filter(({ cluesLeft }) => cluesLeft > 0);
+  const canGive = yours !== undefined && yours.ownClues + view.sharedClues > 0;
+  const holders = view.seats.filter(({ ownClues }) => ownClues > 0);
   const word = cleanText(draft.word);
-  // Someone may have left since their carton was tapped.
-  const cartons = draft.cartons.filter((ref) => others.some(({ player }) => player === ref.player));
-  const isTapped = (ref: CartonRef) => cartons.some((carton) => isSame(carton, ref));
-  const toggle = (ref: CartonRef) =>
+  // Someone may have left since their box was tapped.
+  const boxes = draft.boxes.filter((ref) => others.some(({ player }) => player === ref.player));
+  const isTapped = (ref: BoxRef) => boxes.some((box) => isSame(box, ref));
+  const toggle = (ref: BoxRef) =>
     setDraft({
       ...draft,
-      cartons: isTapped(ref) ? cartons.filter((c) => !isSame(c, ref)) : [...cartons, ref],
+      boxes: isTapped(ref) ? boxes.filter((c) => !isSame(c, ref)) : [...boxes, ref],
     });
   const onLabel = others.some((seat) =>
-    seat.cartons.some((carton) => carton.word !== null && sameWord(carton.word, word)),
+    seat.boxes.some((box) => box.word !== null && sameWord(box.word, word)),
   );
   const problem =
     word === ""
@@ -96,28 +96,30 @@ function Giving(props: Props & { draft: Draft; setDraft(draft: Draft): void }) {
         : onLabel
           ? "That word is on a label you can see."
           : null;
-  const ready = word !== "" && problem === null && cartons.length > 0;
+  const ready = word !== "" && problem === null && boxes.length > 0;
 
   return (
     <>
       <Intro title={canGive ? "Who has a clue?" : "Waiting for a clue"}>
         {canGive
-          ? `Anyone can go next. You have ${yours.cluesLeft} ${yours.cluesLeft === 1 ? "clue" : "clues"} left.`
-          : `${joinNames(
-              holders.map(({ player }) => nameOf(player)),
-              "or",
-            )} can give the next one.`}
+          ? `Anyone with a clue can go next. You can use ${cluesText(yours.ownClues, view.sharedClues)}.`
+          : view.sharedClues > 0
+            ? "Anyone who is playing can give the next one."
+            : `${joinNames(
+                holders.map(({ player }) => nameOf(player)),
+                "or",
+              )} can give the next one.`}
       </Intro>
       <LastClue {...props} />
       <Market {...props} isMarked={isTapped} onTap={canGive ? toggle : undefined}>
-        {canGive && "Tap every carton that your clue is about."}
+        {canGive && "Tap every box that your clue is about."}
       </Market>
       {canGive && (
         <form
           className="flex flex-col gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            if (ready && online) act({ type: "clue", word, cartons });
+            if (ready && online) act({ type: "clue", word, boxes });
           }}
         >
           <TextField
@@ -132,22 +134,22 @@ function Giving(props: Props & { draft: Draft; setDraft(draft: Draft): void }) {
             </p>
           )}
           <Button type="submit" disabled={!online || !ready}>
-            {cartons.length === 0
-              ? "Tap the cartons it fits"
+            {boxes.length === 0
+              ? "Tap the boxes it fits"
               : word === ""
                 ? "Type a clue"
-                : `Give clue for ${cartons.length} ${cartons.length === 1 ? "carton" : "cartons"}`}
+                : `Give clue for ${boxes.length} ${boxes.length === 1 ? "box" : "boxes"}`}
           </Button>
         </form>
       )}
-      <YourCartons {...props} />
+      <YourBoxes {...props} />
     </>
   );
 }
 
 function Picking(props: Props & { clue: Clue }) {
   const { view, you, online, act, clue } = props;
-  const [picked, setPicked] = useState<readonly Fruit[]>(view.yourPicks ?? []);
+  const [picked, setPicked] = useState<readonly Material[]>(view.yourPicks ?? []);
   const nameOf = nameFinder(props);
   const yours = view.seats.find(({ player }) => player === you);
   const isGiver = clue.giver === you;
@@ -165,32 +167,35 @@ function Picking(props: Props & { clue: Clue }) {
       </div>
       {deciding ? (
         <p className="-my-2 text-center font-medium">
-          Is it about your cartons? Tap one, both or neither.
+          Is it about any of your boxes? Tap each one it fits.
         </p>
       ) : (
         <p className="-my-2 text-center">Waiting for {joinNames(view.waiting.map(nameOf))}…</p>
       )}
       {!isGiver && yours && (
         <>
-          <YourCartons
+          <YourBoxes
             {...props}
             picked={chosen}
             onTap={
               deciding
-                ? (fruit) =>
+                ? (material) =>
                     setPicked(
-                      picked.includes(fruit)
-                        ? picked.filter((other) => other !== fruit)
-                        : [...picked, fruit],
+                      picked.includes(material)
+                        ? picked.filter((other) => other !== material)
+                        : [...picked, material],
                     )
                 : undefined
             }
           />
           {deciding ? (
-            <Button disabled={!online} onClick={() => act({ type: "pick", fruits: [...picked] })}>
+            <Button
+              disabled={!online}
+              onClick={() => act({ type: "pick", materials: [...picked] })}
+            >
               {picked.length === 0
-                ? "It's about neither"
-                : `Pick ${joinNames(picked.map((fruit) => FRUIT_NAMES[fruit].toLowerCase()))}`}
+                ? "It's about none of mine"
+                : `Pick ${joinNames(picked.map((material) => MATERIAL_NAMES[material].toLowerCase()))}`}
             </Button>
           ) : (
             <Button variant="secondary" disabled={!online} onClick={() => act({ type: "edit" })}>
@@ -199,11 +204,8 @@ function Picking(props: Props & { clue: Clue }) {
           )}
         </>
       )}
-      <Market
-        {...props}
-        isMarked={(ref) => clue.cartons?.some((carton) => isSame(carton, ref)) ?? false}
-      />
-      {isGiver && <YourCartons {...props} />}
+      <Market {...props} isMarked={(ref) => clue.boxes?.some((box) => isSame(box, ref)) ?? false} />
+      {isGiver && <YourBoxes {...props} />}
     </>
   );
 }
@@ -211,9 +213,11 @@ function Picking(props: Props & { clue: Clue }) {
 function Guessing(props: Props) {
   const { view, you, online, act } = props;
   const nameOf = nameFinder(props);
-  const [words, setWords] = useState<readonly (string | null)[]>(view.yourGuess ?? [null, null]);
+  const boxes = view.seats.find(({ player }) => player === you)?.boxes ?? [];
+  const [words, setWords] = useState<readonly (string | null)[]>(
+    view.yourGuess ?? boxes.map(() => null),
+  );
   const [open, setOpen] = useState(0);
-  const cartons = view.seats.find(({ player }) => player === you)?.cartons ?? [];
   const deciding = you !== null && view.waiting.includes(you);
   const shown = deciding ? words : (view.yourGuess ?? []);
   const guess = words.filter((word) => word !== null);
@@ -231,13 +235,13 @@ function Guessing(props: Props) {
     <>
       <Intro title={deciding ? "What do your labels say?" : "Everyone is guessing"}>
         {deciding
-          ? "Tap a carton, then its word. Two of these words are yours."
+          ? `Tap a box, then its word. ${boxes.length} of these words are yours.`
           : `Waiting for ${joinNames(view.waiting.map(nameOf))}…`}
       </Intro>
       {you !== null && (
-        <ul aria-label="Your cartons" className="grid grid-cols-2 gap-3">
-          {cartons.map(({ fruit }, i) => (
-            <li key={fruit}>
+        <ul aria-label="Your boxes" className="grid grid-cols-2 gap-3">
+          {boxes.map(({ material }, i) => (
+            <li key={material}>
               <button
                 type="button"
                 aria-pressed={deciding && open === i}
@@ -245,10 +249,10 @@ function Guessing(props: Props) {
                 onClick={() => setOpen(i)}
                 className="h-full w-full"
               >
-                <Crate fruit={fruit} selected={deciding && open === i}>
-                  <Label fruit={fruit}>{shown[i] ?? "?"}</Label>
-                  <Notes {...props} fruit={fruit} />
-                </Crate>
+                <Box material={material} selected={deciding && open === i}>
+                  <Label material={material}>{shown[i] ?? "?"}</Label>
+                  <Notes {...props} material={material} />
+                </Box>
               </button>
             </li>
           ))}
@@ -258,28 +262,30 @@ function Guessing(props: Props) {
         <>
           <ul aria-label="Words" className="grid grid-cols-2 gap-2">
             {view.yourOptions?.map((word) => {
-              const carton = cartons[words.indexOf(word)];
+              const box = boxes[words.indexOf(word)];
               return (
                 <li key={word}>
                   <button
                     type="button"
-                    aria-pressed={carton !== undefined}
+                    aria-pressed={box !== undefined}
                     onClick={() => choose(word)}
                     className="flex min-h-11 w-full items-center justify-center gap-1 rounded-xl border-2 border-navy px-1 font-bold aria-pressed:bg-yellow"
                   >
-                    {carton && <FruitIcon fruit={carton.fruit} className="size-6 shrink-0" />}
+                    {box && <Swatch material={box.material} className="size-5 shrink-0" />}
                     <span className="min-w-0">{word}</span>
-                    {carton && <span className="sr-only">, on {FRUIT_NAMES[carton.fruit]}</span>}
+                    {box && <span className="sr-only">, on {MATERIAL_NAMES[box.material]}</span>}
                   </button>
                 </li>
               );
             })}
           </ul>
           <Button
-            disabled={!online || guess.length < cartons.length}
+            disabled={!online || guess.length < boxes.length}
             onClick={() => act({ type: "guess", words: guess })}
           >
-            {guess.length < cartons.length ? "Choose two words" : "Lock in my guess"}
+            {guess.length < boxes.length
+              ? `Choose ${boxes.length - guess.length} more`
+              : "Lock in my guess"}
           </Button>
         </>
       )}
@@ -298,7 +304,7 @@ function Results(props: Props) {
   if (view.cutShort) {
     return <Intro title="Game over">Too many players left to finish this one.</Intro>;
   }
-  const all = view.seats.flatMap(({ cartons }) => cartons);
+  const all = view.seats.flatMap(({ boxes }) => boxes);
   const right = all.filter(isRight).length;
   return (
     <>
@@ -308,20 +314,20 @@ function Results(props: Props) {
           : "One point for each label that its owner got right."}
       </Intro>
       <ul aria-label="Answers" className="flex flex-col gap-4">
-        {view.seats.map(({ player, cartons }) => (
+        {view.seats.map(({ player, boxes }) => (
           <li key={player} className="flex flex-col gap-1">
             <h3 className="font-bold">
               {nameOf(player)}
               {player === you && " (you)"}
             </h3>
             <div className="grid grid-cols-2 gap-3">
-              {cartons.map((carton) => (
-                <Crate key={carton.fruit} fruit={carton.fruit}>
-                  <Label fruit={carton.fruit}>{carton.word}</Label>
+              {boxes.map((box) => (
+                <Box key={box.material} material={box.material}>
+                  <Label material={box.material}>{box.word}</Label>
                   <span className="rounded bg-white px-1 text-center text-sm">
-                    {isRight(carton) ? <strong>✓ Right</strong> : `✗ Guessed ${carton.guess}`}
+                    {isRight(box) ? <strong>✓ Right</strong> : `✗ Guessed ${box.guess}`}
                   </span>
-                </Crate>
+                </Box>
               ))}
             </div>
           </li>
@@ -331,40 +337,40 @@ function Results(props: Props) {
   );
 }
 
-const isRight = ({ word, guess }: Carton) => word !== null && word === guess;
+const isRight = ({ word, guess }: BoxInfo) => word !== null && word === guess;
 
-/** Everyone else's cartons, with their labels showing. */
+/** Everyone else's boxes, with their labels showing. */
 function Market({
   isMarked,
   onTap,
   children,
   ...props
 }: Props & {
-  isMarked(ref: CartonRef): boolean;
-  onTap?: ((ref: CartonRef) => void) | undefined;
+  isMarked(ref: BoxRef): boolean;
+  onTap?: ((ref: BoxRef) => void) | undefined;
   children?: ReactNode;
 }) {
   const { view, you } = props;
   const nameOf = nameFinder(props);
-  const stall = ({ player, cartons }: Seat) =>
-    cartons.map((carton) => {
-      const ref = { player, fruit: carton.fruit };
+  const stall = ({ player, boxes }: Seat) =>
+    boxes.map((box) => {
+      const ref = { player, material: box.material };
       const marked = isMarked(ref);
       const crate = (
-        <Crate key={carton.fruit} fruit={carton.fruit} selected={marked}>
-          {carton.word === null ? (
-            <Back fruit={carton.fruit} />
+        <Box key={box.material} material={box.material} selected={marked}>
+          {box.word === null ? (
+            <Back material={box.material} />
           ) : (
-            <Label fruit={carton.fruit}>
+            <Label material={box.material}>
               {marked && "✓ "}
-              {carton.word}
+              {box.word}
             </Label>
           )}
-        </Crate>
+        </Box>
       );
       return onTap ? (
         <button
-          key={carton.fruit}
+          key={box.material}
           type="button"
           aria-pressed={marked}
           onClick={() => onTap(ref)}
@@ -391,7 +397,7 @@ function Market({
                 {view.phase === "clue" && (
                   <span className="text-sm">
                     {" "}
-                    · {seat.cluesLeft} {seat.cluesLeft === 1 ? "clue" : "clues"} left
+                    · {seat.ownClues} own {seat.ownClues === 1 ? "clue" : "clues"} left
                   </span>
                 )}
               </p>
@@ -403,33 +409,33 @@ function Market({
   );
 }
 
-function YourCartons({
+function YourBoxes({
   picked = [],
   onTap,
   ...props
-}: Props & { picked?: readonly Fruit[]; onTap?: ((fruit: Fruit) => void) | undefined }) {
+}: Props & { picked?: readonly Material[]; onTap?: ((material: Material) => void) | undefined }) {
   const { view, you } = props;
   const seat = view.seats.find(({ player }) => player === you);
   if (!seat) return null;
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="font-bold text-xl">Your cartons</h3>
-      <ul aria-label="Your cartons" className="grid grid-cols-2 gap-3">
-        {seat.cartons.map(({ fruit }) => {
-          const isPicked = picked.includes(fruit);
+      <h3 className="font-bold text-xl">Your boxes</h3>
+      <ul aria-label="Your boxes" className="grid grid-cols-2 gap-3">
+        {seat.boxes.map(({ material }) => {
+          const isPicked = picked.includes(material);
           const crate = (
-            <Crate fruit={fruit} selected={isPicked}>
-              <Back fruit={fruit}>{isPicked && <strong>✓ Picked</strong>}</Back>
-              <Notes {...props} fruit={fruit} />
-            </Crate>
+            <Box material={material} selected={isPicked}>
+              <Back material={material}>{isPicked && <strong>✓ Picked</strong>}</Back>
+              <Notes {...props} material={material} />
+            </Box>
           );
           return (
-            <li key={fruit}>
+            <li key={material}>
               {onTap ? (
                 <button
                   type="button"
                   aria-pressed={isPicked}
-                  onClick={() => onTap(fruit)}
+                  onClick={() => onTap(material)}
                   className="h-full w-full"
                 >
                   {crate}
@@ -445,10 +451,10 @@ function YourCartons({
   );
 }
 
-/** What the clues you picked a carton for say about it. */
-function Notes({ view, you, fruit }: Props & { fruit: Fruit }) {
+/** What the clues you picked a box for say about it. */
+function Notes({ view, you, material }: Props & { material: Material }) {
   const notes = view.clues.flatMap(({ word, tallies }, i) => {
-    const tally = tallies?.find((entry) => entry.fruit === fruit);
+    const tally = tallies?.find((entry) => entry.material === material);
     if (!tally || you === null || !tally.pickers.includes(you)) return [];
     const { right, pickers } = tally;
     const verdict =
@@ -518,27 +524,29 @@ function ClueResult({ clue, ...props }: Props & { clue: Clue }) {
         <strong className="text-lg">{clue.word}</strong> from{" "}
         {clue.giver === you ? "you" : nameOf(clue.giver)}
       </p>
-      {clue.tallies?.length === 0 && <p>Nobody picked a carton.</p>}
-      {clue.tallies?.map(({ fruit, pickers, right }) => (
-        <p key={fruit} className="flex items-center gap-2">
-          <FruitIcon fruit={fruit} className="size-7 shrink-0" />
+      {clue.tallies?.length === 0 && <p>Nobody picked a box.</p>}
+      {clue.tallies?.map(({ material, pickers, right }) => (
+        <p key={material} className="flex items-center gap-2">
+          <Swatch material={material} className="size-6 shrink-0" />
           <span className="min-w-0">
             <strong>
-              {FRUIT_NAMES[fruit]}: {right} of {pickers.length} right
+              {MATERIAL_NAMES[material]}: {right} of {pickers.length} right
             </strong>{" "}
             ({pickers.map(name).join(", ")})
           </span>
         </p>
       ))}
-      {clue.cartons && (
+      {clue.boxes && (
         <p className="text-sm">
           It was about{" "}
           {joinNames(
-            clue.cartons.map((ref) => {
+            clue.boxes.map((ref) => {
               const word = view.seats
                 .find(({ player }) => player === ref.player)
-                ?.cartons.find(({ fruit }) => fruit === ref.fruit)?.word;
-              return word ?? `${nameOf(ref.player)}'s ${FRUIT_NAMES[ref.fruit].toLowerCase()}`;
+                ?.boxes.find(({ material }) => material === ref.material)?.word;
+              return (
+                word ?? `${nameOf(ref.player)}'s ${MATERIAL_NAMES[ref.material].toLowerCase()}`
+              );
             }),
           )}
           .
@@ -557,7 +565,10 @@ function Intro({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-const isSame = (a: CartonRef, b: CartonRef) => a.player === b.player && a.fruit === b.fruit;
+const cluesText = (own: number, shared: number) =>
+  [own > 0 && `${own} of your own`, shared > 0 && `${shared} shared`].filter(Boolean).join(" and ");
+
+const isSame = (a: BoxRef, b: BoxRef) => a.player === b.player && a.material === b.material;
 
 const joinNames = (names: readonly string[], word = "and") =>
   names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} ${word} ${names.at(-1)}`;

@@ -8,15 +8,15 @@ import {
 import {
   type Action,
   actionSchema,
-  type CartonRef,
+  type BoxRef,
   type Clue,
-  cluesEach,
   EXTRA_WORDS,
-  FRUITS,
-  type Fruit,
+  MATERIALS,
+  type Material,
   meta,
   type Phase,
   sameWord,
+  suppliesFor,
   type View,
 } from "./shared.ts";
 import { WORDS } from "./words.ts";
@@ -24,25 +24,27 @@ import { WORDS } from "./words.ts";
 /** Two can still give each other clues, if others leave. */
 const FEWEST_TO_CONTINUE = 2;
 
-interface LabelledCarton {
-  fruit: Fruit;
+interface LabelledBox {
+  material: Material;
   word: string;
 }
 
 interface GivenClue {
   giver: PlayerId;
   word: string;
-  cartons: readonly CartonRef[];
-  picks: Answers<readonly Fruit[]>;
+  boxes: readonly BoxRef[];
+  picks: Answers<readonly Material[]>;
 }
 
 interface State {
   phase: Phase;
   /** Those still playing. */
   players: readonly PlayerId[];
-  /** Includes those who have left, as earlier clues may be about their cartons. */
-  cartons: Readonly<Record<PlayerId, readonly LabelledCarton[]>>;
-  cluesLeft: Readonly<Record<PlayerId, number>>;
+  /** Includes those who have left, as earlier clues may be about their boxes. */
+  boxes: Readonly<Record<PlayerId, readonly LabelledBox[]>>;
+  /** Clues that only one player can give. */
+  ownClues: Readonly<Record<PlayerId, number>>;
+  sharedClues: number;
   clues: readonly GivenClue[];
   extraWords: readonly string[];
   guesses: Answers<readonly string[]>;
@@ -51,22 +53,27 @@ interface State {
 
 export const takeAGander = defineGame<State, Action, View>({
   meta,
-  stateVersion: 1,
+  stateVersion: 2,
   actionSchema,
 
   setup(players, ctx) {
     const words = ctx.random.shuffle(WORDS);
-    const pairs = fruitPairs(players.length, ctx);
-    const cartons = players.map((player, i) => [
+    const { boxesEach, ownClues, sharedClues } = suppliesFor(players.length);
+    const materials = dealMaterials(players.length, boxesEach, ctx);
+    const boxes = players.map((player, i) => [
       player,
-      (pairs[i] ?? []).map((fruit, j) => ({ fruit, word: words[i * 2 + j] ?? "" })),
+      (materials[i] ?? []).map((material, j) => ({
+        material,
+        word: words[i * boxesEach + j] ?? "",
+      })),
     ]);
-    const used = players.length * 2;
+    const used = players.length * boxesEach;
     return {
       phase: "clue",
       players: [...players],
-      cartons: Object.fromEntries(cartons),
-      cluesLeft: Object.fromEntries(players.map((player) => [player, cluesEach(players.length)])),
+      boxes: Object.fromEntries(boxes),
+      ownClues: Object.fromEntries(players.map((player) => [player, ownClues])),
+      sharedClues,
       clues: [],
       extraWords: words.slice(used, used + EXTRA_WORDS),
       guesses: {},
@@ -80,17 +87,22 @@ export const takeAGander = defineGame<State, Action, View>({
         return giveClue(state, action, player);
       case "pick": {
         if (state.phase !== "pick" || !waitingOn(state).includes(player)) return null;
-        const own = cartonsOf(state, player).map(({ fruit }) => fruit);
-        const { fruits } = action;
-        if (!allDifferent(fruits) || fruits.some((fruit) => !own.includes(fruit))) return null;
+        const own = boxesOf(state, player).map(({ material }) => material);
+        const { materials } = action;
+        if (!allDifferent(materials) || materials.some((material) => !own.includes(material)))
+          return null;
         return advance(
-          withCurrent(state, (clue) => ({ ...clue, picks: { ...clue.picks, [player]: fruits } })),
+          withCurrent(state, (clue) => ({
+            ...clue,
+            picks: { ...clue.picks, [player]: materials },
+          })),
         );
       }
       case "guess": {
         if (state.phase !== "guess" || !waitingOn(state).includes(player)) return null;
         const { words } = action;
         const options = optionsFor(state, player);
+        if (words.length !== boxesOf(state, player).length) return null;
         if (!allDifferent(words) || words.some((word) => !options.includes(word))) return null;
         return advance({ ...state, guesses: { ...state.guesses, [player]: words } });
       }
@@ -106,26 +118,27 @@ export const takeAGander = defineGame<State, Action, View>({
   },
 
   view(state, viewer) {
-    const { phase, players, cluesLeft, clues, guesses, cutShort } = state;
+    const { phase, players, ownClues, sharedClues, clues, guesses, cutShort } = state;
     const over = phase === "over";
     return {
       phase,
       seats: players.map((player) => ({
         player,
-        cluesLeft: cluesLeft[player] ?? 0,
-        cartons: cartonsOf(state, player).map(({ fruit, word }, i) => ({
-          fruit,
+        ownClues: ownClues[player] ?? 0,
+        boxes: boxesOf(state, player).map(({ material, word }, i) => ({
+          material,
           // Spectators may be sitting next to a player, so they wait to see the words too.
           word: over || (viewer !== null && viewer !== player) ? word : null,
           guess: over ? (guesses[player]?.[i] ?? null) : null,
         })),
       })),
+      sharedClues,
       clues: clues.map((clue, i): Clue => {
         const picking = phase === "pick" && i === clues.length - 1;
         return {
           giver: clue.giver,
           word: clue.word,
-          cartons: over || clue.giver === viewer ? clue.cartons : null,
+          boxes: over || clue.giver === viewer ? clue.boxes : null,
           tallies: picking ? null : talliesOf(clue),
         };
       }),
@@ -164,50 +177,53 @@ export const takeAGander = defineGame<State, Action, View>({
 });
 
 /**
- * Shares out the fruit as evenly as it can, so that a tally seldom gives away one player's
- * answer. Three players use three kinds, as a fourth would leave two kinds with one carton.
+ * Shares out the materials as evenly as it can, so that a tally seldom gives away one
+ * player's answer.
  */
-function fruitPairs(players: number, { random }: GameContext): Fruit[][] {
-  const [a, b, c, d] = random.shuffle(FRUITS) as [Fruit, Fruit, Fruit, Fruit];
-  const pairs =
-    players === 3
-      ? [
-          [a, b],
-          [a, c],
-          [b, c],
-        ]
-      : [
-          [a, b],
-          [c, d],
-          [a, c],
-          [b, d],
-          [a, d],
-          [b, c],
-        ];
-  const dealt = Array.from({ length: players }, (_, i) => pairs[i % pairs.length] ?? []);
-  return random.shuffle(dealt).map((pair) => random.shuffle(pair));
+function dealMaterials(players: number, each: number, { random }: GameContext): Material[][] {
+  const order = random.shuffle(MATERIALS);
+  // Each set comes right before the one that evens it out.
+  const sets = combinations(order, each);
+  const balanced = sets.slice(0, Math.ceil(sets.length / 2)).flatMap((set, i) => {
+    const opposite = sets[sets.length - 1 - i];
+    return opposite && opposite !== set ? [set, opposite] : [set];
+  });
+  const dealt = Array.from({ length: players }, (_, i) => balanced[i % balanced.length] ?? []);
+  return random.shuffle(dealt).map((set) => random.shuffle(set));
+}
+
+/** Every way to choose this many items, such that the nth from each end share the fewest. */
+function combinations<T>(items: readonly T[], size: number): T[][] {
+  if (size === 0) return [[]];
+  return items.flatMap((item, i) =>
+    combinations(items.slice(i + 1), size - 1).map((rest) => [item, ...rest]),
+  );
 }
 
 function giveClue(
   state: State,
-  { word, cartons }: Extract<Action, { type: "clue" }>,
+  { word, boxes }: Extract<Action, { type: "clue" }>,
   player: PlayerId,
 ): State | null {
   if (state.phase !== "clue" || !hasClue(state, player)) return null;
-  if (!allDifferent(cartons.map((carton) => `${carton.fruit} ${carton.player}`))) return null;
+  if (!allDifferent(boxes.map((box) => `${box.material} ${box.player}`))) return null;
   const others = state.players.filter((id) => id !== player);
-  const exists = (ref: CartonRef) =>
+  const exists = (ref: BoxRef) =>
     others.includes(ref.player) &&
-    cartonsOf(state, ref.player).some(({ fruit }) => fruit === ref.fruit);
-  if (!cartons.every(exists)) return null;
+    boxesOf(state, ref.player).some(({ material }) => material === ref.material);
+  if (!boxes.every(exists)) return null;
+  const own = state.ownClues[player] ?? 0;
   // Refusing a player's own word as well would tell them that it is theirs.
-  const visible = others.flatMap((id) => cartonsOf(state, id));
-  if (visible.some((carton) => sameWord(carton.word, word))) return null;
+  const visible = others.flatMap((id) => boxesOf(state, id));
+  if (visible.some((box) => sameWord(box.word, word))) return null;
   return {
     ...state,
     phase: "pick",
-    cluesLeft: { ...state.cluesLeft, [player]: (state.cluesLeft[player] ?? 0) - 1 },
-    clues: [...state.clues, { giver: player, word, cartons, picks: {} }],
+    // Their own go first, so that the shared ones stay open to everybody for longer.
+    ...(own > 0
+      ? { ownClues: { ...state.ownClues, [player]: own - 1 } }
+      : { sharedClues: state.sharedClues - 1 }),
+    clues: [...state.clues, { giver: player, word, boxes, picks: {} }],
   };
 }
 
@@ -228,9 +244,10 @@ function waitingOn(state: State): PlayerId[] {
   return waitingFor(state.players, currentPicks(state)).filter((player) => player !== giver);
 }
 
-const hasClue = (state: State, player: PlayerId) => (state.cluesLeft[player] ?? 0) > 0;
+const hasClue = (state: State, player: PlayerId) =>
+  state.sharedClues > 0 || (state.ownClues[player] ?? 0) > 0;
 
-const cartonsOf = (state: State, player: PlayerId) => state.cartons[player] ?? [];
+const boxesOf = (state: State, player: PlayerId) => state.boxes[player] ?? [];
 
 const currentPicks = (state: State) => state.clues.at(-1)?.picks ?? {};
 
@@ -241,15 +258,15 @@ const withCurrent = (state: State, change: (clue: GivenClue) => GivenClue): Stat
 
 /** A player can already see everyone else's words, so those are left out. */
 const optionsFor = (state: State, player: PlayerId) =>
-  [...state.extraWords, ...cartonsOf(state, player).map(({ word }) => word)].sort();
+  [...state.extraWords, ...boxesOf(state, player).map(({ word }) => word)].sort();
 
-const talliesOf = ({ cartons, picks }: GivenClue) =>
-  FRUITS.map((fruit) => {
-    const pickers = Object.keys(picks).filter((player) => picks[player]?.includes(fruit));
+const talliesOf = ({ boxes, picks }: GivenClue) =>
+  MATERIALS.map((material) => {
+    const pickers = Object.keys(picks).filter((player) => picks[player]?.includes(material));
     const right = pickers.filter((player) =>
-      cartons.some((carton) => carton.player === player && carton.fruit === fruit),
+      boxes.some((box) => box.player === player && box.material === material),
     ).length;
-    return { fruit, pickers, right };
+    return { material, pickers, right };
   }).filter(({ pickers }) => pickers.length > 0);
 
 const without = <T>(answers: Answers<T>, player: PlayerId): Answers<T> =>

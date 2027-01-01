@@ -8,7 +8,7 @@ const heading = (page: Page) => page.getByRole("heading", { level: 2 });
 const market = (page: Page) => page.getByRole("list", { name: "Market" });
 const stall = (page: Page, name: string) =>
   market(page).getByRole("listitem").filter({ hasText: name });
-const yours = (page: Page) => page.getByRole("list", { name: "Your cartons" });
+const yours = (page: Page) => page.getByRole("list", { name: "Your boxes" });
 
 async function expectFits(page: Page) {
   const overflow = await page.evaluate(
@@ -17,9 +17,9 @@ async function expectFits(page: Page) {
   expect(overflow).toBe(0);
 }
 
-/** Reads the fruit and word on one of another player's cartons, before any clue covers it. */
-async function readLabel(page: Page, name: string, carton: number): Promise<string> {
-  const label = stall(page, name).getByRole("button").nth(carton).locator("span.font-extrabold");
+/** Reads the word on one of another player's boxes, before any clue covers it. */
+async function readLabel(page: Page, name: string, box: number): Promise<string> {
+  const label = stall(page, name).getByRole("button").nth(box).locator("span.font-extrabold");
   return (await label.textContent()) ?? "";
 }
 
@@ -51,7 +51,7 @@ test("three play a full game while a fourth watches", async ({ browser }) => {
   const words: string[][] = [];
   for (const [i, name] of NAMES.entries()) {
     const reader = players[(i + 1) % 3] ?? ann;
-    words.push([await readLabel(reader, name, 0), await readLabel(reader, name, 1)]);
+    words.push(await Promise.all([0, 1, 2, 3].map((box) => readLabel(reader, name, box))));
   }
   for (const [i, page] of players.entries()) {
     for (const word of words[i] ?? []) await expect(page.getByText(word)).toHaveCount(0);
@@ -64,14 +64,14 @@ test("three play a full game while a fourth watches", async ({ browser }) => {
   await ann.getByLabel("Your one-word clue").fill(words[1]?.[0] ?? "");
   await expect(ann.getByRole("alert")).toHaveText("That word is on a label you can see.");
   await ann.getByLabel("Your one-word clue").fill("zigzag");
-  await ann.getByRole("button", { name: "Give clue for 1 carton" }).click();
+  await ann.getByRole("button", { name: "Give clue for 1 box" }).click();
   await expect(heading(bob)).toHaveText("zigzag");
   await yours(bob).getByRole("button").first().click();
   await bob.getByRole("button", { name: /^Pick / }).click();
   await expect(bob.getByText("Waiting for Cat…")).toBeVisible();
   await bob.getByRole("button", { name: "Change my answer" }).click();
   await bob.getByRole("button", { name: /^Pick / }).click();
-  await cat.getByRole("button", { name: "It's about neither" }).click();
+  await cat.getByRole("button", { name: "It's about none of mine" }).click();
   await expect(watcher.getByRole("region", { name: "Last clue" })).toContainText("1 of 1 right");
   await expect(yours(bob)).toContainText("✓ zigzag: yes");
   await expect(bob.getByLabel("Your one-word clue")).toHaveValue("unfinished");
@@ -86,27 +86,27 @@ test("three play a full game while a fourth watches", async ({ browser }) => {
       .first()
       .click();
     await page.getByLabel("Your one-word clue").fill("wobbly");
-    await page.getByRole("button", { name: "Give clue for 1 carton" }).click();
+    await page.getByRole("button", { name: "Give clue for 1 box" }).click();
     for (const i of others) {
-      await players[i]?.getByRole("button", { name: "It's about neither" }).click();
+      await players[i]?.getByRole("button", { name: "It's about none of mine" }).click();
     }
   }
 
   for (const [i, page] of players.entries()) {
     await expect(heading(page)).toHaveText("What do your labels say?");
     const list = page.getByRole("list", { name: "Words" });
-    await expect(list.getByRole("button")).toHaveCount(17);
-    // Cat gets both the wrong way round.
-    const [first = "", second = ""] = words[i] ?? [];
-    const answers = i === 2 ? [second, first] : [first, second];
+    await expect(list.getByRole("button")).toHaveCount(19);
+    // Cat gets the first two the wrong way round.
+    const [first = "", second = "", ...rest] = words[i] ?? [];
+    const answers = i === 2 ? [second, first, ...rest] : [first, second, ...rest];
     for (const word of answers) await list.getByRole("button", { name: word, exact: true }).click();
     if (i === 0) await expectFits(page);
     await page.getByRole("button", { name: "Lock in my guess" }).click();
   }
   for (const page of [...players, watcher]) {
-    await expect(heading(page)).toHaveText("You scored 4 out of 6!");
+    await expect(heading(page)).toHaveText("You scored 10 out of 12!");
   }
-  await expect(watcher.getByText("✓ Right")).toHaveCount(4);
+  await expect(watcher.getByText("✓ Right")).toHaveCount(10);
   await expectFits(ann);
   await ann.getByRole("button", { name: "Play again" }).click();
   await expect(heading(ann)).toHaveText("Who has a clue?");
