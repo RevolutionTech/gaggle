@@ -1,6 +1,7 @@
 import { Button, TextField } from "@gaggle/game-kit/ui";
 import {
   MAX_NAME_LENGTH,
+  type NoticeReason,
   playerNameSchema,
   type RoomMessage,
   type RoomView,
@@ -13,10 +14,12 @@ import { savedName, saveName, useSavedName } from "./identity.ts";
 interface Props {
   view: RoomView;
   online: boolean;
+  autoJoin: boolean;
+  notice: NoticeReason | null;
   send(message: RoomMessage): void;
 }
 
-export function JoinRoom({ view, online, send }: Props) {
+export function JoinRoom({ view, online, autoJoin, notice, send }: Props) {
   const remembered = useSavedName();
   const [typed, setTyped] = useState<string | null>(null);
   const name = typed ?? remembered;
@@ -25,14 +28,16 @@ export function JoinRoom({ view, online, send }: Props) {
 
   // Once someone has joined, the room is no longer this person's to set up.
   const creating = useCreatedHere() && view.players.length === 0;
-  // Read once, so that saving a name in the settings does not create the room.
+  // Read once, so that saving a name in the settings does not take a seat.
   const [knownName] = useState(() => playerNameSchema.safeParse(savedName()).data);
-  const skip = creating && knownName !== undefined;
+  const [asking, setAsking] = useState(!autoJoin || knownName === undefined);
+  // The room refused. Stays set, because the next message sent clears the notice.
+  if (notice && !asking) setAsking(true);
   // Runs again after reconnecting, in case the first attempt was lost.
   useEffect(() => {
-    if (skip && online) send({ type: "join", name: knownName });
-  }, [skip, online, knownName, send]);
-  if (skip) return null;
+    if (!asking && online && knownName) send({ type: "join", name: knownName });
+  }, [asking, online, knownName, send]);
+  if (!asking) return null;
 
   if (claimed) {
     return (

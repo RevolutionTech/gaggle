@@ -1,4 +1,5 @@
 import type { NoticeReason } from "@gaggle/protocol";
+import { useState } from "react";
 import type { ConnectionStatus } from "./connection.ts";
 import { findGame } from "./GameCard.tsx";
 import { JoinRoom } from "./JoinRoom.tsx";
@@ -24,6 +25,10 @@ const NOTICES: Record<NoticeReason, string> = {
 export function RoomPage({ code }: { code: string }) {
   const { status, view, notice, missing, endsAt, streams, send } = useRoom(code);
   useTabTitle(view && !missing ? findGame(view.gameId).meta.name : undefined);
+  // Someone the host removed, perhaps while offline and so with no notice, or who left in
+  // another tab, must not be put straight back in.
+  const [hadSeat, setHadSeat] = useState(false);
+  if (view?.you && !hadSeat) setHadSeat(true);
   if (missing) return <RoomMissing code={code} />;
 
   const online = status === "connected";
@@ -57,7 +62,7 @@ export function RoomPage({ code }: { code: string }) {
             send={send}
           />
         ) : (
-          <JoinRoom view={view} online={online} send={send} />
+          <JoinRoom view={view} online={online} autoJoin={!hadSeat} notice={notice} send={send} />
         ))}
     </Screen>
   );

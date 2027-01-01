@@ -18,18 +18,73 @@ test("a friend joins by typing the code", async ({ browser }) => {
 
 test("a player with a name goes straight into a room they create", async ({ browser }) => {
   const ann = await phone(browser);
-  const bob = await phone(browser);
   const first = await startRoom(ann, "Ann");
   await ann.getByRole("button", { name: "Leave room" }).click();
   await ann.getByRole("button", { name: "Surfwords" }).click();
   await expect(player(ann, "Ann")).toContainText("Host");
   await expect(ann).not.toHaveURL(new RegExp(first));
+});
 
-  // Joining someone else's room still asks, with the name filled in.
-  const code = await startRoom(bob, "Bob");
-  await ann.goto(`/${code}`);
-  await expect(ann.getByRole("heading", { name: `Join room ${code}` })).toBeVisible();
-  await expect(ann.getByLabel("Your name")).toHaveValue("Ann");
+test("a player with a name goes straight into a friend's room", async ({ browser }) => {
+  const ann = await phone(browser);
+  const bob = await phone(browser);
+  await startRoom(bob, "Bob");
+  await bob.getByRole("button", { name: "Leave room" }).click();
+  const code = await startRoom(ann, "Ann");
+
+  await bob.goto(`/${code}`);
+  await expect(player(bob, "Bob")).toContainText("(you)");
+  await expect(player(ann, "Bob")).toBeVisible();
+
+  await bob.getByRole("button", { name: "Leave room" }).click();
+  await expect(player(ann, "Bob")).toBeHidden();
+  await bob.getByLabel("Room code").fill(code.toLowerCase());
+  await bob.getByRole("button", { name: "Join" }).click();
+  await expect(player(bob, "Bob")).toContainText("(you)");
+  await expect(player(ann, "Bob")).toBeVisible();
+});
+
+test("a player whose saved name is taken is asked for another", async ({ browser }) => {
+  const ann = await phone(browser);
+  const otherAnn = await phone(browser);
+  await startRoom(otherAnn, "Ann");
+  await otherAnn.getByRole("button", { name: "Leave room" }).click();
+  const code = await startRoom(ann, "Ann");
+
+  await otherAnn.goto(`/${code}`);
+  await expect(otherAnn.getByRole("alert")).toContainText("already has that name");
+  await expect(otherAnn.getByLabel("Your name")).toHaveValue("Ann");
+  await join(otherAnn, "Annie");
+  await expect(player(ann, "Annie")).toBeVisible();
+});
+
+test("a removed player stays out until they choose to join again", async ({ browser }) => {
+  const ann = await phone(browser);
+  const bob = await phone(browser);
+  const code = await startRoom(ann, "Ann");
+  let socket: WebSocketRoute | undefined;
+  await bob.routeWebSocket("/ws", (ws) => {
+    ws.connectToServer();
+    socket = ws;
+  });
+  await bob.goto(`/${code}`);
+  await join(bob, "Bob");
+
+  await ann.getByRole("button", { name: "Manage Bob" }).click();
+  await ann.getByRole("button", { name: "Remove" }).click();
+  await expect(bob.getByRole("alert")).toHaveText("The host removed you from the room.");
+  await expect(bob.getByLabel("Your name")).toHaveValue("Bob");
+  await expect(ann.getByRole("listitem")).toHaveCount(1);
+
+  await socket?.close();
+  await expect(bob.getByRole("status")).toHaveText("Reconnecting…");
+  await expect(bob.getByRole("status")).toBeHidden();
+  await expect(bob.getByRole("button", { name: "Join", exact: true })).toBeEnabled();
+  await expect(ann.getByRole("listitem")).toHaveCount(1);
+
+  await bob.getByRole("button", { name: "Join", exact: true }).click();
+  await expect(player(bob, "Bob")).toContainText("(you)");
+  await expect(ann.getByRole("listitem")).toHaveCount(2);
 });
 
 test("a phone that drops off returns to its seat", async ({ browser }) => {
@@ -129,29 +184,33 @@ test("the settings are on every page, and a name set outside a room is used in t
   const code = await startRoom(ann, "Ann");
   const bob = await phone(browser);
   const settings = bob.getByRole("button", { name: "Settings" });
-  for (const path of ["/games/surfwords", "/BCDF", `/${code}`, "/"]) {
+  for (const path of ["/games/surfwords", "/BCDF", "/", `/${code}`]) {
     await bob.goto(path);
     await expect(settings).toBeVisible();
   }
-  await settings.click();
-  await bob.getByLabel("Your name").fill("Bob");
-  await bob.getByRole("button", { name: "Save name" }).click();
-  await expect(bob.getByRole("status")).toHaveText("Saved");
 
-  // On the page for joining, the form follows the setting.
-  await bob.goto(`/${code}`);
-  await expect(bob.getByLabel("Your name")).toHaveValue("Bob");
+  // On the page for joining, the form follows the setting, and saving does not join.
   await settings.click();
   const dialog = bob.getByRole("dialog", { name: "Settings" });
   await dialog.getByLabel("Your name").fill("Rob");
   await dialog.getByRole("button", { name: "Save name" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Saved");
   await dialog.getByRole("button", { name: "Close" }).click();
-  await bob.getByRole("button", { name: "Join", exact: true }).click();
-  await expect(player(bob, "Rob")).toContainText("(you)");
+  await expect(bob.getByLabel("Your name")).toHaveValue("Rob");
+  await expect(player(ann, "Rob")).toBeHidden();
+
+  // A name set outside the room takes a seat as soon as the room opens.
+  await bob.goto("/");
+  await settings.click();
+  await dialog.getByLabel("Your name").fill("Bob");
+  await dialog.getByRole("button", { name: "Save name" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Saved");
+  await bob.goto(`/${code}`);
+  await expect(player(bob, "Bob")).toContainText("(you)");
 
   await ann.getByRole("button", { name: "Start Skipping Stones" }).click();
   await settings.click();
-  await expect(dialog.getByLabel("Your name")).toHaveValue("Rob");
+  await expect(dialog.getByLabel("Your name")).toHaveValue("Bob");
 });
 
 test("the share button copies the link where there is no share sheet", async ({ browser }) => {
