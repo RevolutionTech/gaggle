@@ -13,6 +13,8 @@ export class AddressLimits {
   readonly createRoom = new RateLimiter(20, 1 / 30);
   /** Guessing every code at this rate would take days. */
   readonly wrongCode = new RateLimiter(30, 1 / 2);
+  /** A bug can break every phone at a party at once, and each reports only a few errors. */
+  readonly browserError = new RateLimiter(30, 1 / 10);
   readonly #connections = new Map<string, number>();
 
   connect(address: string): boolean {

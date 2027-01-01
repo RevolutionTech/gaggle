@@ -10,6 +10,9 @@ We never collect names, text, drawings, seat tokens, push addresses, network add
 device identifiers, and never count unique or returning players. Room codes and match IDs
 never appear in metrics. We use no third-party SDKs or trackers.
 
+Browsers report errors that nothing caught, for the logs, by type and script position, with the
+room code and commit. They never send the message or the page's address.
+
 **Why:** we need to find faults and see which games get played, without storing anything about
 people, and stay on free tiers. This narrows decision 2, which ruled out all stats.
 

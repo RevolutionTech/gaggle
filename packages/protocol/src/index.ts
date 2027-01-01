@@ -10,6 +10,7 @@ import {
   seatTokenSchema,
 } from "./room.ts";
 
+export * from "./clientErrors.ts";
 export * from "./room.ts";
 
 /** Bump whenever an older client could no longer talk to the server correctly. */

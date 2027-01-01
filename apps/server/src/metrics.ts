@@ -93,6 +93,7 @@ const ERROR_EVENTS = [
   "push-failed",
   "totals-unreadable",
   "totals-save-failed",
+  "browser-error",
 ] as const;
 export type LoggedErrorEvent = (typeof ERROR_EVENTS)[number];
 

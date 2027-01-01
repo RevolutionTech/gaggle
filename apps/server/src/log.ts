@@ -1,9 +1,9 @@
 import { errors, type LoggedErrorEvent } from "./metrics.ts";
 
-type Fields = Record<string, string | number | undefined>;
+type Fields = Record<string, string | number | readonly string[] | undefined>;
 
 /** Says which deploy wrote a line. CI sets it to the commit. */
-const release = process.env.RELEASE || undefined;
+export const release = process.env.RELEASE || undefined;
 
 /** Writes one line of JSON. Never pass names, text, drawings, seat tokens or push addresses. */
 export function logInfo(event: string, fields: Fields = {}): void {

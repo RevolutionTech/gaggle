@@ -16,7 +16,8 @@
     "test": "vitest run",
     "e2e": "pnpm build && playwright test",
     "previews": "node scripts/previews.ts",
-    "stats": "node scripts/stats.ts"
+    "stats": "node scripts/stats.ts",
+    "error-position": "node scripts/errorPosition.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
