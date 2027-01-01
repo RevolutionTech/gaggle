@@ -111,7 +111,12 @@ function Tricks(props: Props) {
   const hand = view.yourHand ?? [];
   const yourTurn = you !== null && view.turn === you;
   const allowed = (card: Card) => yourTurn && mayPlay(hand, view.trick, card);
-  const card = hand.find((held) => picked !== null && sameCard(held, picked) && allowed(held));
+  const choices = hand.filter(allowed);
+  // A single choice is picked already, so that it only needs confirming.
+  const card =
+    choices.length === 1
+      ? choices[0]
+      : choices.find((held) => picked !== null && sameCard(held, picked));
   const led = view.trick[0]?.card.suit;
   // Between tricks, the last one stays on the table so that everyone sees how it ended.
   const between = led === undefined && view.lastTrick !== null;
@@ -232,11 +237,11 @@ function Hand({
               aria-pressed={isPicked}
               disabled={!enabled(card)}
               onClick={() => onPick(isPicked ? null : card)}
-              className={`block w-full rounded-lg transition motion-reduce:transition-none ${
-                isPicked ? "-translate-y-1 ring-4 ring-navy" : ""
-              } ${dimmed(card) ? "opacity-35" : ""}`}
+              className={`relative block w-full rounded-lg ${dimmed(card) ? "opacity-35" : ""}`}
             >
               <CardFace card={card} />
+              {/* Inside the card, as some phones leave a trace of a ring around it behind. */}
+              {isPicked && <span className="absolute inset-0 rounded-lg border-5 border-navy" />}
             </button>
           </li>
         );
@@ -253,7 +258,7 @@ function Beats({ led }: { led?: Suit | undefined }) {
   return (
     <section
       aria-label="Trumps"
-      className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-xl border-2 border-navy px-2 py-1.5 font-medium text-sm"
+      className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-medium text-sm"
     >
       {led === "star" ? (
         <span className="flex items-center gap-1">

@@ -64,7 +64,9 @@ test("three play a full game while a fourth watches", async ({ browser }) => {
       await expect(heading(page)).toHaveText("Your turn");
       await expect(heading(watcher)).toHaveText(`${NAMES[turn]}'s turn`);
       const left = await hand(page).count();
-      await hand(page).and(page.locator(":enabled")).first().click();
+      const choices = hand(page).and(page.locator(":enabled"));
+      // A single choice, which the last card always is, is picked already.
+      if ((await choices.count()) > 1) await choices.first().click();
       await page.getByRole("button", { name: /^Play (Rock|Paper|Scissors|Star) / }).click();
       await expect(hand(page)).toHaveCount(left - 1);
       if (round === 1 && played === 4) {

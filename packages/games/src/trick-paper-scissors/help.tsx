@@ -1,4 +1,5 @@
 import { HelpExample, HelpIntro, HelpSection } from "@gaggle/game-kit/ui";
+import { SuitIcon } from "./art.tsx";
 import { DECKS, TRICKS } from "./shared.ts";
 
 export function TrickPaperScissorsHelp() {
@@ -37,14 +38,41 @@ export function TrickPaperScissorsHelp() {
         </li>
         <li>A different player leads off each round.</li>
       </HelpSection>
-      <HelpSection title="The cards">
-        {Object.entries(DECKS).map(([players, { star, others }]) => (
-          <li key={players}>
-            With {players} players: stars go from 1 to {star}, and the other suits from 1 to{" "}
-            {others}.
-          </li>
-        ))}
-      </HelpSection>
+      <section className="flex flex-col gap-2">
+        <h2 className="font-bold text-xl">The cards</h2>
+        <table className="self-start text-center">
+          <thead>
+            <tr className="border-navy border-b-2">
+              <th scope="col" className="py-1 pr-5 text-left">
+                Players
+              </th>
+              <th scope="col" className="px-5 py-1">
+                <span className="sr-only">Rock, paper and scissors</span>
+                <span className="flex justify-center gap-1">
+                  <SuitIcon suit="rock" className="size-6" />
+                  <SuitIcon suit="paper" className="size-6" />
+                  <SuitIcon suit="scissors" className="size-6" />
+                </span>
+              </th>
+              <th scope="col" className="px-5 py-1">
+                <span className="sr-only">Stars</span>
+                <SuitIcon suit="star" className="mx-auto size-6" />
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {Object.entries(DECKS).map(([players, { star, others }]) => (
+              <tr key={players} className="border-navy/20 border-b-2 last:border-b-0">
+                <th scope="row" className="py-1 pr-5 text-left">
+                  {players}
+                </th>
+                <td className="px-5 py-1">1–{others}</td>
+                <td className="px-5 py-1">1–{star}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
       <HelpExample>
         <p>
           Ann leads rock 8, so paper is trumps. Bob has to follow, and plays rock 9. Cat has no
