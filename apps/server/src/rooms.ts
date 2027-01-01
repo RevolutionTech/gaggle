@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import type { Game } from "@gaggle/game-kit";
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from "@gaggle/protocol";
+import { recordNothing, type TotalsRecorder } from "./dailyTotals.ts";
 import { logError } from "./log.ts";
 import { roomsCreated } from "./metrics.ts";
 import type { NotifyTurn } from "./push.ts";
@@ -18,6 +19,7 @@ export class RoomRegistry {
   readonly #games: readonly Game[];
   readonly #store: RoomStore | null;
   readonly #notifyTurn: NotifyTurn | undefined;
+  readonly #totals: TotalsRecorder;
   readonly #rooms = new Map<string, Room>();
   readonly #expiry = new Map<Room, NodeJS.Timeout>();
   /** Codes of rooms that were changed or deleted since they were last saved. */
@@ -26,10 +28,16 @@ export class RoomRegistry {
   #saving: Promise<void> = Promise.resolve();
 
   /** Without a store, rooms live only in memory. */
-  constructor(games: readonly Game[], store: RoomStore | null = null, notifyTurn?: NotifyTurn) {
+  constructor(
+    games: readonly Game[],
+    store: RoomStore | null = null,
+    notifyTurn?: NotifyTurn,
+    totals: TotalsRecorder = recordNothing,
+  ) {
     this.#games = games;
     this.#store = store;
     this.#notifyTurn = notifyTurn;
+    this.#totals = totals;
   }
 
   /** Brings back saved rooms. Call once, before anyone can connect. */
@@ -41,6 +49,7 @@ export class RoomRegistry {
         this.#games,
         () => this.#changed(saved.code),
         this.#notifyTurn,
+        this.#totals,
       );
       this.#rooms.set(room.code, room);
       this.#expireLater(room);
@@ -57,11 +66,12 @@ export class RoomRegistry {
     let code: string;
     do code = randomCode();
     while (this.#rooms.has(code));
-    const room = new Room(code, game, () => this.#changed(code), this.#notifyTurn);
+    const room = new Room(code, game, () => this.#changed(code), this.#notifyTurn, this.#totals);
     this.#rooms.set(code, room);
     this.#expireLater(room);
     this.#changed(code);
     roomsCreated.increment(game.meta.id);
+    this.#totals.roomCreated(game.meta.id);
     return room;
   }
 

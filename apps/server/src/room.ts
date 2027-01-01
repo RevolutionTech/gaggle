@@ -15,6 +15,7 @@ import {
   type RoomView,
   type ServerMessage,
 } from "@gaggle/protocol";
+import { recordNothing, type TotalsRecorder } from "./dailyTotals.ts";
 import { logError } from "./log.ts";
 import { matchesFinished, matchesStarted } from "./metrics.ts";
 import type { NotifyTurn } from "./push.ts";
@@ -57,6 +58,8 @@ interface CurrentMatch {
   readonly players: readonly { readonly id: PlayerId; name: string }[];
   readonly match: Match;
   readonly streams: Streams;
+  /** Null if the match was saved without its start time. */
+  readonly startedAt: number | null;
   /** Set once the game's rules have ended the match, so that it is counted only once. */
   isFinished: boolean;
 }
@@ -103,6 +106,7 @@ export class Room {
   /** Called after every change that is worth saving. */
   readonly #onChange: () => void;
   readonly #notifyTurn: NotifyTurn;
+  readonly #totals: TotalsRecorder;
   /** Who had to act when we last looked, so that each turn is announced once. */
   #awaited: { moment: string; players: readonly PlayerId[] } = { moment: "", players: [] };
 
@@ -111,11 +115,13 @@ export class Room {
     game: Game,
     onChange: () => void = () => {},
     notifyTurn: NotifyTurn = async () => "sent",
+    totals: TotalsRecorder = recordNothing,
   ) {
     this.code = code;
     this.#game = game;
     this.#onChange = onChange;
     this.#notifyTurn = notifyTurn;
+    this.#totals = totals;
   }
 
   /** Everyone starts out away, and gets their seat back by entering as usual. */
@@ -124,13 +130,14 @@ export class Room {
     games: readonly Game[],
     onChange?: () => void,
     notifyTurn?: NotifyTurn,
+    totals?: TotalsRecorder,
   ): Room {
     const { match } = saved;
     const chosenId = saved.gameId ?? match?.gameId;
     // The game may have been withdrawn since.
     const chosen = games.find((g) => g.meta.id === chosenId) ?? games[0];
     if (!chosen) throw new Error("There are no games");
-    const room = new Room(saved.code, chosen, onChange, notifyTurn);
+    const room = new Room(saved.code, chosen, onChange, notifyTurn, totals);
     room.#players = saved.players.map((player) => ({ ...player, awaySince: Date.now() }));
     room.#hostId = saved.hostId;
     const game = games.find((g) => g.meta.id === match?.gameId);
@@ -141,7 +148,8 @@ export class Room {
         players: match.players,
         match: game.restore({ playing: match.playing, state: match.state }, env),
         streams: noStreams(),
-        isFinished: false,
+        startedAt: match.startedAt ?? null,
+        isFinished: match.isFinished ?? false,
       };
       room.#noTimeoutBefore = Date.now() + RESTART_GRACE_MS;
       try {
@@ -152,7 +160,13 @@ export class Room {
         room.#takeNewlyAwaited();
       } catch (error) {
         room.#abandonMatch(error);
+        // Saved again without the match, so that the next restart does not count it twice.
+        onChange?.();
       }
+    } else if (match && match.isFinished === false) {
+      // Without the flag there is no telling whether it had ended, so it is not counted.
+      room.#totals.matchAbandoned(match.gameId);
+      onChange?.();
     }
     return room;
   }
@@ -178,6 +192,8 @@ export class Room {
         stateVersion: current.game.stateVersion,
         players: [...current.players],
         ...current.match.save(),
+        startedAt: current.startedAt ?? undefined,
+        isFinished: current.isFinished,
       },
     };
   }
@@ -217,6 +233,7 @@ export class Room {
   dispose(): void {
     clearTimeout(this.#hostTimer);
     clearTimeout(this.#matchTimer);
+    this.#dropMatch();
   }
 
   /** Ignores anything the sender may not do: their page may simply be behind. */
@@ -288,7 +305,7 @@ export class Room {
       return;
     }
     if (message.type === "endGame") {
-      this.#current = null;
+      this.#dropMatch();
       return;
     }
     const target = this.#players.find((p) => p.id === message.playerId);
@@ -320,9 +337,11 @@ export class Room {
         env,
       ),
       streams: noStreams(),
+      startedAt: Date.now(),
       isFinished: false,
     };
     matchesStarted.increment(game.meta.id);
+    this.#totals.matchStarted(game.meta.id, players.length);
   }
 
   #join(peer: Peer, token: string, name: string): void {
@@ -485,13 +504,25 @@ export class Room {
     if (!current || current.isFinished || !current.match.isOver) return;
     current.isFinished = true;
     matchesFinished.increment(current.game.meta.id);
+    const { startedAt } = current;
+    this.#totals.matchFinished(
+      current.game.meta.id,
+      startedAt === null ? null : Date.now() - startedAt,
+    );
+  }
+
+  /** The way to discard a match that may still be in progress, so that it is counted. */
+  #dropMatch(): void {
+    const current = this.#current;
+    if (current && !current.isFinished) this.#totals.matchAbandoned(current.game.meta.id);
+    this.#current = null;
   }
 
   /** Returns the room to its lobby, because the game's rules threw and would do so again. */
   #abandonMatch(error: unknown): void {
     logError("game-failed", error, this.logContext);
     clearTimeout(this.#matchTimer);
-    this.#current = null;
+    this.#dropMatch();
   }
 
   /** Tells players that it is their turn, unless they are already looking at the room. */

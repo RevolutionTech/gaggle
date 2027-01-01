@@ -168,6 +168,8 @@ test("has every series of every counter before anything has happened", async () 
     'gaggle_errors_total{event="game-failed"}',
     'gaggle_errors_total{event="room-save-failed"}',
     'gaggle_errors_total{event="room-discarded"}',
+    'gaggle_errors_total{event="totals-unreadable"}',
+    'gaggle_errors_total{event="totals-save-failed"}',
     'gaggle_push_notifications_total{result="failed"}',
     'gaggle_connections_rejected_total{reason="address-limit"}',
     'gaggle_rooms_rejected_total{reason="server-full"}',

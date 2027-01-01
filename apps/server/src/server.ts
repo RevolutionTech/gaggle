@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { games } from "@gaggle/games/server";
 import { getRequestListener } from "@hono/node-server";
 import { createApp } from "./app.ts";
+import { DailyTotals } from "./dailyTotals.ts";
 import { AddressLimits } from "./limits.ts";
 import { serveMetrics } from "./metrics.ts";
 import { loadPushKey, turnNotifier } from "./push.ts";
@@ -36,10 +37,12 @@ export async function startServer({
   metricsPort,
 }: ServerOptions): Promise<RunningServer> {
   const pushKey = await loadPushKey(dataDir);
+  const totals = await DailyTotals.load(dataDir);
   const rooms = new RoomRegistry(
     games,
     dataDir ? new RoomStore(join(dataDir, "rooms")) : null,
     turnNotifier(pushKey),
+    totals,
   );
   await rooms.restore();
   const limits = new AddressLimits();
@@ -71,6 +74,7 @@ export async function startServer({
       const closed = new Promise<void>((resolve) => http.close(() => resolve()));
       await sockets.close();
       await rooms.save();
+      await totals.save();
       http.closeAllConnections();
       await closed;
       await metrics?.close();

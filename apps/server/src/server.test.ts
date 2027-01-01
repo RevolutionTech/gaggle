@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -12,6 +12,7 @@ import {
 } from "@gaggle/protocol";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { WebSocket } from "ws";
+import { dailyTotalsSchema } from "./dailyTotals.ts";
 import { type RunningServer, startServer } from "./server.ts";
 
 let webRoot: string;
@@ -179,4 +180,39 @@ test("stops an address that guesses codes, even when a guess is right", async ()
 test("disconnects a client that floods the server", async () => {
   const pings = Array.from({ length: 150 }, (_, id): ClientMessage => ({ type: "ping", id }));
   expect((await exchange(open(), [hello, ...pings])).code).toBe(1008);
+});
+
+test("keeps daily totals across restarts, counting what a restart drops", async () => {
+  await server.close();
+  const dataDir = join(webRoot, "data");
+  const restart = () => startServer({ port: 0, webRoot, dataDir });
+  server = await restart();
+  const { code } = (await (await createRoom()).json()) as { code: string };
+  await server.close();
+
+  // A match that this release cannot continue, as a deploy can leave behind.
+  const path = join(dataDir, "rooms", `${code}.json`);
+  const saved = JSON.parse(await readFile(path, "utf8"));
+  saved.match = {
+    id: "match",
+    gameId: "skipping-stones",
+    stateVersion: 0,
+    players: [],
+    playing: [],
+    state: null,
+    isFinished: false,
+  };
+  await writeFile(path, JSON.stringify(saved));
+
+  server = await restart();
+  await createRoom();
+  await server.close();
+
+  const text = await readFile(join(dataDir, "daily-totals.json"), "utf8");
+  const days = Object.values(dailyTotalsSchema.parse(JSON.parse(text)).days);
+  const sum = (key: "roomsCreated" | "matchesAbandoned") =>
+    days.reduce((total, games) => total + (games["skipping-stones"]?.[key] ?? 0), 0);
+  expect(sum("roomsCreated")).toBe(2);
+  expect(sum("matchesAbandoned")).toBe(1);
+  server = await restart();
 });
