@@ -245,17 +245,76 @@ test("whoever takes stolen goods chooses a piece to give up, but not a fake", ()
   expect(view().recent).toMatchObject([{ taker: "ann", lost: RING }]);
 });
 
-test("stolen goods cost nothing without jewelry, and leave no choice with one piece", () => {
-  rigLots(STOLEN, STOLEN);
+test("stolen goods leave no choice with one piece", () => {
+  rigLots(STOLEN);
   rig((state) => {
-    state.won.bob = [RING];
+    state.won.ann = [RING];
   });
   bidAll({ ann: 2, bob: 5, cat: 9 });
-  expect(view()).toMatchObject({ phase: "bid", lotNumber: 2 });
+  expect(view()).toMatchObject({ phase: "bid", lotNumber: 2, owesPiece: null });
   expect(seat("ann").won).toEqual([]);
-  bidAll({ ann: 5, bob: 2, cat: 13 });
-  expect(view()).toMatchObject({ phase: "bid", lotNumber: 3 });
-  expect(seat("bob").won).toEqual([]);
+});
+
+test("stolen goods without jewelry cost the next piece won, but not the one after", () => {
+  rigLots(STOLEN, RING, TIARA);
+  bidAll({ ann: 2, bob: 5, cat: 9 });
+  expect(view()).toMatchObject({ phase: "bid", lotNumber: 2, owesPiece: "ann" });
+  bidAll({ ann: 16, bob: 9, cat: 5 });
+  expect(view()).toMatchObject({ phase: "bid", lotNumber: 3, owesPiece: null, chooser: null });
+  expect(view().recent).toMatchObject([{ lot: RING, taker: "ann", lost: RING }]);
+  expect(seat("ann")).toMatchObject({ won: [], points: 0 });
+  expect(unused("ann")).toEqual([5, 9, 13]);
+  bidAll({ ann: 13, bob: 2, cat: 2 });
+  expect(seat("ann").won).toEqual([TIARA]);
+});
+
+test("glass does not count as jewelry, and winning more does not pay for stolen goods", () => {
+  rigLots(STOLEN, GLASS, RING);
+  rig((state) => {
+    state.won.ann = [GLASS];
+  });
+  bidAll({ ann: 2, bob: 5, cat: 9 });
+  expect(view().owesPiece).toBe("ann");
+  bidAll({ ann: 5, bob: 9, cat: 13 });
+  expect(view().owesPiece).toBe("ann");
+  expect(seat("ann").won).toEqual([GLASS, GLASS]);
+  bidAll({ ann: 16, bob: 2, cat: 5 });
+  expect(seat("ann").won).toEqual([GLASS, GLASS]);
+  expect(view().owesPiece).toBeNull();
+});
+
+test("someone else winning jewelry keeps it, and does not pay for stolen goods", () => {
+  rigLots(STOLEN, RING);
+  bidAll({ ann: 2, bob: 5, cat: 9 });
+  bidAll({ ann: 5, bob: 16, cat: 2 });
+  expect(seat("bob").won).toEqual([RING]);
+  expect(view().owesPiece).toBe("ann");
+});
+
+test("a piece owed for stolen goods is still owed in the next round", () => {
+  rig((state) => {
+    state.current = LOTS_PER_ROUND - 1;
+  });
+  rigLots(STOLEN, RING);
+  bidAll({ ann: 2, bob: 5, cat: 9 });
+  expect(view()).toMatchObject({ round: 2, lotNumber: 1, owesPiece: "ann" });
+  bidAll({ ann: 17, bob: 3, cat: 6 });
+  expect(seat("ann").won).toEqual([]);
+  expect(view().owesPiece).toBeNull();
+});
+
+test("a piece is no longer owed once whoever owes it leaves", () => {
+  rigLots(STOLEN, RING);
+  bidAll({ ann: 2, bob: 5, cat: 9 });
+  const before = match.save();
+  match.removePlayer("cat");
+  expect(view().owesPiece).toBe("ann");
+
+  match = tieAra.restore(before, env);
+  match.removePlayer("ann");
+  expect(view()).toMatchObject({ phase: "bid", lotNumber: 2, owesPiece: null });
+  bidAll({ bob: 16, cat: 5 });
+  expect(seat("bob").won).toEqual([RING]);
 });
 
 test("whoever takes counterfeit cash sits out just the next lot", () => {
