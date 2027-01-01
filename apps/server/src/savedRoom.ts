@@ -15,6 +15,8 @@ export const savedRoomSchema = z.object({
       token: z.string(),
       /** Missing from files saved before there were notifications. */
       pushEndpoint: z.string().nullable().default(null),
+      /** Missing from files saved before January 1, 2027. */
+      hasPendingNotification: z.boolean().default(false),
     }),
   ),
   match: z

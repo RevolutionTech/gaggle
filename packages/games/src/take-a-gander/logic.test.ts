@@ -5,8 +5,6 @@ import { takeAGander } from "./logic.ts";
 import {
   type Action,
   type BoxRef,
-  EXTRA_WORDS,
-  MATERIALS,
   type Material,
   meta,
   SUPPLIES,
@@ -19,10 +17,13 @@ const PLAYERS = ["ann", "bob", "cat"];
 const ALL = Array.from({ length: meta.maxPlayers }, (_, i) => `p${i}`);
 
 interface Saved {
-  boxes: Record<PlayerId, { material: Material; word: string }[]>;
+  boxes: Record<
+    PlayerId,
+    { material: Material; word: string; labelledAt: number; solved: boolean }[]
+  >;
   ownClues: Record<PlayerId, number>;
   sharedClues: number;
-  extraWords: string[];
+  deck: string[];
 }
 
 const env = testEnv(1);
@@ -30,9 +31,6 @@ let match: Match;
 
 const view = (viewer: PlayerId = "") => match.view(viewer) as View;
 const act = (player: PlayerId, action: Action) => match.act(player, match.phaseKey, action);
-const saved = () => JSON.parse(JSON.stringify(match.save())) as { state: Saved } & object;
-const wordsOf = (player: PlayerId) => (saved().state.boxes[player] ?? []).map(({ word }) => word);
-
 /** Changes the match as if it had been saved like this. */
 function rig(change: (state: Saved) => void) {
   const copy = JSON.parse(JSON.stringify(match.save()));
@@ -44,7 +42,24 @@ const clue = (player: PlayerId, boxes: BoxRef[], word = "zigzag") =>
   act(player, { type: "clue", word, boxes });
 const pick = (player: PlayerId, ...materials: Material[]) =>
   act(player, { type: "pick", materials });
-const guess = (player: PlayerId, words: string[]) => act(player, { type: "guess", words });
+const guess = (player: PlayerId, material: Material, word: string) =>
+  act(player, { type: "guess", material, word });
+const done = (player: PlayerId) => act(player, { type: "done" });
+const edit = (player: PlayerId) => act(player, { type: "edit" });
+const boxOf = (viewer: PlayerId, owner: PlayerId, material: Material) =>
+  view(viewer)
+    .seats.find(({ player }) => player === owner)
+    ?.boxes.find((box) => box.material === material);
+const restore = () => {
+  match = takeAGander.restore(JSON.parse(JSON.stringify(match.save())), env);
+};
+
+const dealt = (material: Material, word: string) => ({
+  material,
+  word,
+  labelledAt: 0,
+  solved: false,
+});
 
 const BOB_WOOD: BoxRef = { player: "bob", material: "wood" };
 const CAT_WOOD: BoxRef = { player: "cat", material: "wood" };
@@ -55,7 +70,7 @@ function skipToGuess() {
     const giver =
       (view().seats.find(({ ownClues }) => ownClues > 0) ?? view().seats[0])?.player ?? "";
     const other = view().seats.find(({ player }) => player !== giver);
-    const material = other?.boxes[0]?.material ?? "wood";
+    const material = other?.boxes.find(({ solved }) => !solved)?.material ?? "wood";
     expect(clue(giver, [{ player: other?.player ?? "", material }])).toBe(true);
     for (const player of view().waiting) expect(pick(player)).toBe(true);
   }
@@ -66,44 +81,54 @@ beforeEach(() => {
   match = takeAGander.start(PLAYERS, env);
   rig((state) => {
     state.boxes = {
-      ann: [
-        { material: "metal", word: "Anchor" },
-        { material: "plastic", word: "Angel" },
-      ],
-      bob: [
-        { material: "wood", word: "Banjo" },
-        { material: "metal", word: "Barrel" },
-      ],
-      cat: [
-        { material: "wood", word: "Cactus" },
-        { material: "plastic", word: "Camel" },
-      ],
+      ann: [dealt("metal", "Anchor"), dealt("plastic", "Angel")],
+      bob: [dealt("wood", "Banjo"), dealt("metal", "Barrel")],
+      cat: [dealt("wood", "Cactus"), dealt("plastic", "Camel")],
     };
-    state.extraWords = WORDS.filter((word) => word.startsWith("S")).slice(0, EXTRA_WORDS);
+    state.deck = ["Bagel", "Sofa", "Tiger", "Lemon"];
   });
 });
 
-test("there are enough different words for a full game", () => {
+test("no word can be known from its first letter and length", () => {
   expect(new Set(WORDS.map((word) => word.toLowerCase())).size).toBe(WORDS.length);
-  expect(WORDS.length).toBeGreaterThan((meta.maxPlayers * 2 + EXTRA_WORDS) * 3);
+  const sharing = new Map<string, number>();
+  for (const word of WORDS) {
+    const hint = `${word.charAt(0)} ${word.length}`;
+    sharing.set(hint, (sharing.get(hint) ?? 0) + 1);
+  }
+  expect([...sharing].filter(([, words]) => words < 10)).toEqual([]);
 });
 
-test("deals every number of players different materials, shared out evenly", () => {
-  for (let count = meta.minPlayers; count <= meta.maxPlayers; count++) {
-    const game = takeAGander.start(ALL.slice(0, count), env);
-    const { seats, sharedClues } = game.view("") as View;
-    const supplies = suppliesFor(count);
-    expect(sharedClues).toBe(supplies.sharedClues);
-    const counts = new Map<Material, number>();
-    for (const { boxes, ownClues } of seats) {
-      expect(boxes).toHaveLength(supplies.boxesEach);
-      expect(new Set(boxes.map(({ material }) => material)).size).toBe(boxes.length);
-      expect(ownClues).toBe(supplies.ownClues);
-      for (const { material } of boxes) counts.set(material, (counts.get(material) ?? 0) + 1);
+test("there are enough words for a long game", () => {
+  expect(WORDS.length).toBeGreaterThanOrEqual(500);
+});
+
+test("deals every number of players evenly, with boxes in one order of materials", () => {
+  const order = ["cardboard", "wood", "metal", "plastic"];
+  for (let seed = 1; seed <= 20; seed++) {
+    for (let count = meta.minPlayers; count <= meta.maxPlayers; count++) {
+      const game = takeAGander.start(ALL.slice(0, count), testEnv(seed));
+      const { seats, sharedClues } = game.view("") as View;
+      const supplies = suppliesFor(count);
+      expect(sharedClues).toBe(supplies.sharedClues);
+      const materials = new Map<string, number>(order.map((material) => [material, 0]));
+      const sets = new Map<string, number>();
+      for (const { boxes, ownClues } of seats) {
+        expect(ownClues).toBe(supplies.ownClues);
+        const held: string[] = boxes.map(({ material }) => material);
+        expect(held).toHaveLength(supplies.boxesEach);
+        expect(held).toEqual(order.filter((material) => held.includes(material)));
+        for (const material of held) materials.set(material, (materials.get(material) ?? 0) + 1);
+        sets.set(held.join(), (sets.get(held.join()) ?? 0) + 1);
+      }
+      expect(Math.max(...materials.values()) - Math.min(...materials.values())).toBeLessThanOrEqual(
+        1,
+      );
+      // Four materials make this many different sets of each size.
+      const possible = [1, 4, 6, 4, 1][supplies.boxesEach] ?? 0;
+      expect(sets.size).toBe(Math.min(count, possible));
+      expect(Math.max(...sets.values()) - Math.min(...sets.values())).toBeLessThanOrEqual(1);
     }
-    expect(counts.size).toBe(MATERIALS.length);
-    expect(Math.min(...counts.values())).toBeGreaterThanOrEqual(2);
-    expect(Math.max(...counts.values()) - Math.min(...counts.values())).toBeLessThanOrEqual(1);
   }
 });
 
@@ -224,44 +249,168 @@ test("picks can be changed until everyone has picked", () => {
   expect(act("bob", { type: "edit" })).toBe(false);
 });
 
-test("when the clues run out, everyone guesses and each right word is a point", () => {
-  skipToGuess();
-  expect(view().clues).toHaveLength(12);
-  const options = view("ann").yourOptions ?? [];
-  expect(options).toHaveLength(EXTRA_WORDS + 2);
-  expect(options).toEqual(expect.arrayContaining(wordsOf("ann")));
-  expect(options).not.toContain("Banjo");
-  expect(guess("ann", ["Anchor", "Anchor"])).toBe(false);
-  expect(guess("ann", ["Anchor"])).toBe(false);
-  expect(guess("ann", ["Anchor", "Banjo"])).toBe(false);
-  expect(guess("ann", ["Angel", "Anchor"])).toBe(true);
-  expect(act("ann", { type: "edit" })).toBe(true);
-  expect(guess("ann", wordsOf("ann"))).toBe(true);
-  expect(guess("bob", ["Barrel", "Banjo"])).toBe(true);
-  expect(match.isOver).toBe(false);
-  expect(guess("cat", ["Cactus", options.find((word) => word.startsWith("S")) ?? ""])).toBe(true);
-  expect(match.isOver).toBe(true);
-  const right = view()
-    .seats.flatMap(({ boxes }) => boxes)
-    .filter(({ word, guess }) => word === guess);
-  expect(right.map(({ word }) => word)).toEqual(["Anchor", "Angel", "Cactus"]);
-  expect(view().clues[0]?.boxes).not.toBeNull();
+test("owners and spectators are told only the first letter and length of a word", () => {
+  const hidden = { word: null, hint: { first: "A", length: 6 } };
+  expect(boxOf("ann", "ann", "metal")).toMatchObject(hidden);
+  expect(boxOf("", "ann", "metal")).toMatchObject(hidden);
+  expect(boxOf("bob", "ann", "metal")).toMatchObject({ word: "Anchor", hint: null });
 });
 
-test("nobody can learn their own words, and spectators see none", () => {
-  const swapAnnsWords = () =>
+test("a right guess between clues scores a point and brings a new word", () => {
+  clue("ann", [BOB_WOOD]);
+  pick("bob", "wood");
+  pick("cat");
+  expect(guess("bob", "wood", "banjo")).toBe(true);
+  expect(view()).toMatchObject({ phase: "clue", score: 1, strikes: 0 });
+  expect(view().guesses).toEqual([
+    { player: "bob", material: "wood", word: "Banjo", right: true, cluesBefore: 1 },
+  ]);
+  expect(boxOf("bob", "bob", "wood")).toMatchObject({
+    word: null,
+    hint: { first: "B", length: 5 },
+    solved: false,
+    // Only clues from now on are about this word.
+    labelledAt: 1,
+  });
+  expect(boxOf("ann", "bob", "wood")?.word).toBe("Bagel");
+});
+
+test("a wrong guess costs a strike that everyone sees", () => {
+  expect(guess("bob", "wood", "Bingo")).toBe(true);
+  for (const viewer of ["ann", "bob", "cat", ""]) {
+    expect(view(viewer)).toMatchObject({ phase: "clue", score: 0, strikes: 1 });
+    expect(view(viewer).guesses).toEqual([
+      { player: "bob", material: "wood", word: "Bingo", right: false, cluesBefore: 0 },
+    ]);
+  }
+  expect(boxOf("ann", "bob", "wood")?.word).toBe("Banjo");
+});
+
+test("the third strike ends the game, and the score stays", () => {
+  guess("ann", "plastic", "Angel");
+  guess("bob", "wood", "Bingo");
+  guess("bob", "wood", "Bongo");
+  expect(match.isOver).toBe(false);
+  guess("cat", "wood", "Cabins");
+  guess("cat", "wood", "Cobweb");
+  expect(match.isOver).toBe(true);
+  expect(view()).toMatchObject({ phase: "over", score: 1, strikes: 3, cutShort: false });
+  expect(boxOf("cat", "cat", "wood")?.word).toBe("Cactus");
+});
+
+test("guesses that cannot be right cost nothing", () => {
+  expect(guess("bob", "wood", "Tango")).toBe(false);
+  expect(guess("bob", "wood", "Bongos")).toBe(false);
+  expect(guess("bob", "plastic", "Banjo")).toBe(false);
+  expect(guess("watcher", "wood", "Banjo")).toBe(false);
+  expect(done("bob")).toBe(false);
+  expect(guess("bob", "wood", "Bingo")).toBe(true);
+  expect(guess("bob", "wood", "BINGO")).toBe(false);
+  clue("ann", [BOB_WOOD]);
+  expect(guess("cat", "wood", "Cactus")).toBe(false);
+  expect(view()).toMatchObject({ strikes: 1, score: 0 });
+});
+
+test("a word that was wrong for one label may be tried on the next", () => {
+  guess("bob", "wood", "Bingo");
+  guess("bob", "wood", "Banjo");
+  expect(guess("bob", "wood", "Bingo")).toBe(true);
+  expect(view()).toMatchObject({ strikes: 2, score: 1 });
+});
+
+test("of two guesses sent at once, only the first counts", () => {
+  const { phaseKey } = match;
+  const wrong: Action = { type: "guess", material: "wood", word: "Bingo" };
+  expect(match.act("bob", phaseKey, wrong)).toBe(true);
+  const alsoWrong: Action = { type: "guess", material: "wood", word: "Cobweb" };
+  expect(match.act("cat", phaseKey, alsoWrong)).toBe(false);
+  expect(view().strikes).toBe(1);
+});
+
+test("a clue sent before a right guess does not land on the new word", () => {
+  const { phaseKey } = match;
+  guess("bob", "wood", "Banjo");
+  const late: Action = { type: "clue", word: "strum", boxes: [BOB_WOOD] };
+  expect(match.act("ann", phaseKey, late)).toBe(false);
+  expect(view().clues).toEqual([]);
+});
+
+test("an earlier clue keeps the words that it was given about", () => {
+  clue("ann", [BOB_WOOD]);
+  pick("bob", "wood");
+  pick("cat");
+  guess("bob", "wood", "Banjo");
+  const about = [{ ...BOB_WOOD, word: "Banjo" }];
+  expect(view("ann").clues[0]?.boxes).toEqual(about);
+  expect(view("cat").clues[0]?.boxes).toBeNull();
+  skipToGuess();
+  for (const player of PLAYERS) done(player);
+  expect(view("cat").clues[0]?.boxes).toEqual(about);
+});
+
+test("with no words left, a solved box stays solved and takes no more clues", () => {
+  rig((state) => {
+    state.deck = [];
+  });
+  expect(guess("bob", "wood", "Banjo")).toBe(true);
+  expect(boxOf("bob", "bob", "wood")).toMatchObject({ solved: true, word: "Banjo" });
+  expect(clue("ann", [BOB_WOOD])).toBe(false);
+  expect(guess("bob", "wood", "Banjo")).toBe(false);
+  clue("ann", [CAT_WOOD]);
+  expect(pick("bob", "wood")).toBe(false);
+});
+
+test("after the last clue, players guess until each is done or has nothing left", () => {
+  skipToGuess();
+  expect(match.awaiting).toEqual(PLAYERS);
+
+  expect(guess("ann", "metal", "Anchor")).toBe(true);
+  expect(boxOf("ann", "ann", "metal")).toMatchObject({ solved: true, word: "Anchor" });
+  expect(boxOf("", "ann", "metal")).toMatchObject({ solved: true, word: "Anchor" });
+  expect(guess("ann", "plastic", "Angel")).toBe(true);
+  // Ann has nothing left to guess.
+  expect(match.awaiting).toEqual(["bob", "cat"]);
+  expect(done("ann")).toBe(false);
+
+  expect(done("bob")).toBe(true);
+  expect(match.awaiting).toEqual(["cat"]);
+  expect(guess("bob", "wood", "Banjo")).toBe(false);
+  expect(edit("bob")).toBe(true);
+  expect(guess("bob", "wood", "Banjo")).toBe(true);
+  expect(done("bob")).toBe(true);
+
+  expect(guess("cat", "wood", "Cobweb")).toBe(true);
+  expect(match.isOver).toBe(false);
+  expect(done("cat")).toBe(true);
+  expect(match.isOver).toBe(true);
+  expect(view()).toMatchObject({ score: 3, strikes: 1 });
+  expect(boxOf("bob", "bob", "metal")).toMatchObject({ solved: false, word: "Barrel" });
+});
+
+test("solving the last box ends the game", () => {
+  skipToGuess();
+  guess("ann", "metal", "Anchor");
+  guess("ann", "plastic", "Angel");
+  guess("bob", "wood", "Banjo");
+  guess("bob", "metal", "Barrel");
+  guess("cat", "wood", "Cactus");
+  expect(match.isOver).toBe(false);
+  guess("cat", "plastic", "Camel");
+  expect(match.isOver).toBe(true);
+  expect(view().score).toBe(6);
+});
+
+test("neither a spectator nor a player can learn an unsolved word of their own", () => {
+  const swapAnnsWord = () =>
     rig((state) => {
-      const [first, second] = state.boxes.ann ?? [];
-      const [a, b] = state.extraWords;
-      if (!first || !second || !a || !b) throw new Error("Not dealt");
-      state.extraWords.splice(0, 2, first.word, second.word);
-      first.word = a;
-      second.word = b;
+      const box = state.boxes.ann?.[0];
+      if (!box) throw new Error("Not dealt");
+      box.word = box.word === "Anchor" ? "Attack" : "Anchor";
     });
   const expectHidden = () => {
     const before = [view("ann"), view()];
     const bobs = view("bob");
-    swapAnnsWords();
+    swapAnnsWord();
     expect([view("ann"), view()]).toEqual(before);
     expect(view("bob")).not.toEqual(bobs);
   };
@@ -270,9 +419,31 @@ test("nobody can learn their own words, and spectators see none", () => {
   expectHidden();
   pick("ann");
   pick("cat");
+  guess("ann", "plastic", "Apple");
+  expectHidden();
   skipToGuess();
   expectHidden();
-  expect(JSON.stringify(view())).not.toMatch(/Banjo|Cactus/);
+});
+
+test("nobody can learn which words are coming", () => {
+  const expectHidden = () => {
+    const everyone = () => [view("ann"), view("bob"), view("cat"), view()];
+    const before = everyone();
+    rig((state) => {
+      state.deck.reverse();
+      state.deck.push("Walrus");
+    });
+    expect(everyone()).toEqual(before);
+  };
+  expectHidden();
+  clue("ann", [BOB_WOOD]);
+  expectHidden();
+  pick("bob");
+  pick("cat");
+  guess("bob", "wood", "Banjo");
+  expectHidden();
+  skipToGuess();
+  expectHidden();
 });
 
 test("only the giver knows which boxes a clue is about", () => {
@@ -289,7 +460,7 @@ test("only the giver knows which boxes a clue is about", () => {
   };
   expect(seenAfter([BOB_WOOD], [])).toEqual(seenAfter([CAT_WOOD], []));
   clue("ann", [BOB_WOOD]);
-  expect(view("ann").clues[0]?.boxes).toEqual([BOB_WOOD]);
+  expect(view("ann").clues[0]?.boxes).toEqual([{ ...BOB_WOOD, word: "Banjo" }]);
   expect(view("cat").yourPicks).toBeNull();
   pick("bob", "wood");
   expect(view("cat")).toMatchObject({ yourPicks: null, waiting: ["cat"] });
@@ -317,30 +488,38 @@ test("the giver's clue still counts if they leave", () => {
   expect(view().clues[0]?.tallies).toEqual([{ material: "wood", pickers: ["bob"], right: 1 }]);
 });
 
-test("leaving with the last clues, or as the last to guess, moves the game on", () => {
+test("leaving with the last clues moves the game on to the last guesses", () => {
   rig((state) => {
     state.ownClues = { ann: 0, bob: 0, cat: 2 };
     state.sharedClues = 0;
   });
   match.removePlayer("cat");
-  expect(view().phase).toBe("guess");
-  guess("ann", wordsOf("ann"));
-  match = takeAGander.start(["ann", "bob", "cat"], env);
+  expect(view()).toMatchObject({ phase: "guess", cutShort: false });
+  expect(match.awaiting).toEqual(["ann", "bob"]);
+});
+
+test("the last player who is still guessing can leave", () => {
   skipToGuess();
-  guess("ann", wordsOf("ann"));
-  guess("bob", wordsOf("bob"));
+  done("ann");
+  done("bob");
   match.removePlayer("cat");
   expect(match.isOver).toBe(true);
   expect(view()).toMatchObject({ cutShort: false });
 });
 
 test("a saved match can be finished", () => {
+  guess("bob", "wood", "Banjo");
   clue("ann", [BOB_WOOD]);
   pick("bob", "wood");
-  match = takeAGander.restore(JSON.parse(JSON.stringify(match.save())), env);
+  restore();
   pick("cat");
+  guess("cat", "wood", "Cobweb");
   skipToGuess();
-  match = takeAGander.restore(JSON.parse(JSON.stringify(match.save())), env);
-  for (const player of PLAYERS) expect(guess(player, wordsOf(player))).toBe(true);
+  done("ann");
+  restore();
+  expect(guess("ann", "metal", "Anchor")).toBe(false);
+  expect(done("bob")).toBe(true);
+  expect(done("cat")).toBe(true);
   expect(match.isOver).toBe(true);
+  expect(view()).toMatchObject({ score: 1, strikes: 1 });
 });

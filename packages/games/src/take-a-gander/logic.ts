@@ -10,15 +10,20 @@ import {
   actionSchema,
   type BoxRef,
   type Clue,
+  type ClueBox,
   countMaterials,
-  EXTRA_WORDS,
+  fitsHint,
+  type Guess,
+  hintOf,
   MATERIALS,
+  MAX_STRIKES,
   type Material,
   meta,
   type Phase,
   sameWord,
   suppliesFor,
   type View,
+  wrongWords,
 } from "./shared.ts";
 import { WORDS } from "./words.ts";
 
@@ -28,12 +33,14 @@ const FEWEST_TO_CONTINUE = 2;
 interface LabelledBox {
   material: Material;
   word: string;
+  labelledAt: number;
+  solved: boolean;
 }
 
 interface GivenClue {
   giver: PlayerId;
   word: string;
-  boxes: readonly BoxRef[];
+  boxes: readonly ClueBox[];
   picks: Answers<readonly Material[]>;
 }
 
@@ -47,14 +54,17 @@ interface State {
   ownClues: Readonly<Record<PlayerId, number>>;
   sharedClues: number;
   clues: readonly GivenClue[];
-  extraWords: readonly string[];
-  guesses: Answers<readonly string[]>;
+  /** Words for the labels that replace guessed ones, in the order they will be used. */
+  deck: readonly string[];
+  guesses: readonly Guess[];
+  /** Who will not guess any more, once the clues have run out. */
+  done: readonly PlayerId[];
   cutShort: boolean;
 }
 
 export const takeAGander = defineGame<State, Action, View>({
   meta,
-  stateVersion: 2,
+  stateVersion: 3,
   actionSchema,
 
   setup(players, ctx) {
@@ -66,6 +76,8 @@ export const takeAGander = defineGame<State, Action, View>({
       (materials[i] ?? []).map((material, j) => ({
         material,
         word: words[i * boxesEach + j] ?? "",
+        labelledAt: 0,
+        solved: false,
       })),
     ]);
     const used = players.length * boxesEach;
@@ -76,8 +88,9 @@ export const takeAGander = defineGame<State, Action, View>({
       ownClues: Object.fromEntries(players.map((player) => [player, ownClues])),
       sharedClues,
       clues: [],
-      extraWords: words.slice(used, used + EXTRA_WORDS),
-      guesses: {},
+      deck: words.slice(used),
+      guesses: [],
+      done: [],
       cutShort: false,
     };
   },
@@ -99,21 +112,18 @@ export const takeAGander = defineGame<State, Action, View>({
           })),
         );
       }
-      case "guess": {
+      case "guess":
+        return takeGuess(state, action, player);
+      case "done":
         if (state.phase !== "guess" || !waitingOn(state).includes(player)) return null;
-        const { words } = action;
-        const options = optionsFor(state, player);
-        if (words.length !== boxesOf(state, player).length) return null;
-        if (!allDifferent(words) || words.some((word) => !options.includes(word))) return null;
-        return advance({ ...state, guesses: { ...state.guesses, [player]: words } });
-      }
+        return advance({ ...state, done: [...state.done, player] });
       case "edit":
         if (state.phase === "pick" && Object.hasOwn(currentPicks(state), player)) {
           if (pickable(state, player, state.clues.at(-1)?.boxes ?? []).length === 0) return null;
           return withCurrent(state, (clue) => ({ ...clue, picks: without(clue.picks, player) }));
         }
-        if (state.phase === "guess" && Object.hasOwn(state.guesses, player)) {
-          return { ...state, guesses: without(state.guesses, player) };
+        if (state.phase === "guess" && state.done.includes(player)) {
+          return { ...state, done: state.done.filter((id) => id !== player) };
         }
         return null;
     }
@@ -121,18 +131,24 @@ export const takeAGander = defineGame<State, Action, View>({
 
   view(state, viewer) {
     const { phase, players, ownClues, sharedClues, clues, guesses, cutShort } = state;
+    const score = guesses.filter((guess) => guess.right).length;
     const over = phase === "over";
     return {
       phase,
       seats: players.map((player) => ({
         player,
         ownClues: ownClues[player] ?? 0,
-        boxes: boxesOf(state, player).map(({ material, word }, i) => ({
-          material,
+        boxes: boxesOf(state, player).map(({ material, word, solved, labelledAt }) => {
           // Spectators may be sitting next to a player, so they wait to see the words too.
-          word: over || (viewer !== null && viewer !== player) ? word : null,
-          guess: over ? (guesses[player]?.[i] ?? null) : null,
-        })),
+          const readable = over || solved || (viewer !== null && viewer !== player);
+          return {
+            material,
+            word: readable ? word : null,
+            hint: readable ? null : hintOf(word),
+            solved,
+            labelledAt,
+          };
+        }),
       })),
       sharedClues,
       clues: clues.map((clue, i): Clue => {
@@ -145,16 +161,19 @@ export const takeAGander = defineGame<State, Action, View>({
           tallies: picking ? null : talliesOf(clue),
         };
       }),
+      score,
+      strikes: guesses.length - score,
+      guesses,
       waiting: waitingOn(state),
       yourPicks: viewer !== null && phase === "pick" ? (currentPicks(state)[viewer] ?? null) : null,
-      yourOptions: viewer !== null && phase === "guess" ? optionsFor(state, viewer) : null,
-      yourGuess: viewer !== null ? (guesses[viewer] ?? null) : null,
       cutShort,
     };
   },
 
-  // Picks do not change the key, as players make them at the same time.
-  phaseKey: ({ phase, clues }) => `${phase}-${clues.length}`,
+  // Picks do not change the key, as players make them at the same time. Guesses do, so that
+  // two sent at once cannot both cost a strike, and a clue cannot land on a word that a guess
+  // has just replaced.
+  phaseKey: ({ phase, clues, guesses }) => `${phase}-${clues.length}-${guesses.length}`,
 
   awaiting(state) {
     if (state.phase !== "clue") return waitingOn(state);
@@ -192,7 +211,8 @@ function dealMaterials(players: number, each: number, { random }: GameContext): 
     return opposite && opposite !== set ? [set, opposite] : [set];
   });
   const dealt = Array.from({ length: players }, (_, i) => balanced[i % balanced.length] ?? []);
-  return random.shuffle(dealt).map((set) => random.shuffle(set));
+  // Every player's boxes are in the same order of materials, so that they are easy to compare.
+  return random.shuffle(dealt).map((set) => MATERIALS.filter((item) => set.includes(item)));
 }
 
 /** Every way to choose this many items, such that the nth from each end share the fewest. */
@@ -211,10 +231,11 @@ function giveClue(
   if (state.phase !== "clue" || !hasClue(state, player)) return null;
   if (!allDifferent(boxes.map((box) => `${box.material} ${box.player}`))) return null;
   const others = state.players.filter((id) => id !== player);
-  const exists = (ref: BoxRef) =>
-    others.includes(ref.player) &&
-    boxesOf(state, ref.player).some(({ material }) => material === ref.material);
-  if (!boxes.every(exists)) return null;
+  const labelled = boxes.flatMap((ref) => {
+    const box = others.includes(ref.player) ? boxOf(state, ref.player, ref.material) : undefined;
+    return box && !box.solved ? [{ ...ref, word: box.word }] : [];
+  });
+  if (labelled.length !== boxes.length) return null;
   const own = state.ownClues[player] ?? 0;
   // Refusing a player's own word as well would tell them that it is theirs.
   const visible = others.flatMap((id) => boxesOf(state, id));
@@ -230,29 +251,85 @@ function giveClue(
       : { sharedClues: state.sharedClues - 1 }),
     clues: [
       ...state.clues,
-      { giver: player, word, boxes, picks: Object.fromEntries(skipped.map((id) => [id, []])) },
+      {
+        giver: player,
+        word,
+        boxes: labelled,
+        picks: Object.fromEntries(skipped.map((id) => [id, []])),
+      },
     ],
   };
+}
+
+function takeGuess(
+  state: State,
+  { material, word }: Extract<Action, { type: "guess" }>,
+  player: PlayerId,
+): State | null {
+  if ((state.phase !== "clue" && state.phase !== "guess") || state.done.includes(player))
+    return null;
+  const box = boxOf(state, player, material);
+  if (!box || box.solved || !fitsHint(word, hintOf(box.word))) return null;
+  if (wrongWords(state.guesses, player, material).some((tried) => sameWord(tried, word)))
+    return null;
+  const right = sameWord(word, box.word);
+  const guess = {
+    player,
+    material,
+    word: right ? box.word : word,
+    right,
+    cluesBefore: state.clues.length,
+  };
+  const guessed = { ...state, guesses: [...state.guesses, guess] };
+  if (!right) {
+    const strikes = guessed.guesses.filter((made) => !made.right).length;
+    return strikes >= MAX_STRIKES ? { ...guessed, phase: "over" } : advance(guessed);
+  }
+  // A new word is no use once no clue can be given about it.
+  const [next, ...deck] = state.phase === "clue" ? state.deck : [];
+  const replaced: LabelledBox =
+    next === undefined
+      ? { ...box, solved: true }
+      : { ...box, word: next, labelledAt: state.clues.length };
+  return advance({
+    ...guessed,
+    deck: next === undefined ? state.deck : deck,
+    boxes: {
+      ...state.boxes,
+      [player]: boxesOf(state, player).map((other) => (other === box ? replaced : other)),
+    },
+  });
 }
 
 /** The materials a player has that a clue about these boxes includes. */
 const pickable = (state: State, player: PlayerId, boxes: readonly BoxRef[]) =>
   boxesOf(state, player)
+    .filter(({ solved }) => !solved)
     .map(({ material }) => material)
     .filter((material) => boxes.some((box) => box.material === material));
 
 /** Moves on once nobody is left to wait for. */
 function advance(state: State): State {
-  if (state.phase === "guess") {
-    return waitingOn(state).length === 0 ? { ...state, phase: "over" } : state;
-  }
-  if (waitingOn(state).length > 0) return state;
-  const cluesRemain = state.players.some((player) => hasClue(state, player));
-  return { ...state, phase: cluesRemain ? "clue" : "guess" };
+  if (state.phase === "pick" && waitingOn(state).length > 0) return state;
+  const phase = state.phase !== "guess" && canStillClue(state) ? "clue" : "guess";
+  const next: State = { ...state, phase };
+  return next.phase === "guess" && waitingOn(next).length === 0 ? { ...next, phase: "over" } : next;
 }
 
+/** Whether somebody has a clue left, and another player has a box to give it about. */
+const canStillClue = (state: State) =>
+  state.players.some(
+    (giver) =>
+      hasClue(state, giver) &&
+      state.players.some((other) => other !== giver && hasUnsolved(state, other)),
+  );
+
 function waitingOn(state: State): PlayerId[] {
-  if (state.phase === "guess") return waitingFor(state.players, state.guesses);
+  if (state.phase === "guess") {
+    return state.players.filter(
+      (player) => !state.done.includes(player) && hasUnsolved(state, player),
+    );
+  }
   if (state.phase !== "pick") return [];
   const giver = state.clues.at(-1)?.giver;
   return waitingFor(state.players, currentPicks(state)).filter((player) => player !== giver);
@@ -263,16 +340,18 @@ const hasClue = (state: State, player: PlayerId) =>
 
 const boxesOf = (state: State, player: PlayerId) => state.boxes[player] ?? [];
 
+const boxOf = (state: State, player: PlayerId, material: Material) =>
+  boxesOf(state, player).find((box) => box.material === material);
+
+const hasUnsolved = (state: State, player: PlayerId) =>
+  boxesOf(state, player).some(({ solved }) => !solved);
+
 const currentPicks = (state: State) => state.clues.at(-1)?.picks ?? {};
 
 const withCurrent = (state: State, change: (clue: GivenClue) => GivenClue): State => ({
   ...state,
   clues: state.clues.map((clue, i) => (i === state.clues.length - 1 ? change(clue) : clue)),
 });
-
-/** A player can already see everyone else's words, so those are left out. */
-const optionsFor = (state: State, player: PlayerId) =>
-  [...state.extraWords, ...boxesOf(state, player).map(({ word }) => word)].sort();
 
 const talliesOf = ({ boxes, picks }: GivenClue) =>
   MATERIALS.map((material) => {

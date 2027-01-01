@@ -1,6 +1,6 @@
 import { HighlightFrame } from "@gaggle/game-kit/ui";
 import type { CSSProperties, ReactNode } from "react";
-import type { Material } from "./shared.ts";
+import type { Hint, Material } from "./shared.ts";
 
 export const MATERIAL_NAMES: Record<Material, string> = {
   wood: "Wood",
@@ -103,19 +103,52 @@ export function Box({
 export function Label({ material, children }: { material: Material; children: ReactNode }) {
   return (
     <span className="flex flex-1 flex-col justify-center rounded border-2 border-navy bg-white px-1 py-1 text-center leading-tight">
-      <span className="text-xs">{MATERIAL_NAMES[material]}</span>
+      <span className="sr-only">{MATERIAL_NAMES[material]}, </span>
       <span className="font-extrabold">{children}</span>
     </span>
   );
 }
 
+/** Lucide's `message-circle`. Decorative: whatever holds it must say what it counts. */
+export const ClueIcon = () => (
+  <svg
+    viewBox="0 0 24 24"
+    className="size-5 shrink-0"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" />
+  </svg>
+);
+
+/** The first letter of a word and a blank for each of the others. */
+export const WordHint = ({ hint: { first, length } }: { hint: Hint }) => (
+  <span className="whitespace-nowrap rounded bg-white px-1 font-extrabold">
+    <span aria-hidden="true">
+      {first}
+      {Array.from({ length: length - 1 }, (_, i) => (
+        // Drawn one by one, as underscores run together and cannot be counted.
+        // biome-ignore lint/suspicious/noArrayIndexKey: the blanks are all alike
+        <span key={i} className="ml-0.5 inline-block w-2 border-current border-b-2" />
+      ))}{" "}
+      ({length})
+    </span>
+    <span className="sr-only">
+      Starts with {first}, {length} letters
+    </span>
+  </span>
+);
+
 /** The side that its owner sees, with no label. */
 export function Back({ material, children }: { material: Material; children?: ReactNode }) {
   return (
-    <span className="flex flex-1 flex-col items-center justify-center gap-1 text-center leading-tight">
-      <span className="rounded-full bg-white/90 px-3 py-0.5 font-bold">
-        {MATERIAL_NAMES[material]}
-      </span>
+    // As tall as a label, even when there is nothing to show.
+    <span className="flex min-h-8 flex-1 flex-col items-center justify-center gap-1 text-center leading-tight">
+      <span className="sr-only">{MATERIAL_NAMES[material]}, </span>
       {children}
     </span>
   );

@@ -30,7 +30,7 @@ test("keeps its key across restarts, readable only by the server's user", async 
 test("sends an empty message, signed for the push service", async () => {
   const key = await loadPushKey();
   const send = vi.fn<typeof fetch>(async () => new Response(null, { status: 201 }));
-  expect(await turnNotifier(key, send)(ENDPOINT)).toBe(true);
+  expect(await turnNotifier(key, send)(ENDPOINT)).toBe("sent");
 
   const [url, init] = send.mock.calls[0] ?? [];
   expect(url).toBe(ENDPOINT);
@@ -55,16 +55,21 @@ test("sends an empty message, signed for the push service", async () => {
   expect(valid).toBe(true);
 });
 
-test("reports only addresses that are gone for good, and never logs one", async () => {
+test("tells gone addresses from failed sends, and never logs an address", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const key = await loadPushKey();
   const answer = (status: number) =>
     turnNotifier(key, async () => new Response("", { status }))(ENDPOINT);
-  expect(await Promise.all([404, 410, 429, 500].map(answer))).toEqual([false, false, true, true]);
+  expect(await Promise.all([404, 410, 429, 500].map(answer))).toEqual([
+    "gone",
+    "gone",
+    "failed",
+    "failed",
+  ]);
   const offline = turnNotifier(key, async (url) => {
     throw new TypeError(`Cannot reach ${url}`);
   });
-  expect(await offline(ENDPOINT)).toBe(true);
+  expect(await offline(ENDPOINT)).toBe("failed");
   expect(log).toHaveBeenCalledTimes(3);
   expect(JSON.stringify(log.mock.calls)).not.toContain("secret-id");
   log.mockRestore();

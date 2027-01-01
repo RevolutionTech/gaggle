@@ -7,6 +7,7 @@ import {
 } from "@gaggle/protocol";
 import { afterEach, beforeEach, describe, expect, type MockInstance, test, vi } from "vitest";
 import { z } from "zod";
+import type { NotifyResult } from "./push.ts";
 import {
   HOST_AWAY_MS,
   MAX_PEERS,
@@ -691,7 +692,7 @@ function startNotifying(game: Game, ...names: string[]) {
   const pushed: string[] = [];
   const notifyTurn = vi.fn(async (endpoint: string) => {
     pushed.push(endpoint);
-    return true;
+    return "sent" as NotifyResult;
   });
   room = new Room("BCDF", game, () => {}, notifyTurn);
   const phones = names.map(join);
@@ -746,7 +747,7 @@ test("notifications can be turned off, and stop when the address no longer works
   look(ann, false);
   look(bob, false);
   room.handle(bob, { type: "notify", endpoint: null });
-  notifyTurn.mockResolvedValue(false);
+  notifyTurn.mockResolvedValue("gone");
   start(ann, [ann, bob]);
   expect(notifyTurn.mock.calls).toEqual([["Ann"]]);
   await vi.advanceTimersByTimeAsync(0);
@@ -762,7 +763,7 @@ test("notification addresses are saved, but never sent to anyone or repeated on 
 
   const saved = savedRoomSchema.parse(JSON.parse(JSON.stringify(room.save())));
   expect(saved.players[0]?.pushEndpoint).toBe("secret-address");
-  const notifyTurn = vi.fn(async () => true);
+  const notifyTurn = vi.fn(async () => "sent" as const);
   room = Room.restore(saved, [secretsGame], () => {}, notifyTurn);
   const annAgain = visit(ann.token);
   expect(notifyTurn).not.toHaveBeenCalled();
@@ -772,6 +773,82 @@ test("notification addresses are saved, but never sent to anyone or repeated on 
   act(visit(bob.token), "two");
   start(annAgain, [annAgain, bob]);
   expect(notifyTurn).toHaveBeenCalledWith("secret-address");
+});
+
+/** Plays a whole match, which asks both players to act once. */
+function playMatch(ann: Phone, bob: Phone) {
+  start(ann, [ann, bob]);
+  act(ann, "one");
+  act(bob, "two");
+}
+
+/** Ann is looking at the room and Bob is not. */
+function startWithBobAway() {
+  const notifying = startNotifying(secretsGame, "Ann", "Bob");
+  const [ann, bob] = notifying.phones as [Phone, Phone];
+  look(bob, false);
+  return { ...notifying, ann, bob };
+}
+
+test("sends no more notifications until the player has looked", () => {
+  const { ann, bob, pushed } = startWithBobAway();
+  playMatch(ann, bob);
+  playMatch(ann, bob);
+  playMatch(ann, bob);
+  expect(pushed).toEqual(["Bob"]);
+
+  look(bob, true);
+  look(bob, false);
+  playMatch(ann, bob);
+  expect(pushed).toEqual(["Bob", "Bob"]);
+});
+
+test("a page that only reconnects has not looked", () => {
+  const { ann, bob, pushed } = startWithBobAway();
+  playMatch(ann, bob);
+  room.exit(bob);
+  const back = visit(bob.token);
+  look(back, false);
+  playMatch(ann, back);
+  expect(pushed).toEqual(["Bob"]);
+});
+
+test("a notification that could not be sent does not hold back the next", async () => {
+  const { ann, bob, notifyTurn } = startWithBobAway();
+  notifyTurn.mockResolvedValueOnce("failed");
+  playMatch(ann, bob);
+  await vi.advanceTimersByTimeAsync(0);
+  playMatch(ann, bob);
+  expect(notifyTurn.mock.calls).toEqual([["Bob"], ["Bob"]]);
+});
+
+test("a new notification address has nothing pending", () => {
+  const { ann, bob, pushed } = startWithBobAway();
+  playMatch(ann, bob);
+  room.handle(bob, { type: "notify", endpoint: "Bob again" });
+  playMatch(ann, bob);
+  expect(pushed).toEqual(["Bob", "Bob again"]);
+});
+
+test("a restart does not repeat a pending notification", () => {
+  const { ann, bob } = startWithBobAway();
+  playMatch(ann, bob);
+
+  const saved = savedRoomSchema.parse(JSON.parse(JSON.stringify(room.save())));
+  const notifyTurn = vi.fn(async () => "sent" as const);
+  room = Room.restore(saved, [secretsGame], () => {}, notifyTurn);
+  const annAgain = visit(ann.token);
+  const bobAgain = visit(bob.token);
+  look(bobAgain, false);
+  playMatch(annAgain, bobAgain);
+  expect(notifyTurn).not.toHaveBeenCalled();
+});
+
+test("rooms saved before notifications could be pending still open", () => {
+  join("Ann");
+  const saved = room.save();
+  const players = saved.players.map(({ hasPendingNotification: _, ...player }) => player);
+  expect(savedRoomSchema.parse({ ...saved, players })).toEqual(saved);
 });
 
 test("rooms saved before there were notifications still open", () => {

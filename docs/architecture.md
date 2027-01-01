@@ -114,6 +114,8 @@ the notification.
 - **Who gets one:** a player whom the game has started waiting for, unless one of their
   pages is on screen. Pages report this with `visible`. A phone that vanishes without
   reporting it counts as looking until its socket is dropped.
+- **Only one at a time:** after one is sent, no more follow until one of the player's pages
+  reports that it is on screen. Reconnecting is not enough, and a failed send does not count.
 - **Turning them on shows a sample.** Chrome on Android hides notifications whose words look
   like spam until the player taps "Always allow", and offers no way to ask for that. The
   sample has the same words as a real one, so any warning comes up at once. Chrome can also

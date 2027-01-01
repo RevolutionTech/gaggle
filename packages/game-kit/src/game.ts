@@ -58,7 +58,7 @@ export interface GameRules<State, Action, View> {
   phaseKey(state: State): string;
 
   /**
-   * The players the game cannot go on without. They are notified if they are not looking.
+   * The players the game cannot go on without. They may be notified if they are not looking.
    * Leave out moves that anyone may make, such as continuing to the next round.
    */
   awaiting(state: State): readonly PlayerId[];
