@@ -49,8 +49,8 @@ State must be plain JSON: no classes, `Map`, `Set`, `Date` or `undefined`. Retur
 state instead of changing the old one. Use `ctx.random` for randomness, never
 `Math.random()`, and `ctx.now` for the time.
 
-To try a game on real phones before it is ready for everyone, set `labs: true` in its
-`meta`. Only a host who opened gaggle.cc/?labs then sees it in the list.
+To try a game on real phones before it is ready for everyone, set `visible: false` in its
+`meta`. The game is then listed only on gaggle.cc/everything, not on the home page.
 
 ### Timers
 

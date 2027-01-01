@@ -36,8 +36,7 @@ async function connectionSwitch(page: Page) {
 }
 
 async function startPlayground(ann: Page, bob: Page): Promise<[artist: Page, guesser: Page]> {
-  await ann.goto("/?labs");
-  const code = await startRoom(ann, "Ann", "Playground");
+  const code = await startRoom(ann, "Ann", "Playground", "/everything");
   await bob.goto(`/${code}`);
   await join(bob, "Bob");
   await ann.getByRole("button", { name: "Start Playground" }).click();
@@ -46,13 +45,17 @@ async function startPlayground(ann: Page, bob: Page): Promise<[artist: Page, gue
   return annDraws ? [ann, bob] : [bob, ann];
 }
 
-test("the playground is listed only with ?labs", async ({ browser }) => {
+test("the playground is listed only on /everything", async ({ browser }) => {
   const page = await phone(browser);
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Skipping Stones" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Playground" })).toBeHidden();
-  await page.goto("/?labs");
+  await page.goto("/everything");
   await expect(page.getByRole("button", { name: "Playground" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Skipping Stones" })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Skipping Stones" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Playground" })).toBeHidden();
 });
 
 test("a drawing appears live and survives reloads and the lobby", async ({ browser }) => {

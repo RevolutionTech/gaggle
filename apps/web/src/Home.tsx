@@ -7,7 +7,7 @@ import { GameButton, listedGames } from "./GameCard.tsx";
 import { Screen } from "./Screen.tsx";
 import { SettingsButton } from "./Settings.tsx";
 
-export function Home() {
+export function Home({ showHiddenGames = false }: { showHiddenGames?: boolean }) {
   const [, navigate] = useLocation();
   const [code, setCode] = useState("");
   const { createRoom, creating, failed } = useCreateRoom();
@@ -65,7 +65,7 @@ export function Home() {
       <section className="flex flex-col gap-3 border-navy/20 border-t-2 pt-6">
         <h2 className="font-bold text-xl">Or pick a game to start a room</h2>
         {failed && <CreateRoomFailure />}
-        {listedGames().map((game) => (
+        {listedGames({ includeHidden: showHiddenGames }).map((game) => (
           <GameButton
             key={game.meta.id}
             game={game}

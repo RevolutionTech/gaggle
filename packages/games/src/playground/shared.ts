@@ -16,7 +16,7 @@ export const meta: GameMeta = {
   genres: [],
   minPlayers: 2,
   maxPlayers: 12,
-  labs: true,
+  visible: false,
 };
 
 export const MAX_TITLE_LENGTH = 40;

@@ -25,6 +25,9 @@ export function App() {
       <Route path="/">
         <Home />
       </Route>
+      <Route path="/everything">
+        <Home showHiddenGames />
+      </Route>
       <Route path="/credits">
         <CreditsPage />
       </Route>

@@ -1,6 +1,5 @@
 import { type ClientGame, playerCount } from "@gaggle/game-kit/client";
 import { clientGames } from "@gaggle/games/client";
-import { labsEnabled } from "./labs.ts";
 import { Tag } from "./Tag.tsx";
 
 export function findGame(id: string): ClientGame {
@@ -9,10 +8,10 @@ export function findGame(id: string): ClientGame {
   return game;
 }
 
-/** The games this player may choose from, in alphabetical order. */
-export function listedGames(): ClientGame[] {
+/** The games to choose from, in alphabetical order. */
+export function listedGames({ includeHidden }: { includeHidden: boolean }): ClientGame[] {
   return clientGames
-    .filter((game) => !game.meta.labs || labsEnabled())
+    .filter((game) => includeHidden || game.meta.visible !== false)
     .sort((a, b) => a.meta.name.localeCompare(b.meta.name));
 }
 

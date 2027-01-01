@@ -48,8 +48,9 @@ export async function startRoom(
   page: Page,
   name: string,
   game = "Skipping Stones",
+  startPath = "/",
 ): Promise<string> {
-  await page.goto("/");
+  await page.goto(startPath);
   await page.getByRole("button", { name: game }).click();
   await expect(page).toHaveURL(/\/[A-Z]{4}$/);
   await expect(page.getByRole("heading", { name: "Create room" })).toBeVisible();

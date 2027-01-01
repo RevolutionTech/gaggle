@@ -15,8 +15,8 @@ export interface GameMeta {
   genres: readonly string[];
   minPlayers: number;
   maxPlayers: number;
-  /** Listed only for a host who opened the site with ?labs. */
-  labs?: boolean;
+  /** Set to false to list the game only on /everything. */
+  visible?: boolean;
 }
 
 export interface GameContext {

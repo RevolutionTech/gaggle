@@ -25,14 +25,14 @@ for (const { id, name } of [
     const ann = await phone(browser);
     await ann.setViewportSize({ width: 360, height: 640 });
     const help = ann.getByRole("dialog", { name: `How to play ${name}` });
-    await ann.goto(`/games/${id}?labs`);
+    await ann.goto(`/games/${id}`);
     await ann.getByRole("button", { name: "How to play" }).click();
     await expect(help.getByRole("heading", { name: "Example" })).toBeVisible();
     // The dialog scrolls by itself, so the page's width says nothing about it.
     expect(await help.evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth)).toBe(0);
     await help.getByRole("button", { name: "Close" }).click();
 
-    const code = await startRoom(ann, "Ann", name);
+    const code = await startRoom(ann, "Ann", name, "/everything");
     await ann.getByRole("button", { name: "How to play" }).click();
     await expect(help).toBeVisible();
     await help.getByRole("button", { name: "Close" }).click();
