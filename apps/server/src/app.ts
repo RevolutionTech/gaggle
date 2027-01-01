@@ -3,8 +3,10 @@ import type { HttpBindings } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { HTTPException } from "hono/http-exception";
 import { type AddressLimits, clientAddress } from "./limits.ts";
 import { servePage } from "./linkPreview.ts";
+import { logError } from "./log.ts";
 import type { RoomRegistry } from "./rooms.ts";
 
 export function createApp(
@@ -14,6 +16,13 @@ export function createApp(
   pushKey: string,
 ): Hono<{ Bindings: HttpBindings }> {
   const app = new Hono<{ Bindings: HttpBindings }>();
+
+  // Hono's own handler would log the message.
+  app.onError((error, c) => {
+    if (error instanceof HTTPException) return error.getResponse();
+    logError("request-failed", error, { method: c.req.method });
+    return c.text("Internal Server Error", 500);
+  });
 
   app.get("/healthz", (c) => c.text("ok"));
 

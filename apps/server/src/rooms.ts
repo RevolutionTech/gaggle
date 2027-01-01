@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import type { Game } from "@gaggle/game-kit";
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from "@gaggle/protocol";
+import { logError } from "./log.ts";
 import type { NotifyTurn } from "./push.ts";
 import { type Peer, Room } from "./room.ts";
 import type { RoomStore } from "./roomStore.ts";
@@ -98,7 +99,7 @@ export class RoomRegistry {
         const room = this.#rooms.get(code);
         await (room ? store.save(room.save()) : store.remove(code));
       } catch (error) {
-        console.error("Could not save a room", (error as NodeJS.ErrnoException).code ?? "");
+        logError("room-save-failed", error, { room: code });
         this.#changed(code);
       }
     }

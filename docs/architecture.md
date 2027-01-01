@@ -166,6 +166,14 @@ running on Fly.
 
 A bug that throws while handling a message is logged and affects only that message.
 
+## Logs
+
+The server writes one line of JSON per event, which `fly logs` shows. `log.ts` adds the commit
+that was deployed. Errors also have their type, code and stack, and the room, game and match
+where there is one. Their messages are left out, because they can quote what a player typed.
+
+An error that nothing catches is logged as `crash` and stops the server, which Fly restarts.
+
 ## Capacity
 
 Measured in December 2026 with `apps/server/src/loadTest.ts`, in the production container

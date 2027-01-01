@@ -15,7 +15,7 @@ import {
   type RoomView,
   type ServerMessage,
 } from "@gaggle/protocol";
-import { logError } from "./logError.ts";
+import { logError } from "./log.ts";
 import type { NotifyTurn } from "./push.ts";
 import type { SavedRoom } from "./savedRoom.ts";
 
@@ -166,6 +166,11 @@ export class Room {
   /** The game this room plays, which anyone who knows the code may learn. */
   get gameMeta(): GameMeta {
     return this.#game.meta;
+  }
+
+  /** Identifies the room and its match in the logs. */
+  get logContext(): { room: string; game: string; match: string | undefined } {
+    return { room: this.code, game: this.#game.meta.id, match: this.#current?.id };
   }
 
   get isEmpty(): boolean {
@@ -457,7 +462,7 @@ export class Room {
         try {
           this.#current?.match.expire();
         } catch (error) {
-          logError("A game failed when its time ran out", error);
+          logError("timeout-failed", error, this.logContext);
           this.#current = null;
         }
         this.#changed();
