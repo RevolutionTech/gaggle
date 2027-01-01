@@ -76,7 +76,7 @@ function Bidding(props: Props) {
     if (deciding) return isTie ? "You tied! Bid again" : "Place your bid";
     if (mayBid) return "Your bid is in";
     if (isTie) return `${joinNames(view.bidders.map(nameOf))} tied`;
-    return you === null ? "Everyone is bidding" : "You have no cards left";
+    return "Everyone is bidding";
   }
 
   return (
@@ -393,12 +393,8 @@ function Recent(props: Props) {
   );
 }
 
-function outcome(props: Props, { lot, attempts, taker, lost }: Result): string {
+function outcome(props: Props, { lot, taker, lost }: Result): string {
   const nameOf = nameFinder(props);
-  if (taker === null) {
-    const why = attempts.length > 0 ? "Nobody could break the tie" : "Nobody could bid";
-    return `${why}, so nobody got ${inSentence(lot)}.`;
-  }
   const who = taker === props.you ? "You" : nameOf(taker);
   const took = `${who} ${lot.kind === "fake" ? "got stuck with" : "won"} ${inSentence(lot)}`;
   if (lost === null) return `${took}.`;
@@ -421,9 +417,7 @@ function Attempts({ attempts, ...props }: Props & { attempts: readonly Attempt[]
         .
         {tied.length > 0 &&
           ` ${joinNames(tied.map(nameOf))} tied${
-            value > LOWEST_BID
-              ? `, so their $${value}s became $${value - 1}s`
-              : `, so their $${value}s are used up`
+            value > LOWEST_BID ? `, so their $${value}s became $${value - 1}s` : ""
           }.`}
       </p>
     );
