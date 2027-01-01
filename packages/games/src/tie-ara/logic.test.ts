@@ -259,7 +259,7 @@ test("stolen goods cost nothing without jewelry, and leave no choice with one pi
 });
 
 test("whoever takes counterfeit cash sits out just the next lot", () => {
-  rigLots(COUNTERFEIT);
+  rigLots(COUNTERFEIT, brooch(7), TIARA);
   bidAll({ ann: 2, bob: 5, cat: 9 });
   expect(view()).toMatchObject({
     phase: "bid",
@@ -275,11 +275,29 @@ test("whoever takes counterfeit cash sits out just the next lot", () => {
   expect(view()).toMatchObject({ lotNumber: 3, sittingOut: null, bidders: PLAYERS });
 });
 
+test("whoever takes counterfeit cash still bids on fakes, and misses the next real lot", () => {
+  rigLots(COUNTERFEIT, GLASS, STOLEN, TIARA, RING);
+  rig((state) => {
+    state.won.bob = [RING, TIARA];
+  });
+  bidAll({ ann: 2, bob: 5, cat: 9 });
+  expect(view()).toMatchObject({ lot: GLASS, sittingOut: "ann", bidders: PLAYERS });
+  bidAll({ ann: 5, bob: 9, cat: 13 });
+  expect(seat("ann").won).toEqual([GLASS]);
+  expect(view()).toMatchObject({ lot: STOLEN, sittingOut: "ann", bidders: PLAYERS });
+  bidAll({ ann: 9, bob: 2, cat: 16 });
+  // Bob has to choose a piece to give up first.
+  expect(act("bob", { type: "lose", index: 0 })).toBe(true);
+  expect(view()).toMatchObject({ lot: TIARA, sittingOut: "ann", bidders: ["bob", "cat"] });
+  bidAll({ bob: 16, cat: 5 });
+  expect(view()).toMatchObject({ round: 2, lot: RING, sittingOut: null, bidders: PLAYERS });
+});
+
 test("counterfeit cash at the end of a round costs the first lot of the next one", () => {
   rig((state) => {
     state.current = LOTS_PER_ROUND - 1;
   });
-  rigLots(COUNTERFEIT);
+  rigLots(COUNTERFEIT, RING);
   bidAll({ ann: 2, bob: 5, cat: 9 });
   expect(view()).toMatchObject({ round: 2, lotNumber: 1, sittingOut: "ann" });
   expect(view().bidders).toEqual(["bob", "cat"]);
@@ -332,9 +350,11 @@ test.each([3, 4, 5])("%i players can always finish a game", (count) => {
     while (!match.isOver) {
       const before = view().recent;
       // Nobody runs out of cards between lots.
-      const { phase: now, attempts, bidders, sittingOut } = view();
+      const { phase: now, attempts, bidders, sittingOut, lot } = view();
       if (now === "bid" && attempts.length === 0) {
-        expect(bidders).toHaveLength(sittingOut === null ? count : count - 1);
+        expect(bidders).toHaveLength(
+          sittingOut === null || lot?.kind === "fake" ? count : count - 1,
+        );
       }
       playOne();
       const { recent, phase } = view();

@@ -72,12 +72,17 @@ function Bidding(props: Props) {
   const isTie = view.attempts.length > 0;
   const newRound = view.lotNumber === 1 && view.round > 1 && !isTie;
 
+  const sitsOutNow = view.sittingOut !== null && lot.kind !== "fake";
+  // The last result says so too, until it is replaced.
+  const sitsOutLater =
+    view.sittingOut !== null && lot.kind === "fake" && !view.recent.some(tookCounterfeit);
+
   function title(): string {
     if (deciding) return isTie ? "You tied! Bid again" : "Place your bid";
     if (mayBid) return "Your bid is in";
     if (isTie) return `${joinNames(view.bidders.map(nameOf))} tied`;
-    if (you !== null && view.sittingOut === you) return "You sit out this lot";
-    if (view.sittingOut !== null) return `${nameOf(view.sittingOut)} sits out this lot`;
+    if (sitsOutNow && view.sittingOut === you) return "You sit out this lot";
+    if (sitsOutNow) return `${nameOf(view.sittingOut ?? "")} sits out this lot`;
     return "Everyone is bidding";
   }
 
@@ -124,6 +129,14 @@ function Bidding(props: Props) {
             )
           )}
         </>
+      )}
+      {sitsOutLater && (
+        <p className="text-center">
+          {view.sittingOut === you
+            ? "You still sit"
+            : `${nameOf(view.sittingOut ?? "")} still sits`}{" "}
+          out the next lot that isn't a fake.
+        </p>
       )}
       <Recent {...props} />
       {newRound && (
@@ -297,7 +310,7 @@ function worth(lot: Lot, owned: readonly Lot[] | null): string {
       return {
         glass: `Worth ${GLASS_POINTS} points.`,
         stolen: "Give up a piece of jewelry you have won.",
-        counterfeit: "You cannot bid on the next lot.",
+        counterfeit: "Sit out the next lot that isn't a fake.",
       }[lot.fake];
   }
 }
@@ -381,15 +394,19 @@ function Recent(props: Props) {
   );
 }
 
-function outcome(props: Props, { lot, taker, lost }: Result): string {
+const tookCounterfeit = ({ lot, taker }: Result) =>
+  taker !== null && lot.kind === "fake" && lot.fake === "counterfeit";
+
+function outcome(props: Props, result: Result): string {
+  const { lot, taker, lost } = result;
   const nameOf = nameFinder(props);
   if (taker === null) return `Nobody could break the tie, so nobody got ${inSentence(lot)}.`;
   const who = taker === props.you ? "You" : nameOf(taker);
   const took = `${who} ${lot.kind === "fake" ? "got stuck with" : "won"} ${inSentence(lot)}`;
   if (lost !== null) return `${took} and gave up ${inSentence(lost)}.`;
   // After the last lot, there is nothing left to sit out.
-  return lot.kind === "fake" && lot.fake === "counterfeit" && props.view.phase !== "over"
-    ? `${took}, so ${taker === props.you ? "you sit" : "they sit"} out one lot.`
+  return tookCounterfeit(result) && props.view.phase !== "over"
+    ? `${took}, so ${taker === props.you ? "you sit" : "they sit"} out one real lot.`
     : `${took}.`;
 }
 

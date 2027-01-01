@@ -44,6 +44,7 @@ interface State {
   attempts: readonly Attempt[];
   recent: readonly Result[];
   chooser: PlayerId | null;
+  /** Stays set until they have missed a lot that is not a fake. */
   sittingOut: PlayerId | null;
   cutShort: boolean;
 }
@@ -258,7 +259,7 @@ function settle(state: State, taker: PlayerId | null): State {
     const won = { ...state.won, [taker]: [...(state.won[taker] ?? []), lot] };
     return nextLot({ ...settled, won });
   }
-  if (lot.fake === "counterfeit") return nextLot(settled, taker);
+  if (lot.fake === "counterfeit") return nextLot({ ...settled, sittingOut: taker });
   const choosing: State = { ...settled, phase: "piece", chooser: taker };
   const [first, ...others] = losable(choosing, taker);
   if (first === undefined) return nextLot(choosing);
@@ -283,23 +284,24 @@ function lose(state: State, player: PlayerId, index: number): State {
   });
 }
 
-/** Whoever is sitting out misses only this one lot, even if it starts a new round. */
-function nextLot(state: State, sittingOut: PlayerId | null = null): State {
+function nextLot(state: State): State {
   const current = state.current + 1;
   const moved: State = {
     ...state,
     current,
     chooser: null,
-    sittingOut,
+    // Missing a fake would be a reward, so only a real lot counts.
+    sittingOut: currentLot(state).kind === "fake" ? state.sittingOut : null,
     bidders: [],
     bids: {},
     attempts: [],
   };
   if (current >= state.lots.length) return { ...moved, phase: "over" };
   const ready = current % LOTS_PER_ROUND === 0 ? startRound(moved) : moved;
+  const isFake = currentLot(ready).kind === "fake";
   return openBidding(
     ready,
-    ready.players.filter((player) => player !== sittingOut),
+    ready.players.filter((player) => isFake || player !== ready.sittingOut),
   );
 }
 

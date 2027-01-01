@@ -31,7 +31,7 @@ export const GLASS_POINTS = -5;
 
 /**
  * Glass costs points. Whoever takes stolen goods gives up a piece they have won, and whoever
- * takes counterfeit cash sits out the next lot.
+ * takes counterfeit cash sits out the next lot that is not a fake.
  */
 export const FAKES = ["glass", "stolen", "counterfeit"] as const;
 
@@ -105,7 +105,7 @@ export interface View {
   seats: readonly Seat[];
   /** Who may bid now. */
   bidders: readonly PlayerId[];
-  /** Who took counterfeit cash for the last lot, so cannot bid on this one. */
+  /** Who took counterfeit cash and has yet to miss a lot for it. They still bid on fakes. */
   sittingOut: PlayerId | null;
   /** Who has not bid yet. */
   waiting: readonly PlayerId[];
