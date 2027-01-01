@@ -2,6 +2,13 @@ import type { Credit } from "@gaggle/game-kit/client";
 
 export const credits: readonly Credit[] = [
   {
+    art: "Speech bubble",
+    author: "Lucide Contributors",
+    source: "Lucide",
+    url: "https://lucide.dev",
+    license: "ISC",
+  },
+  {
     art: "Pineapple",
     author: "Google",
     source: "Noto Emoji",

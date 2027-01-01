@@ -47,6 +47,8 @@ interface Player {
   awaySince: number | null;
   /** Where to send turn notifications, if the player wants them. Must never appear in a view. */
   pushEndpoint: string | null;
+  /** A notification may be showing, as the player has not looked since it was sent. */
+  hasPendingNotification: boolean;
 }
 
 interface CurrentMatch {
@@ -108,7 +110,7 @@ export class Room {
     code: string,
     game: Game,
     onChange: () => void = () => {},
-    notifyTurn: NotifyTurn = async () => true,
+    notifyTurn: NotifyTurn = async () => "sent",
   ) {
     this.code = code;
     this.#game = game;
@@ -163,11 +165,12 @@ export class Room {
       code: this.code,
       hostId: this.#hostId,
       gameId: this.#game.meta.id,
-      players: this.#players.map(({ id, name, token, pushEndpoint }) => ({
-        id,
-        name,
-        token,
-        pushEndpoint,
+      players: this.#players.map((player) => ({
+        id: player.id,
+        name: player.name,
+        token: player.token,
+        pushEndpoint: player.pushEndpoint,
+        hasPendingNotification: player.hasPendingNotification,
       })),
       match: current && {
         id: current.id,
@@ -229,11 +232,17 @@ export class Room {
     }
     if (message.type === "visible") {
       state.visible = message.visible;
+      // Only this clears it: a page can connect while it is in the background.
+      if (message.visible && player?.hasPendingNotification) {
+        player.hasPendingNotification = false;
+        this.#onChange();
+      }
       return;
     }
     if (message.type === "notify") {
       if (player && player.pushEndpoint !== message.endpoint) {
         player.pushEndpoint = message.endpoint;
+        player.hasPendingNotification = false;
         this.#onChange();
       }
       return;
@@ -325,7 +334,14 @@ export class Room {
       peer.send({ type: "notice", reason: "name-taken" });
       return;
     }
-    this.#players.push({ id: randomUUID(), name, token, awaySince: null, pushEndpoint: null });
+    this.#players.push({
+      id: randomUUID(),
+      name,
+      token,
+      awaySince: null,
+      pushEndpoint: null,
+      hasPendingNotification: false,
+    });
     this.#dropClaims((_, state) => state.token === token);
     this.#sendStreamsTo(token);
   }
@@ -402,6 +418,7 @@ export class Room {
         // The old device loses the seat, so only one person can ever hold it.
         target.token = state.token;
         target.pushEndpoint = null;
+        target.hasPendingNotification = false;
         this.#dropClaims(
           (claim, other) => claim.playerId === target.id || other.token === state.token,
         );
@@ -482,10 +499,16 @@ export class Room {
     for (const id of playerIds) {
       const player = this.#players.find((p) => p.id === id);
       const endpoint = player?.pushEndpoint;
-      if (!player || !endpoint || this.#isLooking(player)) continue;
-      this.#notifyTurn(endpoint).then((stillValid) => {
-        if (stillValid || player.pushEndpoint !== endpoint) return;
-        player.pushEndpoint = null;
+      if (!player || !endpoint || player.hasPendingNotification || this.#isLooking(player)) {
+        continue;
+      }
+      player.hasPendingNotification = true;
+      this.#onChange();
+      this.#notifyTurn(endpoint).then((result) => {
+        if (result === "sent" || player.pushEndpoint !== endpoint) return;
+        // Nothing is showing, so the next turn may try again.
+        player.hasPendingNotification = false;
+        if (result === "gone") player.pushEndpoint = null;
         this.#onChange();
       });
     }

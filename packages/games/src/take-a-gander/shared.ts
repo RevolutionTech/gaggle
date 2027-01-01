@@ -11,12 +11,13 @@ export const meta: GameMeta = {
   maxPlayers: 12,
 };
 
-export const MATERIALS = ["wood", "metal", "plastic", "cardboard"] as const;
+export const MATERIALS = ["cardboard", "wood", "metal", "plastic"] as const;
 export type Material = (typeof MATERIALS)[number];
 
-/** Words in the final list that belong to nobody. */
-export const EXTRA_WORDS = 15;
 export const MAX_CLUE_LENGTH = 20;
+export const MAX_GUESS_LENGTH = 20;
+/** Wrong guesses that end the game. */
+export const MAX_STRIKES = 3;
 
 export interface Supplies {
   /** Each player's boxes, all of different materials. */
@@ -49,6 +50,36 @@ export function suppliesFor(players: number): Supplies {
 
 export const sameWord = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
+/** What the owner of a box, or a spectator, is told about its word. */
+export interface Hint {
+  first: string;
+  length: number;
+}
+
+export const hintOf = (word: string): Hint => ({
+  first: word.charAt(0).toUpperCase(),
+  length: word.length,
+});
+
+export const fitsHint = (word: string, { first, length }: Hint) =>
+  word.length === length && word.charAt(0).toUpperCase() === first;
+
+/** One try at the word on your own box. Everyone sees it. */
+export interface Guess {
+  player: PlayerId;
+  material: Material;
+  word: string;
+  right: boolean;
+  /** How many clues had been given. */
+  cluesBefore: number;
+}
+
+/** The wrong guesses at the word that a box has now. A right guess ends that word. */
+export function wrongWords(guesses: readonly Guess[], player: PlayerId, material: Material) {
+  const ofBox = guesses.filter((guess) => guess.player === player && guess.material === material);
+  return ofBox.slice(ofBox.findLastIndex((guess) => guess.right) + 1).map((guess) => guess.word);
+}
+
 const material = z.enum(MATERIALS);
 const boxSchema = z.object({ player: z.string().max(64), material });
 /** Names a box. Nobody has two with the same material. */
@@ -66,12 +97,11 @@ export const actionSchema = z.discriminatedUnion("type", [
   }),
   /** Says which of your own boxes the clue is about, if any. */
   z.object({ type: z.literal("pick"), materials: z.array(material).max(MATERIALS.length) }),
-  /** Says what is on your labels, in the order of your boxes. */
-  z.object({
-    type: z.literal("guess"),
-    words: z.array(z.string().max(40)).min(1).max(MATERIALS.length),
-  }),
-  /** Takes back `pick` or `guess` while others are still deciding. */
+  /** Says what is on the label of one of your own boxes. */
+  z.object({ type: z.literal("guess"), material, word: playerTextSchema(MAX_GUESS_LENGTH) }),
+  /** Says that you will not guess any more, once the clues have run out. */
+  z.object({ type: z.literal("done") }),
+  /** Takes back `pick` or `done` while others are still deciding. */
   z.object({ type: z.literal("edit") }),
 ]);
 export type Action = z.infer<typeof actionSchema>;
@@ -79,7 +109,7 @@ export type Action = z.infer<typeof actionSchema>;
 /**
  * - `clue`: anyone with a clue left may give it.
  * - `pick`: everyone but the clue's giver picks from their own boxes.
- * - `guess`: the clues have run out, and everyone guesses their words.
+ * - `guess`: the clues have run out, and everyone makes their last guesses.
  */
 export type Phase = "clue" | "pick" | "guess" | "over";
 
@@ -87,8 +117,12 @@ export interface Box {
   material: Material;
   /** Null when the label faces away from the viewer. */
   word: string | null;
-  /** What its owner guessed. Null until the game is over. */
-  guess: string | null;
+  /** Null when the viewer can read the word. */
+  hint: Hint | null;
+  /** Its owner guessed it, and it got no new word. */
+  solved: boolean;
+  /** How many clues had been given when this word arrived. Later ones are about it. */
+  labelledAt: number;
 }
 
 export interface Seat {
@@ -118,13 +152,18 @@ export interface Tally {
   right: number;
 }
 
+/** A box in a clue, with the word that it had then. */
+export interface ClueBox extends BoxRef {
+  word: string;
+}
+
 export interface Clue {
   giver: PlayerId;
   word: string;
   /** Everyone is told these along with the word. */
   counts: readonly Count[];
   /** Only for the giver, until the game is over. */
-  boxes: readonly BoxRef[] | null;
+  boxes: readonly ClueBox[] | null;
   /** Null while players are still picking. Leaves out material that nobody picked. */
   tallies: readonly Tally[] | null;
 }
@@ -137,13 +176,15 @@ export interface View {
   sharedClues: number;
   /** In the order they were given. While players pick, the last one is what they pick for. */
   clues: readonly Clue[];
-  /** Who has yet to pick or guess. Empty in the other phases. */
+  /** One point for each right guess. */
+  score: number;
+  strikes: number;
+  /** In the order they were made. */
+  guesses: readonly Guess[];
+  /** Who has yet to pick, or to finish guessing. Empty in the other phases. */
   waiting: readonly PlayerId[];
   /** Null until you have picked for the current clue. */
   yourPicks: readonly Material[] | null;
-  /** What your labels might say, once it is time to guess. */
-  yourOptions: readonly string[] | null;
-  yourGuess: readonly string[] | null;
   /** Too few players were left to finish. */
   cutShort: boolean;
 }

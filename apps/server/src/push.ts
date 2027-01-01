@@ -10,8 +10,10 @@ import { join } from "node:path";
 import { logError } from "./log.ts";
 import { pushNotifications } from "./metrics.ts";
 
-/** Resolves to false once the address no longer works. Never rejects. */
-export type NotifyTurn = (endpoint: string) => Promise<boolean>;
+/** "gone" means that the address no longer works. */
+export type NotifyResult = "sent" | "failed" | "gone";
+/** Never rejects. */
+export type NotifyTurn = (endpoint: string) => Promise<NotifyResult>;
 
 /** Identifies this server to push services (VAPID, RFC 8292). */
 export interface PushKey {
@@ -81,19 +83,19 @@ export function turnNotifier(key: PushKey, send: typeof fetch = fetch): NotifyTu
       await response.body?.cancel();
       if (response.status === 404 || response.status === 410) {
         pushNotifications.increment("gone");
-        return false;
+        return "gone";
       }
       if (response.ok) {
         pushNotifications.increment("sent");
-      } else {
-        pushNotifications.increment("refused");
-        logError("push-refused", undefined, { service, status: response.status });
+        return "sent";
       }
+      pushNotifications.increment("refused");
+      logError("push-refused", undefined, { service, status: response.status });
     } catch (error) {
       pushNotifications.increment("failed");
       logError("push-failed", error, { service });
     }
-    return true;
+    return "failed";
   };
 }
 

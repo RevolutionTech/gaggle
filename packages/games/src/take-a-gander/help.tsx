@@ -1,5 +1,5 @@
 import { HelpExample, HelpIntro, HelpSection } from "@gaggle/game-kit/ui";
-import { EXTRA_WORDS } from "./shared.ts";
+import { MAX_STRIKES } from "./shared.ts";
 
 export function TakeAGanderHelp() {
   return (
@@ -14,6 +14,7 @@ export function TakeAGanderHelp() {
           has a secret word on its label.
         </li>
         <li>You can read everyone's labels except your own. Never tell anyone what theirs say.</li>
+        <li>For your own boxes, you see only the first letter and the number of letters.</li>
       </HelpSection>
       <HelpSection title="Giving a clue">
         <li>There are no turns. Anyone who can give a clue may go next.</li>
@@ -38,13 +39,19 @@ export function TakeAGanderHelp() {
         </li>
         <li>Your boxes keep a note of every clue you picked them for.</li>
       </HelpSection>
-      <HelpSection title="The final guess">
+      <HelpSection title="Guessing your words">
         <li>
-          When the clues run out, you get a list with your own words and {EXTRA_WORDS} that belong
-          to nobody.
+          Between clues, you can guess a word on your own box at any time. Tap the box and type the
+          word.
         </li>
-        <li>Choose the word for each of your boxes.</li>
-        <li>You score one point together for each word that is right.</li>
+        <li>If you are right, you all score a point and the box gets a new word.</li>
+        <li>If you are wrong, you all get a strike. Everyone sees every guess.</li>
+        <li>{MAX_STRIKES} strikes end the game. You keep your points.</li>
+      </HelpSection>
+      <HelpSection title="Last guesses">
+        <li>When the clues run out, make your last guesses. Take turns, one guess at a time.</li>
+        <li>A box that you solve now gets no new word.</li>
+        <li>Say that you are done when you do not want to guess any more.</li>
       </HelpSection>
       <HelpExample>
         <p>
