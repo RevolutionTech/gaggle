@@ -43,14 +43,13 @@ export function TieAraHelp() {
           those cards straight back, and then only those players bid again with any card they have
           left.
         </li>
-        <li>A ${LOWEST_BID} cannot go any lower, so it is used up if it ties.</li>
         <li>
-          If all the tied players have only the card they tied with, nobody gets the lot and those
-          cards are used up.
+          A ${LOWEST_BID} cannot go any lower. If it ties, you cannot bid it again on this lot, but
+          it is back for the next one.
         </li>
         <li>
-          If you have no cards left, you sit out until the next round. If only one player can still
-          bid, they take the lot without using a card. If nobody can, nobody gets it.
+          If a tied player has nothing else to bid, they drop out of the tie. The last player left
+          takes the lot without using a card. If nobody is left, nobody gets it.
         </li>
       </HelpSection>
       <HelpSection title="A new round">

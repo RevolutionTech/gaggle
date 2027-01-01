@@ -50,7 +50,9 @@ const unused = (player: PlayerId) =>
 const bid = (player: PlayerId, value: number) =>
   act(player, {
     type: "bid",
-    card: seat(player).cards.findIndex((card) => card.value === value && !card.spent),
+    card: seat(player).cards.findIndex(
+      (card) => card.value === value && !card.spent && !card.blocked,
+    ),
   });
 function bidAll(bids: Record<PlayerId, number>) {
   for (const [player, value] of Object.entries(bids)) expect(bid(player, value)).toBe(true);
@@ -72,7 +74,7 @@ function playOne() {
   const player = env.random.pick(match.awaiting);
   const { phase } = view();
   const options = (phase === "piece" ? seat(player).won : seat(player).cards).flatMap((item, i) =>
-    ("spent" in item ? item.spent : item.kind === "fake") ? [] : [i],
+    ("spent" in item ? item.spent || item.blocked : item.kind === "fake") ? [] : [i],
   );
   const index = env.random.pick(options);
   const action: Action = phase === "bid" ? { type: "bid", card: index } : { type: "lose", index };
@@ -148,23 +150,54 @@ test("the lowest bid takes a fake, and ties for the lowest bid again", () => {
   expect(seat("ann")).toMatchObject({ won: [GLASS], points: -5 });
 });
 
-test("a card never goes below 1, and is used up if it ties at 1", () => {
+test("a 1 that ties cannot be bid again on that lot, but is back for the next", () => {
   rig((state) => {
-    for (const cards of Object.values(state.cards)) cards[0] = { value: 1, spent: false };
+    for (const cards of Object.values(state.cards)) {
+      cards[0] = { value: 1, spent: false, blocked: false };
+    }
   });
   rigLots(GLASS);
   bidAll({ ann: 1, bob: 1, cat: 5 });
-  expect(seat("ann").cards[0]).toEqual({ value: 1, spent: true });
   expect(view().bidders).toEqual(["ann", "bob"]);
-  expect(bid("ann", 1)).toBe(false);
-  // It comes back for the next round, still worth 1.
+  expect(seat("ann").cards[0]).toEqual({ value: 1, spent: false, blocked: true });
+  expect(act("ann", { type: "bid", card: 0 })).toBe(false);
   bidAll({ ann: 5, bob: 9 });
+  expect(view()).toMatchObject({ round: 1, lotNumber: 2 });
+  expect(unused("ann")).toEqual([1, 9, 13, 16]);
+  expect(bid("ann", 1)).toBe(true);
+});
+
+test("a 2 that ties becomes a 1 that can still be bid on that lot", () => {
+  rigLots(GLASS);
+  bidAll({ ann: 2, bob: 2, cat: 5 });
+  expect(bid("ann", 1)).toBe(true);
+  expect(bid("bob", 1)).toBe(true);
+  // Now it has tied as a 1.
+  expect(bid("ann", 1)).toBe(false);
+});
+
+test("a tied player with nothing else to bid drops out", () => {
+  const only = (...cards: number[]) =>
+    cards.map((value) => ({ value, spent: false, blocked: false }));
+  rigLots(GLASS);
   rig((state) => {
-    state.current = LOTS_PER_ROUND - 1;
+    state.cards.ann = only(1);
+    state.cards.bob = only(1, 5);
   });
-  bidAll({ ann: 16, bob: 13, cat: 9 });
-  expect(view().round).toBe(2);
-  expect(seat("ann").cards[0]).toEqual({ value: 1, spent: false });
+  const before = match.save();
+  bidAll({ ann: 1, bob: 1, cat: 2 });
+  // Bob is stuck with it, and neither has used a card.
+  expect(seat("bob").won).toEqual([GLASS]);
+  expect(unused("ann")).toEqual([1]);
+  expect(unused("bob")).toEqual([1, 5]);
+
+  match = tieAra.restore(before, env);
+  rig((state) => {
+    state.cards.bob = only(1);
+  });
+  bidAll({ ann: 1, bob: 1, cat: 2 });
+  expect(view().recent).toMatchObject([{ lot: GLASS, taker: null }]);
+  expect(view()).toMatchObject({ lotNumber: 2, bidders: PLAYERS });
 });
 
 test("unused cards go up at the end of the round and all cards come back", () => {
@@ -181,51 +214,18 @@ test("unused cards go up at the end of the round and all cards come back", () =>
   expect(unused("cat")).toEqual([2, 5, 9, 13, 16]);
 });
 
-test("players without cards sit out, and a lone bidder takes the lot for free", () => {
-  rig((state) => {
-    for (const player of ["ann", "bob"]) {
-      state.cards[player] = STARTING_BIDS.map((value, i) => ({ value, spent: i > 0 }));
-    }
-  });
-  bidAll({ ann: 2, bob: 2, cat: 16 });
-  // Only Cat can bid on the rest of the round.
-  expect(view().recent.map(({ taker }) => taker)).toEqual(["cat", "cat", "cat", "cat"]);
-  expect(view()).toMatchObject({ round: 2, lotNumber: 1, bidders: PLAYERS });
-  expect(values("cat")).toEqual([3, 6, 10, 14, 16]);
-});
-
-test("players who tie with the last card they each have leave the lot unsold", () => {
-  rig((state) => {
-    for (const player of ["ann", "bob"]) {
-      state.cards[player] = STARTING_BIDS.map((value, i) => ({ value, spent: i < 4 }));
-    }
-  });
-  bidAll({ ann: 16, bob: 16, cat: 2 });
-  expect(view().recent[0]).toMatchObject({ lot: RING, taker: null });
-  // Cat takes the rest of the round alone. The tied cards were used, so they do not go up.
-  expect(view().round).toBe(2);
-  expect(values("ann")).toEqual([2, 5, 9, 13, 15]);
-});
-
 test("a tied player with a single card left can bid it again", () => {
   rig((state) => {
-    state.cards.ann = STARTING_BIDS.map((value, i) => ({ value, spent: i < 4 }));
+    state.cards.ann = STARTING_BIDS.map((value, i) => ({
+      value,
+      spent: i < 4,
+      blocked: false,
+    }));
   });
   bidAll({ ann: 16, bob: 16, cat: 2 });
   expect(view().bidders).toEqual(["ann", "bob"]);
   bidAll({ ann: 15, bob: 13 });
   expect(seat("ann").won).toEqual([RING]);
-});
-
-test("a tied player whose only card was a 1 drops out", () => {
-  rigLots(GLASS);
-  rig((state) => {
-    state.cards.ann = [{ value: 1, spent: false }];
-    state.cards.bob = [1, 5].map((value) => ({ value, spent: false }));
-  });
-  bidAll({ ann: 1, bob: 1, cat: 2 });
-  expect(seat("bob").won).toEqual([GLASS]);
-  expect(unused("bob")).toEqual([5]);
 });
 
 test("whoever takes stolen goods chooses a piece to give up, but not a fake", () => {
@@ -292,6 +292,9 @@ test.each([3, 4, 5])("%i players can always finish a game", (count) => {
     let lots = 0;
     while (!match.isOver) {
       const before = view().recent;
+      // Nobody runs out of cards between lots.
+      const { phase: now, attempts, bidders } = view();
+      if (now === "bid" && attempts.length === 0) expect(bidders).toHaveLength(count);
       playOne();
       const { recent, phase } = view();
       if (recent !== before && phase !== "piece" && phase !== "card") lots += recent.length;

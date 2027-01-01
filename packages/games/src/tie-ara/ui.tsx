@@ -76,7 +76,7 @@ function Bidding(props: Props) {
     if (deciding) return isTie ? "You tied! Bid again" : "Place your bid";
     if (mayBid) return "Your bid is in";
     if (isTie) return `${joinNames(view.bidders.map(nameOf))} tied`;
-    return you === null ? "Everyone is bidding" : "You have no cards left";
+    return "Everyone is bidding";
   }
 
   return (
@@ -333,26 +333,28 @@ function BidCards({
 }) {
   return (
     <ul aria-label="Your bid cards" className="grid grid-cols-5 gap-2">
-      {sorted(cards).map(({ value, spent, index }) => (
+      {sorted(cards).map(({ value, spent, blocked, index }) => (
         <li key={index}>
           <button
             type="button"
-            aria-label={spent ? `$${value}, used` : `$${value}`}
+            aria-label={`$${value}${spent ? ", used" : blocked ? ", tied" : ""}`}
             aria-pressed={picked === index}
-            disabled={!enabled || spent}
+            disabled={!enabled || spent || blocked}
             onClick={() => onPick(index)}
             className={`flex h-14 w-full rounded-md border-2 border-navy p-0.5 font-extrabold text-xl leading-tight transition motion-reduce:transition-none ${
-              spent ? "border-dashed bg-white opacity-50" : "bg-green"
+              spent || blocked ? "border-dashed bg-white opacity-50" : "bg-green"
             } ${picked === index ? "-translate-y-1 ring-4 ring-navy" : ""}`}
           >
             {/* The inner frame makes it look like a banknote. */}
             <span
               className={`flex h-full w-full flex-col items-center justify-center rounded-sm ${
-                spent ? "" : "border border-navy/50"
+                spent || blocked ? "" : "border border-navy/50"
               }`}
             >
               ${value}
-              {spent && <span className="font-medium text-xs">Used</span>}
+              {(spent || blocked) && (
+                <span className="font-medium text-xs">{spent ? "Used" : "Tied"}</span>
+              )}
             </span>
           </button>
         </li>
@@ -393,12 +395,9 @@ function Recent(props: Props) {
   );
 }
 
-function outcome(props: Props, { lot, attempts, taker, lost }: Result): string {
+function outcome(props: Props, { lot, taker, lost }: Result): string {
   const nameOf = nameFinder(props);
-  if (taker === null) {
-    const why = attempts.length > 0 ? "Nobody could break the tie" : "Nobody could bid";
-    return `${why}, so nobody got ${inSentence(lot)}.`;
-  }
+  if (taker === null) return `Nobody could break the tie, so nobody got ${inSentence(lot)}.`;
   const who = taker === props.you ? "You" : nameOf(taker);
   const took = `${who} ${lot.kind === "fake" ? "got stuck with" : "won"} ${inSentence(lot)}`;
   if (lost === null) return `${took}.`;
@@ -423,7 +422,7 @@ function Attempts({ attempts, ...props }: Props & { attempts: readonly Attempt[]
           ` ${joinNames(tied.map(nameOf))} tied${
             value > LOWEST_BID
               ? `, so their $${value}s became $${value - 1}s`
-              : `, so their $${value}s are used up`
+              : `, so they cannot bid those $${value}s again on this lot`
           }.`}
       </p>
     );
@@ -484,15 +483,20 @@ function Collections(props: Props) {
             {!over && (
               <span className="flex flex-wrap items-center gap-1 text-sm">
                 <span className="mr-1">Bids:</span>
-                {sorted(cards).map(({ value, spent, index }) => (
+                {sorted(cards).map(({ value, spent, blocked, index }) => (
                   <span
                     key={index}
                     className={`min-w-7 rounded border-2 border-navy px-1 text-center font-bold ${
-                      spent ? "border-dashed line-through opacity-50" : "bg-green"
+                      spent
+                        ? "border-dashed line-through opacity-50"
+                        : blocked
+                          ? "border-dashed opacity-50"
+                          : "bg-green"
                     }`}
                   >
                     ${value}
                     {spent && <span className="sr-only"> used</span>}
+                    {blocked && <span className="sr-only"> tied</span>}
                   </span>
                 ))}
               </span>

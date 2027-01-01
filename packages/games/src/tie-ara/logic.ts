@@ -49,7 +49,7 @@ interface State {
 
 export const tieAra = defineGame<State, Action, View>({
   meta,
-  stateVersion: 2,
+  stateVersion: 3,
   actionSchema,
 
   setup: (players, ctx) => ({
@@ -61,7 +61,10 @@ export const tieAra = defineGame<State, Action, View>({
     bidders: [...players],
     bids: {},
     cards: Object.fromEntries(
-      players.map((player) => [player, STARTING_BIDS.map((value) => ({ value, spent: false }))]),
+      players.map((player) => [
+        player,
+        STARTING_BIDS.map((value) => ({ value, spent: false, blocked: false })),
+      ]),
     ),
     won: Object.fromEntries(players.map((player) => [player, []])),
     attempts: [],
@@ -76,7 +79,7 @@ export const tieAra = defineGame<State, Action, View>({
       case "bid": {
         const card = cardsOf(state, player)[action.card];
         if (phase !== "bid" || !bidders.includes(player) || bids[player] !== undefined) return null;
-        if (!card || card.spent) return null;
+        if (!card || !canBid(card)) return null;
         return revealIfReady({ ...state, bids: { ...bids, [player]: action.card } });
       }
       case "edit":
@@ -158,13 +161,12 @@ function drawLots({ random }: GameContext): Lot[] {
 const without = <T>(answers: Answers<T>, player: PlayerId): Answers<T> =>
   Object.fromEntries(Object.entries(answers).filter(([id]) => id !== player));
 
+const canBid = ({ spent, blocked }: BidCard) => !spent && !blocked;
+
 const cardsOf = ({ cards }: State, player: PlayerId) => cards[player] ?? [];
 
 const waiting = ({ phase, bidders, bids }: State): PlayerId[] =>
   phase === "bid" ? waitingFor(bidders, bids) : [];
-
-const unspent = (state: State, player: PlayerId) =>
-  cardsOf(state, player).filter(({ spent }) => !spent).length;
 
 function currentLot({ lots, current }: State): Lot {
   const lot = lots[current];
@@ -180,9 +182,14 @@ const changeCard = (state: State, player: PlayerId, index: number, card: BidCard
   },
 });
 
-/** Lets these players bid, unless so few of them have cards left that there is no contest. */
+/**
+ * Lets these players bid, or ends the lot if fewer than two of them can. Everyone has a card
+ * when a lot starts: each lot uses up one at most, a round has fewer lots than players have
+ * cards, and the one counterfeit in the deck still leaves enough. But a tie can block the
+ * last of them.
+ */
 function openBidding(state: State, players: readonly PlayerId[]): State {
-  const bidders = players.filter((player) => unspent(state, player) > 0);
+  const bidders = players.filter((player) => cardsOf(state, player).some(canBid));
   if (bidders.length < 2) return settle(state, bidders[0] ?? null);
   return { ...state, phase: "bid", bidders, bids: {} };
 }
@@ -210,20 +217,26 @@ function revealIfReady(state: State): State {
       { bids: played.map(({ player, value }) => ({ player, value })), tied: isTie ? takers : [] },
     ],
   };
-  // If all they have left is the cards they tied with, they would only tie again for ever.
-  const stuck = isTie && takers.every((player) => unspent(state, player) === 1);
   for (const { player, index, value } of played) {
-    // A card that ties for the lot comes straight back, worth less, to be bid again.
-    const downgraded = isTie && value === best && value > LOWEST_BID;
+    // A card that ties for the lot comes straight back, worth less, to be bid again. One that
+    // cannot go lower is blocked until the next lot, or players could tie with it for ever.
+    const returned = isTie && value === best;
     next = changeCard(next, player, index, {
-      value: downgraded ? value - 1 : value,
-      spent: stuck || !downgraded,
+      value: returned ? Math.max(LOWEST_BID, value - 1) : value,
+      spent: !returned,
+      blocked: returned && value === LOWEST_BID,
     });
   }
-  return isTie && !stuck
-    ? openBidding(next, takers)
-    : settle(next, isTie ? null : (takers[0] ?? null));
+  return isTie ? openBidding(next, takers) : settle(next, takers[0] ?? null);
 }
+
+const unblock = (cards: State["cards"]): State["cards"] =>
+  Object.fromEntries(
+    Object.entries(cards).map(([player, hand]) => [
+      player,
+      hand.map((card) => ({ ...card, blocked: false })),
+    ]),
+  );
 
 /** Hands over the lot, then moves on unless its taker has to choose something to lose. */
 function settle(state: State, taker: PlayerId | null): State {
@@ -231,6 +244,7 @@ function settle(state: State, taker: PlayerId | null): State {
   const result: Result = { lot, attempts: state.attempts, taker, lost: null };
   const settled: State = {
     ...state,
+    cards: unblock(state.cards),
     bidders: [],
     bids: {},
     attempts: [],
@@ -295,7 +309,11 @@ const startRound = (state: State): State => ({
   cards: Object.fromEntries(
     Object.entries(state.cards).map(([player, cards]) => [
       player,
-      cards.map(({ value, spent }) => ({ value: spent ? value : value + 1, spent: false })),
+      cards.map(({ value, spent }) => ({
+        value: spent ? value : value + 1,
+        spent: false,
+        blocked: false,
+      })),
     ]),
   ),
 });
