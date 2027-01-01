@@ -3,6 +3,7 @@ import type { Credit } from "./credits.ts";
 import type { GameMeta, PlayerId } from "./game.ts";
 
 export { type Credit, LICENSES } from "./credits.ts";
+export { playerCount, tabTitle } from "./labels.ts";
 
 /** Quick updates that players send each other outside the game's state. */
 export interface Stream {

@@ -11,6 +11,7 @@ Read `docs/roadmap.md` to see what exists and what comes next.
 - `pnpm dev`: server on 8080 and web on 5173. Open http://localhost:5173.
 - `pnpm check`: lint, types and unit tests. Run before finishing any change.
 - `pnpm fix`: apply lint and format fixes.
+- `pnpm previews`: redraw each game's link preview image from its splash image and name.
 - `pnpm e2e`: build, then run browser tests. Run after changing sockets, rooms or UI flow.
   Where Playwright cannot download browsers, run
   `CHROMIUM_PATH=/path/to/chromium pnpm e2e --project android`.

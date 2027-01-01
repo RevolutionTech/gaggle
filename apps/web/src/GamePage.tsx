@@ -9,6 +9,7 @@ import { HowToPlayButton } from "./Help.tsx";
 import { PageHeader } from "./PageHeader.tsx";
 import { RoomMissing } from "./RoomPage.tsx";
 import { Screen } from "./Screen.tsx";
+import { useTabTitle } from "./useTabTitle.ts";
 
 /** A game's landing page, for links from elsewhere. Nothing in the app leads here. */
 export function GamePage({ gameId }: { gameId: string }) {
@@ -19,6 +20,7 @@ export function GamePage({ gameId }: { gameId: string }) {
 
 function GameLanding({ game }: { game: ClientGame }) {
   const { createRoom, creating, failed } = useCreateRoom();
+  useTabTitle(game.meta.name);
   return (
     <Screen>
       <PageHeader />

@@ -1,10 +1,12 @@
 import type { NoticeReason } from "@gaggle/protocol";
 import type { ConnectionStatus } from "./connection.ts";
+import { findGame } from "./GameCard.tsx";
 import { JoinRoom } from "./JoinRoom.tsx";
 import { PageHeader } from "./PageHeader.tsx";
 import { RoomScreen } from "./RoomScreen.tsx";
 import { Screen } from "./Screen.tsx";
 import { useRoom } from "./useRoom.ts";
+import { useTabTitle } from "./useTabTitle.ts";
 
 const STATUS: Record<Exclude<ConnectionStatus, "connected">, string> = {
   connecting: "Connecting…",
@@ -21,6 +23,7 @@ const NOTICES: Record<NoticeReason, string> = {
 
 export function RoomPage({ code }: { code: string }) {
   const { status, view, notice, missing, endsAt, streams, send } = useRoom(code);
+  useTabTitle(view && !missing ? findGame(view.gameId).meta.name : undefined);
   if (missing) return <RoomMissing code={code} />;
 
   const online = status === "connected";
