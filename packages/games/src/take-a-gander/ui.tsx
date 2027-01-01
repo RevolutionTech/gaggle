@@ -425,7 +425,9 @@ function YourBoxes({
           const isPicked = picked.includes(material);
           const crate = (
             <Box material={material} selected={isPicked}>
-              <Back material={material}>{isPicked && <strong>✓ Picked</strong>}</Back>
+              <Back material={material}>
+                {isPicked && <strong className="rounded-full bg-white px-3">✓ Picked</strong>}
+              </Back>
               <Notes {...props} material={material} />
             </Box>
           );

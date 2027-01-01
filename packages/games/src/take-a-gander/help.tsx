@@ -1,5 +1,5 @@
 import { HelpExample, HelpIntro, HelpSection } from "@gaggle/game-kit/ui";
-import { EXTRA_WORDS, SUPPLIES } from "./shared.ts";
+import { EXTRA_WORDS } from "./shared.ts";
 
 export function TakeAGanderHelp() {
   return (
@@ -25,6 +25,7 @@ export function TakeAGanderHelp() {
         <li>
           Some clues are only for you, and the rest are shared by everyone. Your own are used first.
         </li>
+        <li>The number of boxes and clues varies by the number of players.</li>
       </HelpSection>
       <HelpSection title="Picking">
         <li>Everyone else secretly picks which of their own boxes the clue is about, if any.</li>
@@ -41,31 +42,6 @@ export function TakeAGanderHelp() {
         <li>Choose the word for each of your boxes.</li>
         <li>You score one point together for each word that is right.</li>
       </HelpSection>
-      <section className="flex flex-col gap-2">
-        <h2 className="font-bold text-xl">Boxes and clues</h2>
-        <table className="w-full text-center [overflow-wrap:normal]">
-          <thead>
-            <tr className="border-navy border-b-2 align-bottom">
-              <th scope="col">Players</th>
-              <th scope="col">Boxes each</th>
-              <th scope="col">Own clues</th>
-              <th scope="col">Shared clues</th>
-              <th scope="col">All clues</th>
-            </tr>
-          </thead>
-          <tbody>
-            {Object.entries(SUPPLIES).map(([players, { boxesEach, ownClues, sharedClues }]) => (
-              <tr key={players} className="border-navy/20 border-b-2 last:border-b-0">
-                <th scope="row">{players}</th>
-                <td>{boxesEach}</td>
-                <td>{ownClues}</td>
-                <td>{sharedClues}</td>
-                <td>{ownClues * Number(players) + sharedClues}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
       <HelpExample>
         <p>
           Ann can see “Whale” on Bob's wood box and “Pirate” on Cat's wood box. She taps both and

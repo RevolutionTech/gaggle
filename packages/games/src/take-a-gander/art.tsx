@@ -11,7 +11,7 @@ export const MATERIAL_NAMES: Record<Material, string> = {
 const CORNERS: Record<Material, string> = {
   wood: "rounded-sm",
   metal: "rounded-lg",
-  plastic: "rounded-2xl",
+  plastic: "rounded-t-sm rounded-b-2xl",
   cardboard: "rounded-none",
 };
 
@@ -35,9 +35,14 @@ const SURFACES: Record<Material, CSSProperties> = {
       "linear-gradient(120deg, #0000 35%, #ffffffb3 35% 50%, #0000 50%)",
     ].join(", "),
   },
+  // A clear storage tub: a teal lid, and light catching its side.
   plastic: {
-    backgroundColor: "var(--color-teal)",
-    backgroundImage: "repeating-linear-gradient(90deg, #0000 0 7px, #ffffff73 7px 10px)",
+    backgroundColor: "#e4f5f8",
+    backgroundImage: [
+      "linear-gradient(var(--color-teal) 0 6px, var(--color-navy) 6px 8px, #0000 8px)",
+      "linear-gradient(90deg, #0000 4px, #ffffff 4px 8px, #0000 8px)",
+      "linear-gradient(#0000 60%, #4eb5c440)",
+    ].join(", "),
   },
   // A strip of tape down the middle.
   cardboard: {
