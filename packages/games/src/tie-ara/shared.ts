@@ -31,7 +31,7 @@ export const GLASS_POINTS = -5;
 
 /**
  * Glass costs points. Whoever takes stolen goods gives up a piece they have won, and whoever
- * takes counterfeit cash loses a bid card for the rest of the round.
+ * takes counterfeit cash sits out the next lot.
  */
 export const FAKES = ["glass", "stolen", "counterfeit"] as const;
 
@@ -46,13 +46,13 @@ export const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("bid"), card: position }),
   /** Takes back `bid` while others are still choosing. */
   z.object({ type: z.literal("edit") }),
-  /** Chooses what a fake costs you: a position among your pieces or your bid cards. */
+  /** Chooses a piece to give up for stolen goods, by its position. */
   z.object({ type: z.literal("lose"), index: position }),
 ]);
 export type Action = z.infer<typeof actionSchema>;
 
-/** During `piece` and `card`, whoever took a fake chooses which one to lose. */
-export type Phase = "bid" | "piece" | "card" | "over";
+/** During `piece`, whoever took stolen goods chooses what to give up. */
+export type Phase = "bid" | "piece" | "over";
 
 export interface BidCard {
   value: number;
@@ -75,8 +75,8 @@ export interface Result {
   attempts: readonly Attempt[];
   /** Null if every tied player ran out of cards to break the tie with. */
   taker: PlayerId | null;
-  /** What a fake cost its taker, once that is known. */
-  lost: { piece: Lot } | { card: number } | null;
+  /** The piece that stolen goods cost their taker, once that is known. */
+  lost: Lot | null;
 }
 
 export interface Seat {
@@ -100,11 +100,13 @@ export interface View {
   next: Lot | null;
   /** Tied bids so far on this lot. */
   attempts: readonly Attempt[];
-  /** The lot that was last settled, if any. Empty while a tie is being settled. */
+  /** The lots that ended when bids were last revealed. Usually one, but none during a tie. */
   recent: readonly Result[];
   seats: readonly Seat[];
   /** Who may bid now. */
   bidders: readonly PlayerId[];
+  /** Who took counterfeit cash for the last lot, so cannot bid on this one. */
+  sittingOut: PlayerId | null;
   /** Who has not bid yet. */
   waiting: readonly PlayerId[];
   /** Who is choosing what to lose. */

@@ -242,7 +242,7 @@ test("whoever takes stolen goods chooses a piece to give up, but not a fake", ()
   expect(act("ann", { type: "lose", index: 2 })).toBe(true);
   expect(seat("ann").won).toEqual([brooch(7), GLASS]);
   expect(view()).toMatchObject({ phase: "bid", lotNumber: 2, chooser: null });
-  expect(view().recent).toMatchObject([{ taker: "ann", lost: { piece: RING } }]);
+  expect(view().recent).toMatchObject([{ taker: "ann", lost: RING }]);
 });
 
 test("stolen goods cost nothing without jewelry, and leave no choice with one piece", () => {
@@ -258,15 +258,54 @@ test("stolen goods cost nothing without jewelry, and leave no choice with one pi
   expect(seat("bob").won).toEqual([]);
 });
 
-test("whoever takes counterfeit cash chooses a bid card to lose for the round", () => {
+test("whoever takes counterfeit cash sits out just the next lot", () => {
   rigLots(COUNTERFEIT);
   bidAll({ ann: 2, bob: 5, cat: 9 });
-  expect(view()).toMatchObject({ phase: "card", chooser: "ann" });
-  expect(act("ann", { type: "lose", index: 0 })).toBe(false);
-  expect(act("ann", { type: "lose", index: 2 })).toBe(true);
-  expect(unused("ann")).toEqual([5, 13, 16]);
-  expect(values("ann")).toEqual(STARTING_BIDS);
-  expect(view().recent).toMatchObject([{ lost: { card: 9 } }]);
+  expect(view()).toMatchObject({
+    phase: "bid",
+    lotNumber: 2,
+    sittingOut: "ann",
+    bidders: ["bob", "cat"],
+  });
+  expect(match.awaiting).toEqual(["bob", "cat"]);
+  expect(seat("ann").won).toEqual([]);
+  expect(bid("ann", 16)).toBe(false);
+  bidAll({ bob: 9, cat: 5 });
+  expect(unused("ann")).toEqual([5, 9, 13, 16]);
+  expect(view()).toMatchObject({ lotNumber: 3, sittingOut: null, bidders: PLAYERS });
+});
+
+test("counterfeit cash at the end of a round costs the first lot of the next one", () => {
+  rig((state) => {
+    state.current = LOTS_PER_ROUND - 1;
+  });
+  rigLots(COUNTERFEIT);
+  bidAll({ ann: 2, bob: 5, cat: 9 });
+  expect(view()).toMatchObject({ round: 2, lotNumber: 1, sittingOut: "ann" });
+  expect(view().bidders).toEqual(["bob", "cat"]);
+});
+
+test("counterfeit cash as the very last lot costs nothing", () => {
+  rig((state) => {
+    state.current = ROUNDS * LOTS_PER_ROUND - 1;
+  });
+  rigLots(COUNTERFEIT);
+  bidAll({ ann: 2, bob: 5, cat: 9 });
+  expect(view()).toMatchObject({ phase: "over", sittingOut: null });
+});
+
+test("players can leave while someone sits out", () => {
+  rigLots(COUNTERFEIT);
+  bidAll({ ann: 2, bob: 5, cat: 9 });
+  const before = match.save();
+  match.removePlayer("ann");
+  expect(view()).toMatchObject({ lotNumber: 2, sittingOut: null, bidders: ["bob", "cat"] });
+
+  // Only Cat can bid on this lot, so they take it, and then Ann is back.
+  match = tieAra.restore(before, env);
+  match.removePlayer("bob");
+  expect(seat("cat").won).toEqual([brooch(7)]);
+  expect(view()).toMatchObject({ lotNumber: 3, sittingOut: null, bidders: ["ann", "cat"] });
 });
 
 test("each kind of jewelry scores in its own way", () => {
@@ -293,11 +332,13 @@ test.each([3, 4, 5])("%i players can always finish a game", (count) => {
     while (!match.isOver) {
       const before = view().recent;
       // Nobody runs out of cards between lots.
-      const { phase: now, attempts, bidders } = view();
-      if (now === "bid" && attempts.length === 0) expect(bidders).toHaveLength(count);
+      const { phase: now, attempts, bidders, sittingOut } = view();
+      if (now === "bid" && attempts.length === 0) {
+        expect(bidders).toHaveLength(sittingOut === null ? count : count - 1);
+      }
       playOne();
       const { recent, phase } = view();
-      if (recent !== before && phase !== "piece" && phase !== "card") lots += recent.length;
+      if (recent !== before && phase !== "piece") lots += recent.length;
     }
     expect(lots).toBe(ROUNDS * LOTS_PER_ROUND);
     expect(view()).toMatchObject({ phase: "over", cutShort: false, lot: null });
@@ -331,8 +372,12 @@ test("a player who is out of the bidding can leave without disturbing it", () =>
 });
 
 test("the game moves on if whoever has to choose leaves", () => {
-  rigLots(COUNTERFEIT);
+  rigLots(STOLEN);
+  rig((state) => {
+    state.won.ann = [RING, TIARA];
+  });
   bidAll({ ann: 2, bob: 5, cat: 9 });
+  expect(match.awaiting).toEqual(["ann"]);
   match.removePlayer("ann");
   expect(view()).toMatchObject({ phase: "bid", lotNumber: 2, bidders: ["bob", "cat"] });
 });

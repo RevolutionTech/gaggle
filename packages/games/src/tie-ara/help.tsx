@@ -76,7 +76,8 @@ export function TieAraHelp() {
         <li>A glass gem is worth {GLASS_POINTS} points.</li>
         <li>Stolen goods make you give up a piece of jewelry you have won. You choose which.</li>
         <li>
-          Counterfeit cash makes you lose a bid card for the rest of the round. You choose which.
+          Counterfeit cash makes you sit out the next lot, even if that is in a new round. You keep
+          all your cards.
         </li>
         <li>
           The deck has {DECK_SIZE} cards, and only {ROUNDS * LOTS_PER_ROUND} are used each game, so

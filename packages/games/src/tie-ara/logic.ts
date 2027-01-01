@@ -44,6 +44,7 @@ interface State {
   attempts: readonly Attempt[];
   recent: readonly Result[];
   chooser: PlayerId | null;
+  sittingOut: PlayerId | null;
   cutShort: boolean;
 }
 
@@ -70,6 +71,7 @@ export const tieAra = defineGame<State, Action, View>({
     attempts: [],
     recent: [],
     chooser: null,
+    sittingOut: null,
     cutShort: false,
   }),
 
@@ -112,6 +114,7 @@ export const tieAra = defineGame<State, Action, View>({
         won: won[player] ?? [],
       })),
       bidders: phase === "bid" ? state.bidders : [],
+      sittingOut: phase === "bid" ? state.sittingOut : null,
       waiting: waiting(state),
       chooser: state.chooser,
       yourBid: viewer === null ? null : (bids[viewer] ?? null),
@@ -132,6 +135,7 @@ export const tieAra = defineGame<State, Action, View>({
       bids: without(state.bids, player),
       cards: without(state.cards, player),
       won: without(state.won, player),
+      sittingOut: state.sittingOut === player ? null : state.sittingOut,
     };
     if (left.players.length < 2) return { ...left, phase: "over", chooser: null, cutShort: true };
     if (state.chooser === player) return nextLot({ ...left, step: state.step + 1 });
@@ -184,9 +188,8 @@ const changeCard = (state: State, player: PlayerId, index: number, card: BidCard
 
 /**
  * Lets these players bid, or ends the lot if fewer than two of them can. Everyone has a card
- * when a lot starts: each lot uses up one at most, a round has fewer lots than players have
- * cards, and the one counterfeit in the deck still leaves enough. But a tie can block the
- * last of them.
+ * when a lot starts, as each lot uses up one at most and a round has fewer lots than players
+ * have cards. But a tie can block the last of them.
  */
 function openBidding(state: State, players: readonly PlayerId[]): State {
   const bidders = players.filter((player) => cardsOf(state, player).some(canBid));
@@ -255,52 +258,49 @@ function settle(state: State, taker: PlayerId | null): State {
     const won = { ...state.won, [taker]: [...(state.won[taker] ?? []), lot] };
     return nextLot({ ...settled, won });
   }
-  const choosing: State = {
-    ...settled,
-    phase: lot.fake === "stolen" ? "piece" : "card",
-    chooser: taker,
-  };
+  if (lot.fake === "counterfeit") return nextLot(settled, taker);
+  const choosing: State = { ...settled, phase: "piece", chooser: taker };
   const [first, ...others] = losable(choosing, taker);
   if (first === undefined) return nextLot(choosing);
   return others.length === 0 ? lose(choosing, taker, first) : choosing;
 }
 
 /** The positions of what the player may give up. Nobody may get rid of a fake this way. */
-function losable(state: State, player: PlayerId): number[] {
-  const may =
-    state.phase === "piece"
-      ? (state.won[player] ?? []).map(({ kind }) => kind !== "fake")
-      : cardsOf(state, player).map(({ spent }) => !spent);
-  return may.flatMap((allowed, i) => (allowed ? [i] : []));
-}
+const losable = ({ won }: State, player: PlayerId): number[] =>
+  (won[player] ?? []).flatMap(({ kind }, i) => (kind === "fake" ? [] : [i]));
 
 function lose(state: State, player: PlayerId, index: number): State {
-  const piece = state.won[player]?.[index];
-  const card = cardsOf(state, player)[index];
-  const recordLoss = (lost: Result["lost"]): readonly Result[] =>
-    state.recent.map((result, i) => (i === state.recent.length - 1 ? { ...result, lost } : result));
-  const next: State = { ...state, step: state.step + 1 };
-  if (state.phase === "piece" && piece) {
-    const kept = (state.won[player] ?? []).filter((_, i) => i !== index);
-    return nextLot({
-      ...next,
-      won: { ...state.won, [player]: kept },
-      recent: recordLoss({ piece }),
-    });
-  }
-  if (!card) throw new Error("There is nothing to lose");
+  const pieces = state.won[player] ?? [];
+  const lost = pieces[index];
+  if (!lost) throw new Error("There is nothing to lose");
   return nextLot({
-    ...changeCard(next, player, index, { ...card, spent: true }),
-    recent: recordLoss({ card: card.value }),
+    ...state,
+    step: state.step + 1,
+    won: { ...state.won, [player]: pieces.filter((_, i) => i !== index) },
+    recent: state.recent.map((result, i) =>
+      i === state.recent.length - 1 ? { ...result, lost } : result,
+    ),
   });
 }
 
-function nextLot(state: State): State {
+/** Whoever is sitting out misses only this one lot, even if it starts a new round. */
+function nextLot(state: State, sittingOut: PlayerId | null = null): State {
   const current = state.current + 1;
-  const moved: State = { ...state, current, chooser: null, bidders: [], bids: {}, attempts: [] };
+  const moved: State = {
+    ...state,
+    current,
+    chooser: null,
+    sittingOut,
+    bidders: [],
+    bids: {},
+    attempts: [],
+  };
   if (current >= state.lots.length) return { ...moved, phase: "over" };
   const ready = current % LOTS_PER_ROUND === 0 ? startRound(moved) : moved;
-  return openBidding(ready, ready.players);
+  return openBidding(
+    ready,
+    ready.players.filter((player) => player !== sittingOut),
+  );
 }
 
 /** Everyone gets their cards back, and those they did not use go up. */

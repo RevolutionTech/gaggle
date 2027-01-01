@@ -76,6 +76,8 @@ function Bidding(props: Props) {
     if (deciding) return isTie ? "You tied! Bid again" : "Place your bid";
     if (mayBid) return "Your bid is in";
     if (isTie) return `${joinNames(view.bidders.map(nameOf))} tied`;
+    if (you !== null && view.sittingOut === you) return "You sit out this lot";
+    if (view.sittingOut !== null) return `${nameOf(view.sittingOut)} sits out this lot`;
     return "Everyone is bidding";
   }
 
@@ -133,7 +135,7 @@ function Bidding(props: Props) {
   );
 }
 
-/** Someone took a fake that makes them give something up. */
+/** Someone took stolen goods, and has to give something up. */
 function Losing(props: Props) {
   const { view, you, online, act } = props;
   const [picked, setPicked] = useState<number | null>(null);
@@ -141,20 +143,15 @@ function Losing(props: Props) {
   const { lot, chooser } = view;
   const yours = view.seats.find(({ player }) => player === you);
   const isYou = you !== null && chooser === you;
-  const isPiece = view.phase === "piece";
-  const thing = isPiece ? "piece of jewelry" : "bid card";
   const piece = picked === null ? undefined : yours?.won[picked];
-  const value = picked === null ? undefined : yours?.cards[picked]?.value;
   const name = nameOf(chooser ?? "");
 
   return (
     <>
-      <Intro title={isYou ? `Give up a ${thing}` : `${name} has to give up a ${thing}`}>
-        {isYou
-          ? isPiece
-            ? "You took the stolen goods, so something has to go back."
-            : "You took the counterfeit cash. The card comes back next round."
-          : `Waiting for ${name}…`}
+      <Intro
+        title={isYou ? "Give up a piece of jewelry" : `${name} has to give up a piece of jewelry`}
+      >
+        {isYou ? "You took the stolen goods, so something has to go back." : `Waiting for ${name}…`}
       </Intro>
       {lot && (
         <LotPanel
@@ -166,46 +163,35 @@ function Losing(props: Props) {
       )}
       {isYou && yours && (
         <>
-          {isPiece ? (
-            <ul aria-label="Your jewelry" className="grid grid-cols-5 gap-2">
-              {yours.won.map((won, i) =>
-                won.kind === "fake" ? null : (
-                  // The pieces do not change while this is on screen.
-                  // biome-ignore lint/suspicious/noArrayIndexKey: identical pieces have no other key
-                  <li key={i}>
-                    <button
-                      type="button"
-                      aria-label={lotName(won)}
-                      aria-pressed={picked === i}
-                      onClick={() => setPicked(picked === i ? null : i)}
-                      className={`flex w-full justify-center rounded-lg border-2 border-navy p-1.5 ${tintOf(won)} ${
-                        picked === i ? "ring-4 ring-navy" : ""
-                      }`}
-                    >
-                      <LotIcon lot={won} className="size-10" />
-                    </button>
-                  </li>
-                ),
-              )}
-            </ul>
-          ) : (
-            <BidCards
-              cards={yours.cards}
-              picked={picked}
-              enabled
-              onPick={(card) => setPicked(card === picked ? null : card)}
-            />
-          )}
+          <ul aria-label="Your jewelry" className="grid grid-cols-5 gap-2">
+            {yours.won.map((won, i) =>
+              won.kind === "fake" ? null : (
+                // The pieces do not change while this is on screen.
+                // biome-ignore lint/suspicious/noArrayIndexKey: identical pieces have no other key
+                <li key={i}>
+                  <button
+                    type="button"
+                    aria-label={lotName(won)}
+                    aria-pressed={picked === i}
+                    onClick={() => setPicked(picked === i ? null : i)}
+                    className={`flex w-full justify-center rounded-lg border-2 border-navy p-1.5 ${tintOf(won)} ${
+                      picked === i ? "ring-4 ring-navy" : ""
+                    }`}
+                  >
+                    <LotIcon lot={won} className="size-10" />
+                  </button>
+                </li>
+              ),
+            )}
+          </ul>
           <Button
             variant="danger"
             disabled={!online || picked === null}
             onClick={() => picked !== null && act({ type: "lose", index: picked })}
           >
             {picked === null
-              ? `Pick a ${thing}`
-              : isPiece
-                ? `Give up ${piece ? inSentence(piece) : ""}`
-                : `Lose the $${value}`}
+              ? "Pick a piece of jewelry"
+              : `Give up ${piece ? inSentence(piece) : ""}`}
           </Button>
         </>
       )}
@@ -311,7 +297,7 @@ function worth(lot: Lot, owned: readonly Lot[] | null): string {
       return {
         glass: `Worth ${GLASS_POINTS} points.`,
         stolen: "Give up a piece of jewelry you have won.",
-        counterfeit: "Lose a bid card for the rest of the round.",
+        counterfeit: "You cannot bid on the next lot.",
       }[lot.fake];
   }
 }
@@ -400,10 +386,11 @@ function outcome(props: Props, { lot, taker, lost }: Result): string {
   if (taker === null) return `Nobody could break the tie, so nobody got ${inSentence(lot)}.`;
   const who = taker === props.you ? "You" : nameOf(taker);
   const took = `${who} ${lot.kind === "fake" ? "got stuck with" : "won"} ${inSentence(lot)}`;
-  if (lost === null) return `${took}.`;
-  return "piece" in lost
-    ? `${took} and gave up ${inSentence(lost.piece)}.`
-    : `${took} and lost a $${lost.card} for the round.`;
+  if (lost !== null) return `${took} and gave up ${inSentence(lost)}.`;
+  // After the last lot, there is nothing left to sit out.
+  return lot.kind === "fake" && lot.fake === "counterfeit" && props.view.phase !== "over"
+    ? `${took}, so ${taker === props.you ? "you sit" : "they sit"} out one lot.`
+    : `${took}.`;
 }
 
 function Attempts({ attempts, ...props }: Props & { attempts: readonly Attempt[] }) {

@@ -68,7 +68,7 @@ test("three play a full game while a fourth watches", async ({ browser }) => {
 
   // Everyone acts whenever their phone lets them, until the game is over.
   const over = heading(watcher).filter({ hasText: /wins!|the win!/ });
-  const action = /^(Bid \$\d+|Give up a .+|Lose the \$\d+)$/;
+  const action = /^(Bid \$\d+|Give up a .+)$/;
   while (!(await over.isVisible())) {
     for (const [i, page] of players.entries()) {
       const title = (await heading(page).textContent()) ?? "";
@@ -76,7 +76,7 @@ test("three play a full game while a fourth watches", async ({ browser }) => {
         await bid(page, i * 2);
       } else if (title.startsWith("Give up")) {
         await expectFits(page);
-        await (title.endsWith("jewelry") ? jewelry(page) : cards(page)).first().click();
+        await jewelry(page).first().click();
         await page.getByRole("button", { name: action }).click();
       } else continue;
       // Gone once the server has answered.
