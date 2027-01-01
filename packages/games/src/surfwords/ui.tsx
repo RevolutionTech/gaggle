@@ -96,16 +96,8 @@ function Play(props: Props) {
               board={board}
               className={canPlace ? "ring-4 ring-yellow" : open ? "" : "opacity-50"}
             >
-              <Words words={words} last={placing ? view.lastMove?.word : undefined} />
-              {placing && words.length < MIN_WORDS && (
-                <p className="text-sm">
-                  {open
-                    ? `Needs ${MIN_WORDS - words.length} more`
-                    : `Opens once board ${board} has a word`}
-                </p>
-              )}
               {placing && (
-                // Covers the whole board, apart from the name.
+                // Covers the whole board. The name comes later so that it stays on top.
                 <button
                   type="button"
                   aria-label={`Board ${board + 1}: ${words.join(", ") || "empty"}`}
@@ -119,6 +111,7 @@ function Play(props: Props) {
                 <div className={`relative ${canPlace ? "pointer-events-none" : ""}`}>
                   <TextField
                     label="Name"
+                    labelPosition="beside"
                     aria-label={`Name for board ${board + 1}`}
                     value={guesses[board] ?? ""}
                     maxLength={MAX_GUESS_LENGTH}
@@ -134,6 +127,14 @@ function Play(props: Props) {
                     {clashes[board] && `You can't use “${clashes[board]}”: it's on this board.`}
                   </p>
                 </div>
+              )}
+              <Words words={words} last={placing ? view.lastMove?.word : undefined} />
+              {placing && words.length < MIN_WORDS && (
+                <p className="text-sm">
+                  {open
+                    ? `Needs ${MIN_WORDS - words.length} more`
+                    : `Opens once board ${board} has a word`}
+                </p>
               )}
             </Board>
           );
@@ -245,8 +246,8 @@ function WaitForGuesses(props: Props) {
       {view.boards.map((words, board) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a board is its position
         <Board key={board} board={board}>
-          <Words words={words} />
           {view.yourGuesses && <p className="font-bold text-lg">“{view.yourGuesses[board]}”</p>}
+          <Words words={words} />
         </Board>
       ))}
     </>
