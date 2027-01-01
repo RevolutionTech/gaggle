@@ -3,11 +3,11 @@ import { MAX_PLAYERS } from "@gaggle/protocol";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { findGame, GameBanner } from "./GameCard.tsx";
-import { HelpButton } from "./Help.tsx";
-import { HelpIcon, LeaveIcon, ShareIcon } from "./icons.tsx";
+import { HowToPlayButton } from "./Help.tsx";
+import { LeaveIcon, ShareIcon } from "./icons.tsx";
+import { PageHeader } from "./PageHeader.tsx";
 import { QrCode } from "./QrCode.tsx";
 import type { SeatedProps } from "./RoomScreen.tsx";
-import { SettingsBar } from "./Settings.tsx";
 import { StartGame } from "./StartGame.tsx";
 import { Tag } from "./Tag.tsx";
 import type { TurnNotificationControls } from "./useTurnNotifications.ts";
@@ -27,7 +27,7 @@ export function Lobby({ notifications, onReturnToGame, ...props }: Props) {
 
   return (
     <>
-      <SettingsBar room={{ ...props, notifications }} />
+      <PageHeader room={{ ...props, notifications }} />
       {view.match && (
         <div className="flex flex-col gap-2">
           <Button onClick={onReturnToGame}>Back to the game</Button>
@@ -126,12 +126,7 @@ function ChosenGame({ gameId }: { gameId: string }) {
     <section className="flex flex-col gap-3">
       <GameBanner game={game} />
       <p className="text-center">{game.meta.description}</p>
-      <div className="flex justify-center empty:hidden">
-        <HelpButton game={game}>
-          <HelpIcon />
-          How to play
-        </HelpButton>
-      </div>
+      <HowToPlayButton game={game} />
     </section>
   );
 }

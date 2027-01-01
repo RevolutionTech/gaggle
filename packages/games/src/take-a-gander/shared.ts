@@ -5,6 +5,7 @@ export const meta: GameMeta = {
   id: "take-a-gander",
   name: "Take a Gander",
   description: "Everyone can read the labels on your cartons but you. Work out what they say.",
+  designer: "Lucas Connors",
   genres: ["Cooperative", "Word Guessing"],
   minPlayers: 3,
   maxPlayers: 12,

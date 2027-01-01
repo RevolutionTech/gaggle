@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { findGame } from "./GameCard.tsx";
 import { HelpButton } from "./Help.tsx";
 import { HelpIcon } from "./icons.tsx";
+import { HomeLink } from "./PageHeader.tsx";
 import { type RoomSettings, SettingsButton } from "./Settings.tsx";
 import type { StreamStore } from "./streams.ts";
 
@@ -30,7 +31,10 @@ export function GameScreen({ match, endsAt, streams, onOpenLobby, ...room }: Pro
   return (
     <>
       <header className="flex items-center justify-between gap-1">
-        <h1 className="font-bold text-lg leading-tight">{game.meta.name}</h1>
+        <div className="-mr-2 flex shrink-0">
+          <HomeLink />
+        </div>
+        <h1 className="min-w-0 grow font-bold text-lg leading-tight">{game.meta.name}</h1>
         <div className="-mr-2 flex shrink-0">
           <HelpButton game={game}>
             <HelpIcon />

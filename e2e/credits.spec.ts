@@ -8,7 +8,12 @@ test("the home page leads to the credits, which fit a narrow phone", async ({ pa
   await expect(page.getByRole("heading", { name: "Credits" })).toBeVisible();
 
   const northStar = page.getByRole("region", { name: "North Star" });
+  await expect(northStar).toContainText("Game design by Lucas Connors");
   await expect(northStar).toContainText("Star by Delapouite, from Game-icons.net (CC BY 3.0)");
+  // It has no art to credit, but still has a designer.
+  const surfwords = page.getByRole("region", { name: "Surfwords" });
+  await expect(surfwords).toContainText("Game design by Lucas Connors");
+  await expect(page.getByRole("region", { name: "Playground" })).toBeHidden();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
@@ -16,6 +21,6 @@ test("the home page leads to the credits, which fit a narrow phone", async ({ pa
 
   const licenses = await page.request.get("/licenses.txt");
   expect(await licenses.text()).toContain("Lucide");
-  await page.getByRole("link", { name: "Back to start" }).click();
+  await page.getByRole("link", { name: "Gaggle home" }).click();
   await expect(page.getByRole("heading", { name: "Gaggle" })).toBeVisible();
 });

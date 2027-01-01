@@ -7,9 +7,11 @@ export interface GameMeta {
   /** Appears in messages, so never change it. */
   id: string;
   name: string;
-  /** One short sentence for the lobby. */
+  /** One short sentence for the lobby and the landing page. */
   description: string;
-  /** Tags shown on the home page, such as "Cooperative". */
+  /** Who designed the game, for the credits. Leave it out if there is nobody to credit. */
+  designer?: string;
+  /** Tags shown on the home and landing pages, such as "Cooperative". */
   genres: readonly string[];
   minPlayers: number;
   maxPlayers: number;

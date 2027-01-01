@@ -36,15 +36,6 @@ export function SettingsButton({ room }: { room?: RoomSettings | undefined }) {
   );
 }
 
-/** Holds the settings button in the top corner of a page with nothing else there. */
-export function SettingsBar({ room }: { room?: RoomSettings | undefined }) {
-  return (
-    <div className="-mt-3 -mr-2 -mb-4 flex justify-end">
-      <SettingsButton room={room} />
-    </div>
-  );
-}
-
 function SeatSettings({ view, you, online, notice, send, notifications }: RoomSettings) {
   return (
     <>

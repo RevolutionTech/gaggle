@@ -7,7 +7,7 @@ export const LICENSES = {
   MIT: "https://opensource.org/license/mit",
 } as const;
 
-/** Art that somebody else made, as shown on the credits page. */
+/** Art that somebody else made, as shown on the credits and landing pages. */
 export interface Credit {
   /** What it shows in the game, such as "Frog". */
   art: string;

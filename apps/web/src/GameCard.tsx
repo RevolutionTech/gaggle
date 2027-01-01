@@ -36,37 +36,57 @@ export function GameButton({
       className={`${FRAME} active:scale-98 disabled:opacity-40`}
     >
       <Splash game={game} />
-      {game.meta.genres.length > 0 && (
-        <span className="flex flex-wrap gap-2 px-3 pt-1 pb-3">
-          {game.meta.genres.map((genre) => (
-            <Tag key={genre}>{genre}</Tag>
-          ))}
-        </span>
-      )}
+      <GenreTags game={game} className="px-3 pt-1 pb-3" />
     </button>
   );
 }
 
-/** Shows which game a room plays. */
-export function GameBanner({ game }: { game: ClientGame }) {
+export function GenreTags({ game, className = "" }: { game: ClientGame; className?: string }) {
+  if (game.meta.genres.length === 0) return null;
+  return (
+    <span className={`flex flex-wrap gap-2 ${className}`}>
+      {game.meta.genres.map((genre) => (
+        <Tag key={genre}>{genre}</Tag>
+      ))}
+    </span>
+  );
+}
+
+/** Shows which game a page or room is about. */
+export function GameBanner({
+  game,
+  nameIsPageHeading = false,
+}: {
+  game: ClientGame;
+  nameIsPageHeading?: boolean;
+}) {
   return (
     <div className={FRAME}>
-      <Splash game={game} />
+      <Splash game={game} nameIsPageHeading={nameIsPageHeading} />
     </div>
   );
 }
 
-function Splash({ game }: { game: ClientGame }) {
+function Splash({
+  game,
+  nameIsPageHeading = false,
+}: {
+  game: ClientGame;
+  nameIsPageHeading?: boolean;
+}) {
   const { name, minPlayers, maxPlayers } = game.meta;
   const range = minPlayers === maxPlayers ? minPlayers : `${minPlayers} to ${maxPlayers}`;
+  // A button may hold only phrasing content, but a heading may not sit inside a span.
+  const Box = nameIsPageHeading ? "div" : "span";
+  const Name = nameIsPageHeading ? "h1" : "span";
   return (
-    <span className="relative block aspect-2/1">
+    <Box className="relative block aspect-2/1">
       <img src={game.splash} alt="" className="absolute inset-0 size-full object-cover" />
       {/* A solid strip keeps the text readable on any picture. */}
-      <span className="absolute inset-x-0 bottom-0 flex items-baseline justify-between gap-2 border-navy border-t-2 bg-white px-3 py-1.5 text-left">
-        <span className="font-extrabold text-xl tracking-tight">{name}</span>{" "}
+      <Box className="absolute inset-x-0 bottom-0 flex items-baseline justify-between gap-2 border-navy border-t-2 bg-white px-3 py-1.5 text-left">
+        <Name className="font-extrabold text-xl tracking-tight">{name}</Name>{" "}
         <span className="shrink-0">{range} players</span>
-      </span>
-    </span>
+      </Box>
+    </Box>
   );
 }

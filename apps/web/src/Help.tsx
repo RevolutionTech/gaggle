@@ -1,32 +1,22 @@
 import type { ClientGame } from "@gaggle/game-kit/client";
-import { clientGames } from "@gaggle/games/client";
 import { type ReactNode, useState } from "react";
-import { Link } from "wouter";
 import { FullScreenDialog } from "./FullScreenDialog.tsx";
 import { GameBanner } from "./GameCard.tsx";
-import { RoomMissing } from "./RoomPage.tsx";
-import { Screen } from "./Screen.tsx";
-import { SettingsBar } from "./Settings.tsx";
+import { HelpIcon } from "./icons.tsx";
 
-/** How to play a game, at an address of its own. */
-export function HelpPage({ gameId }: { gameId: string }) {
-  const game = clientGames.find((g) => g.meta.id === gameId);
-  if (!game?.Help) return <RoomMissing />;
+/** The way into how to play where there is room to name it. Takes no space without help. */
+export function HowToPlayButton({ game }: { game: ClientGame }) {
   return (
-    <Screen>
-      <SettingsBar />
-      <HelpContent game={game} />
-      <Link
-        href="/"
-        className="rounded-xl border-2 border-navy bg-yellow px-6 py-3 text-center font-bold text-lg"
-      >
-        Back to start
-      </Link>
-    </Screen>
+    <div className="flex justify-center empty:hidden">
+      <HelpButton game={game}>
+        <HelpIcon />
+        How to play
+      </HelpButton>
+    </div>
   );
 }
 
-/** Shows the same help on top of a room, which stays connected underneath. */
+/** Shows how to play on top of the page, so a room underneath stays connected. */
 export function HelpButton({ game, children }: { game: ClientGame; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   if (!game.Help) return null;
