@@ -7,6 +7,7 @@ import { HTTPException } from "hono/http-exception";
 import { type AddressLimits, clientAddress } from "./limits.ts";
 import { servePage } from "./linkPreview.ts";
 import { logError } from "./log.ts";
+import { roomsRejected } from "./metrics.ts";
 import type { RoomRegistry } from "./rooms.ts";
 
 export function createApp(
@@ -34,13 +35,16 @@ export function createApp(
   app.post(ROOMS_PATH, bodyLimit({ maxSize: 1024 }), async (c) => {
     const { headers, socket } = c.env.incoming;
     if (!limits.createRoom.take(clientAddress(headers, socket.remoteAddress))) {
+      roomsRejected.increment("address-limit");
       return c.json({ error: "Too many rooms from this address" }, 429);
     }
     const request = createRoomRequestSchema.safeParse(await c.req.json().catch(() => null));
     const game = request.success ? rooms.findGame(request.data.gameId) : null;
     if (!game) return c.json({ error: "Unknown game" }, 400);
     const room = rooms.create(game);
-    return room ? c.json({ code: room.code }, 201) : c.json({ error: "Too many rooms" }, 503);
+    if (room) return c.json({ code: room.code }, 201);
+    roomsRejected.increment("server-full");
+    return c.json({ error: "Too many rooms" }, 503);
   });
 
   // Vite puts a content hash in these file names, so they never change.

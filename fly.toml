@@ -31,6 +31,12 @@ kill_timeout = "10s"
     timeout = "5s"
     grace_period = "10s"
 
+# Fly collects these over its private network. Keep this port out of `http_service`,
+# which would make it public.
+[metrics]
+  port = 9091
+  path = "/metrics"
+
 [[vm]]
   size = "shared-cpu-1x"
   memory = "256mb"

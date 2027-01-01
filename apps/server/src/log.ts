@@ -1,3 +1,5 @@
+import { errors, type LoggedErrorEvent } from "./metrics.ts";
+
 type Fields = Record<string, string | number | undefined>;
 
 /** Says which deploy wrote a line. CI sets it to the commit. */
@@ -12,8 +14,9 @@ export function logInfo(event: string, fields: Fields = {}): void {
  * Logs what kind of error happened and where, but not its message, which could quote player text.
  * Pass `undefined` if nothing was thrown.
  */
-export function logError(event: string, error: unknown, fields: Fields = {}): void {
-  console.error(JSON.stringify({ level: "error", event, ...fields, ...describe(error), release }));
+export function logError(event: LoggedErrorEvent, error: unknown, fields: Fields = {}): void {
+  errors.increment(event);
+  writeError(event, error, fields);
 }
 
 /**
@@ -22,9 +25,14 @@ export function logError(event: string, error: unknown, fields: Fields = {}): vo
  */
 export function exitOnCrash(): void {
   process.on("uncaughtException", (error) => {
-    logError("crash", error);
+    // Not counted: the process ends before anything could read the count.
+    writeError("crash", error);
     process.exit(1);
   });
+}
+
+function writeError(event: string, error: unknown, fields: Fields = {}): void {
+  console.error(JSON.stringify({ level: "error", event, ...fields, ...describe(error), release }));
 }
 
 function describe(error: unknown): object {

@@ -24,6 +24,7 @@ Read `docs/roadmap.md` to see what exists and what comes next.
 - `packages/games`: the games themselves
 - `packages/protocol`: every message between the two, as Zod schemas
 - `e2e`: Playwright tests
+- `ops`: the Grafana dashboard
 - `docs`: architecture, deploying, roadmap and decision records
 
 Create a new package only when there is code to put in it.
@@ -37,6 +38,7 @@ Create a new package only when there is code to put in it.
 4. Assume any phone can disconnect at any moment, without a close event.
 5. Never log player names, text, drawings or secrets. Room codes are fine. Log with
    `apps/server/src/log.ts`, which leaves out error messages because they can quote players.
+   Metric labels come only from fixed lists.
 6. A change to `apps/server/src/savedRoom.ts` must still read files from the last deploy,
    or bump its `version` and accept that open rooms end.
 7. Production runs exactly one machine. Never add autoscaling or a second machine.

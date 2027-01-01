@@ -5,6 +5,7 @@ import { games } from "@gaggle/games/server";
 import { getRequestListener } from "@hono/node-server";
 import { createApp } from "./app.ts";
 import { AddressLimits } from "./limits.ts";
+import { serveMetrics } from "./metrics.ts";
 import { loadPushKey, turnNotifier } from "./push.ts";
 import { RoomStore } from "./roomStore.ts";
 import { RoomRegistry } from "./rooms.ts";
@@ -17,10 +18,14 @@ export interface ServerOptions {
   webRoot: string;
   /** Where to save rooms. Without it, they end when the server stops. */
   dataDir?: string | undefined;
+  /** Where to serve metrics, apart from the public port. 0 picks a free one. */
+  metricsPort?: number | undefined;
 }
 
 export interface RunningServer {
   port: number;
+  /** Null if metrics are not served. */
+  metricsPort: number | null;
   close(): Promise<void>;
 }
 
@@ -28,6 +33,7 @@ export async function startServer({
   port,
   webRoot,
   dataDir,
+  metricsPort,
 }: ServerOptions): Promise<RunningServer> {
   const pushKey = await loadPushKey(dataDir);
   const rooms = new RoomRegistry(
@@ -49,14 +55,25 @@ export async function startServer({
     });
   });
 
+  const metrics =
+    metricsPort === undefined
+      ? null
+      : await serveMetrics(metricsPort, () => ({
+          sockets: sockets.openCount,
+          rooms: rooms.openCount,
+          matches: rooms.activeMatchCount,
+        }));
+
   return {
     port: (http.address() as AddressInfo).port,
+    metricsPort: metrics?.port ?? null,
     async close() {
       const closed = new Promise<void>((resolve) => http.close(() => resolve()));
       await sockets.close();
       await rooms.save();
       http.closeAllConnections();
       await closed;
+      await metrics?.close();
     },
   };
 }

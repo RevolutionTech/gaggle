@@ -36,6 +36,18 @@ Install [flyctl](https://fly.io/docs/flyctl/install/), then:
 as the secret `FLY_API_TOKEN` in the GitHub repository's Actions settings. Each deploy
 also scales the app back to one machine.
 
+## Metrics
+
+Fly collects the server's metrics and shows them in Grafana at https://fly-metrics.net.
+
+- **Dashboard:** in Grafana, import `ops/grafana-dashboard.json` and choose the Prometheus data
+  source.
+- **Check after a deploy:** open Explore and query `gaggle_rooms_open`. A result means that Fly
+  is collecting.
+
+Fly currently charges nothing extra for this. It says that this can change, with notice. Checked
+January 2027 at https://docs.fly.io/monitoring/metrics. Fly's hosted Grafana has no alerting.
+
 ## Cost
 
 Fly's Free plan includes $5 of usage a month. Going over moves the account to a

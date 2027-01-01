@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import type { Game } from "@gaggle/game-kit";
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from "@gaggle/protocol";
 import { logError } from "./log.ts";
+import { roomsCreated } from "./metrics.ts";
 import type { NotifyTurn } from "./push.ts";
 import { type Peer, Room } from "./room.ts";
 import type { RoomStore } from "./roomStore.ts";
@@ -60,7 +61,18 @@ export class RoomRegistry {
     this.#rooms.set(code, room);
     this.#expireLater(room);
     this.#changed(code);
+    roomsCreated.increment(game.meta.id);
     return room;
+  }
+
+  get openCount(): number {
+    return this.#rooms.size;
+  }
+
+  get activeMatchCount(): number {
+    let count = 0;
+    for (const room of this.#rooms.values()) if (room.hasActiveMatch) count++;
+    return count;
   }
 
   get(code: string): Room | null {
