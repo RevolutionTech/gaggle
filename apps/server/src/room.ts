@@ -75,6 +75,12 @@ interface PeerState {
   visible: boolean;
 }
 
+/** What to tell people after a change. */
+interface RoomUpdate {
+  views: [Peer, RoomView][];
+  newlyAwaited: PlayerId[];
+}
+
 export class Room {
   readonly code: string;
   readonly #peers = new Map<Peer, PeerState>();
@@ -132,9 +138,13 @@ export class Room {
         streams: noStreams(),
       };
       room.#noTimeoutBefore = Date.now() + RESTART_GRACE_MS;
-      room.#updateMatchTimer();
-      // They heard about this turn before the restart.
-      room.#takeNewlyAwaited();
+      try {
+        room.#updateMatchTimer();
+        // They heard about this turn before the restart.
+        room.#takeNewlyAwaited();
+      } catch (error) {
+        room.#abandonMatch(error);
+      }
     }
     return room;
   }
@@ -416,16 +426,37 @@ export class Room {
       else player.awaySince ??= Date.now();
     }
     this.#updateHost();
-    this.#updateMatchTimer();
-    for (const [peer, state] of this.#peers) {
-      peer.send({ type: "room", view: this.#viewFor(state) });
+    let update: RoomUpdate;
+    try {
+      update = this.#prepareUpdate();
+    } catch (error) {
+      // A bug in one game must not end every other room.
+      this.#abandonMatch(error);
+      update = this.#prepareUpdate();
     }
-    this.#notifyNewTurns();
+    for (const [peer, view] of update.views) peer.send({ type: "room", view });
+    this.#notifyTurns(update.newlyAwaited);
+  }
+
+  /** Everything after a change that runs the game's rules, and so could throw. */
+  #prepareUpdate(): RoomUpdate {
+    this.#updateMatchTimer();
+    return {
+      views: [...this.#peers].map(([peer, state]) => [peer, this.#viewFor(state)]),
+      newlyAwaited: this.#takeNewlyAwaited(),
+    };
+  }
+
+  /** Returns the room to its lobby, because the game's rules threw and would do so again. */
+  #abandonMatch(error: unknown): void {
+    logError("game-failed", error, this.logContext);
+    clearTimeout(this.#matchTimer);
+    this.#current = null;
   }
 
   /** Tells players that it is their turn, unless they are already looking at the room. */
-  #notifyNewTurns(): void {
-    for (const id of this.#takeNewlyAwaited()) {
+  #notifyTurns(playerIds: readonly PlayerId[]): void {
+    for (const id of playerIds) {
       const player = this.#players.find((p) => p.id === id);
       const endpoint = player?.pushEndpoint;
       if (!player || !endpoint || this.#isLooking(player)) continue;
@@ -462,8 +493,7 @@ export class Room {
         try {
           this.#current?.match.expire();
         } catch (error) {
-          logError("timeout-failed", error, this.logContext);
-          this.#current = null;
+          this.#abandonMatch(error);
         }
         this.#changed();
       },

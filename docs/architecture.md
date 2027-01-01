@@ -164,7 +164,9 @@ cannot enter any room until it slows down. For IPv6, a whole /64 network counts 
 address. The address comes from Fly's `Fly-Client-IP` header, which is trusted only when
 running on Fly.
 
-A bug that throws while handling a message is logged and affects only that message.
+A bug that throws while handling a message is logged and affects only that message. If a game's
+rules throw while the room prepares everyone's views, when time runs out or after a restart, that
+match ends and its room returns to the lobby. Other rooms carry on.
 
 ## Logs
 
