@@ -176,6 +176,20 @@ where there is one. Their messages are left out, because they can quote what a p
 
 An error that nothing catches is logged as `crash` and stops the server, which Fly restarts.
 
+## Metrics
+
+The server counts load, failures, refused requests, and rooms and matches for each game.
+`metrics.ts` serves these in Prometheus's text format at `/metrics` on port 9091. That port is
+not in Fly's `http_service`, so it is private. Fly reads it every 15 seconds and keeps the
+values for about 15 days.
+
+Metrics never contain names, text, drawings, seat tokens, push addresses, network addresses,
+room codes or match IDs. Every label comes from a fixed list, such as the game IDs. A new value
+therefore creates no new series.
+
+Counters start again at zero when the server does. To add one, declare it with its fixed values
+in `metrics.ts`, render it there, and call `increment` where the event happens.
+
 ## Capacity
 
 Measured in December 2026 with `apps/server/src/loadTest.ts`, in the production container

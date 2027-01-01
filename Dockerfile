@@ -20,6 +20,6 @@ COPY start.sh ./
 # The commit, for the logs.
 ARG RELEASE
 ENV RELEASE=$RELEASE
-ENV NODE_ENV=production PORT=8080 DATA_DIR=/data
+ENV NODE_ENV=production PORT=8080 METRICS_PORT=9091 DATA_DIR=/data
 EXPOSE 8080
 CMD ["./start.sh"]

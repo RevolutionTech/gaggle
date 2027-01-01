@@ -11,6 +11,7 @@ const server = await startServer({
   port: Number(process.env.PORT ?? 8080),
   webRoot,
   dataDir: process.env.DATA_DIR,
+  metricsPort: process.env.METRICS_PORT ? Number(process.env.METRICS_PORT) : undefined,
 });
 logInfo("server-started", { port: server.port });
 

@@ -16,6 +16,7 @@ import {
   type ServerMessage,
 } from "@gaggle/protocol";
 import { logError } from "./log.ts";
+import { matchesFinished, matchesStarted } from "./metrics.ts";
 import type { NotifyTurn } from "./push.ts";
 import type { SavedRoom } from "./savedRoom.ts";
 
@@ -54,6 +55,8 @@ interface CurrentMatch {
   readonly players: readonly { readonly id: PlayerId; name: string }[];
   readonly match: Match;
   readonly streams: Streams;
+  /** Set once the game's rules have ended the match, so that it is counted only once. */
+  isFinished: boolean;
 }
 
 /** What players have streamed during the current phase. */
@@ -136,9 +139,12 @@ export class Room {
         players: match.players,
         match: game.restore({ playing: match.playing, state: match.state }, env),
         streams: noStreams(),
+        isFinished: false,
       };
       room.#noTimeoutBefore = Date.now() + RESTART_GRACE_MS;
       try {
+        // A match that had already ended was counted before the restart.
+        room.#current.isFinished = room.#current.match.isOver;
         room.#updateMatchTimer();
         // They heard about this turn before the restart.
         room.#takeNewlyAwaited();
@@ -181,6 +187,11 @@ export class Room {
   /** Identifies the room and its match in the logs. */
   get logContext(): { room: string; game: string; match: string | undefined } {
     return { room: this.code, game: this.#game.meta.id, match: this.#current?.id };
+  }
+
+  /** Does not run the game's rules, so it is safe to call at any time. */
+  get hasActiveMatch(): boolean {
+    return this.#current !== null && !this.#current.isFinished;
   }
 
   get isEmpty(): boolean {
@@ -300,7 +311,9 @@ export class Room {
         env,
       ),
       streams: noStreams(),
+      isFinished: false,
     };
+    matchesStarted.increment(game.meta.id);
   }
 
   #join(peer: Peer, token: string, name: string): void {
@@ -441,10 +454,20 @@ export class Room {
   /** Everything after a change that runs the game's rules, and so could throw. */
   #prepareUpdate(): RoomUpdate {
     this.#updateMatchTimer();
-    return {
+    const update: RoomUpdate = {
       views: [...this.#peers].map(([peer, state]) => [peer, this.#viewFor(state)]),
       newlyAwaited: this.#takeNewlyAwaited(),
     };
+    // Last, so that a match whose rules throw above counts as failed and not as finished.
+    this.#countIfFinished();
+    return update;
+  }
+
+  #countIfFinished(): void {
+    const current = this.#current;
+    if (!current || current.isFinished || !current.match.isOver) return;
+    current.isFinished = true;
+    matchesFinished.increment(current.game.meta.id);
   }
 
   /** Returns the room to its lobby, because the game's rules threw and would do so again. */

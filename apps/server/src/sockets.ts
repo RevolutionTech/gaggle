@@ -9,6 +9,7 @@ import {
 import { type WebSocket, WebSocketServer } from "ws";
 import { type AddressLimits, clientAddress } from "./limits.ts";
 import { logError } from "./log.ts";
+import { type CloseReason, connectionsRejected, messageSeconds, socketCloses } from "./metrics.ts";
 import { RateLimiter } from "./rateLimit.ts";
 import type { Peer, Room } from "./room.ts";
 import type { RoomRegistry } from "./rooms.ts";
@@ -20,7 +21,14 @@ const MESSAGE_BURST = 100;
 const MESSAGES_PER_SECOND = 20;
 const SHUTDOWN_GRACE_MS = 2_000;
 
+/**
+ * Why the server closed each socket. The code in the close event is not enough, because it is
+ * whatever the other side echoes.
+ */
+const closeReasons = new WeakMap<WebSocket, CloseReason>();
+
 export interface Sockets {
+  readonly openCount: number;
   close(): Promise<void>;
 }
 
@@ -38,11 +46,13 @@ export function attachSockets(http: Server, rooms: RoomRegistry, limits: Address
       return;
     }
     if (!isSameOrigin(request)) {
+      connectionsRejected.increment("other-origin");
       socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
       return;
     }
     const address = clientAddress(request.headers, request.socket.remoteAddress);
     if (!limits.connect(address)) {
+      connectionsRejected.increment("address-limit");
       socket.end("HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n");
       return;
     }
@@ -61,16 +71,25 @@ export function attachSockets(http: Server, rooms: RoomRegistry, limits: Address
   });
   const heartbeat = setInterval(() => {
     for (const ws of wss.clients) {
-      if (!alive.delete(ws)) ws.terminate();
-      else ws.ping();
+      if (alive.delete(ws)) {
+        ws.ping();
+      } else {
+        noteCloseReason(ws, "no-heartbeat");
+        ws.terminate();
+      }
     }
   }, HEARTBEAT_MS);
 
   return {
+    get openCount() {
+      return wss.clients.size;
+    },
     async close() {
       clearInterval(heartbeat);
       const closed = new Promise<void>((resolve) => wss.close(() => resolve()));
-      for (const ws of wss.clients) ws.close(1012, "Server restarting");
+      for (const ws of wss.clients) {
+        closeSocket(ws, "server-restarting", 1012, "Server restarting");
+      }
       const force = setTimeout(() => {
         for (const ws of wss.clients) ws.terminate();
       }, SHUTDOWN_GRACE_MS);
@@ -90,11 +109,21 @@ function handleConnection(
   const peer: Peer = { send: (message) => send(ws, message) };
   let ready = false;
   let room: Room | null = null;
-  const helloTimer = setTimeout(() => ws.close(1008, "Expected hello"), HELLO_TIMEOUT_MS);
+  const helloTimer = setTimeout(
+    () => closeSocket(ws, "no-hello", 1008, "Expected hello"),
+    HELLO_TIMEOUT_MS,
+  );
 
   // ws closes the socket itself after an error, such as an oversized message.
-  ws.on("error", () => {});
-  ws.on("close", () => {
+  ws.on("error", (error: Error & { code?: string }) => {
+    const tooLarge = error.code === "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH";
+    noteCloseReason(ws, tooLarge ? "message-too-large" : "protocol-error");
+  });
+  ws.on("close", (code) => {
+    // 1006 means that the connection ended without a close message.
+    socketCloses.increment(
+      closeReasons.get(ws) ?? (code === 1006 ? "connection-lost" : "client-closed"),
+    );
     clearTimeout(helloTimer);
     if (room) rooms.exit(room, peer);
   });
@@ -104,13 +133,13 @@ function handleConnection(
     if (ws.readyState !== ws.OPEN) return;
 
     if (!messages.take("")) {
-      ws.close(1008, "Too many messages");
+      closeSocket(ws, "too-many-messages", 1008, "Too many messages");
       return;
     }
 
     const message = isBinary ? null : parseClientMessage(data.toString());
     if (!message) {
-      ws.close(1008, "Invalid message");
+      closeSocket(ws, "invalid-message", 1008, "Invalid message");
       return;
     }
 
@@ -118,7 +147,7 @@ function handleConnection(
       clearTimeout(helloTimer);
       if (message.protocolVersion !== PROTOCOL_VERSION) {
         send(ws, { type: "reload" });
-        ws.close(1000, "Outdated client");
+        closeSocket(ws, "outdated-client", 1000, "Outdated client");
         return;
       }
       ready = true;
@@ -127,7 +156,7 @@ function handleConnection(
     }
 
     if (!ready) {
-      ws.close(1008, "Expected hello");
+      closeSocket(ws, "no-hello", 1008, "Expected hello");
       return;
     }
 
@@ -141,7 +170,7 @@ function handleConnection(
       room = null;
       // Refusing even correct codes here stops guesses that would have succeeded.
       if (!limits.wrongCode.allows(address)) {
-        ws.close(1008, "Too many wrong codes");
+        closeSocket(ws, "too-many-wrong-codes", 1008, "Too many wrong codes");
         return;
       }
       const found = rooms.get(message.code);
@@ -157,13 +186,27 @@ function handleConnection(
     }
 
     // Without a room there is nothing to act on, for example just after it expired.
+    if (!room) return;
+    const startedAt = performance.now();
     try {
-      room?.handle(peer, message);
+      room.handle(peer, message);
     } catch (error) {
       // A bug in one game must not end every other room.
-      logError("message-failed", error, { type: message.type, ...room?.logContext });
+      logError("message-failed", error, { type: message.type, ...room.logContext });
+    } finally {
+      messageSeconds.observe((performance.now() - startedAt) / 1000);
     }
   });
+}
+
+/** Only the first reason counts: later ones follow from it. */
+function noteCloseReason(ws: WebSocket, reason: CloseReason): void {
+  if (!closeReasons.has(ws)) closeReasons.set(ws, reason);
+}
+
+function closeSocket(ws: WebSocket, reason: CloseReason, code: number, text: string): void {
+  noteCloseReason(ws, reason);
+  ws.close(code, text);
 }
 
 function send(ws: WebSocket, message: ServerMessage): void {

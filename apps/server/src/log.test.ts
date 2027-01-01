@@ -12,11 +12,11 @@ afterEach(() => log.mockClear());
 const logged = () => log.mock.calls.map(([line]) => JSON.parse(line));
 
 test("logs an error on one line, with its context but not its message", () => {
-  logError("move-failed", new TypeError(SECRET), { room: "BCDF" });
+  logError("message-failed", new TypeError(SECRET), { room: "BCDF" });
   expect(logged()).toEqual([
     {
       level: "error",
-      event: "move-failed",
+      event: "message-failed",
       room: "BCDF",
       error: "TypeError",
       stack: expect.arrayContaining([expect.stringContaining("log.test.ts")]),
@@ -29,9 +29,9 @@ test("logs an error on one line, with its context but not its message", () => {
 
 test("logs the code of an error or of its cause", () => {
   const cause = Object.assign(new Error(SECRET), { code: "ECONNREFUSED" });
-  logError("a", cause);
-  logError("b", new TypeError("fetch failed", { cause }));
-  logError("c", SECRET);
+  logError("push-failed", cause);
+  logError("push-failed", new TypeError("fetch failed", { cause }));
+  logError("request-failed", SECRET);
   expect(logged()).toMatchObject([
     { code: "ECONNREFUSED" },
     { error: "TypeError", code: "ECONNREFUSED" },

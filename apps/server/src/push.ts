@@ -8,6 +8,7 @@ import {
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { logError } from "./log.ts";
+import { pushNotifications } from "./metrics.ts";
 
 /** Resolves to false once the address no longer works. Never rejects. */
 export type NotifyTurn = (endpoint: string) => Promise<boolean>;
@@ -78,9 +79,18 @@ export function turnNotifier(key: PushKey, send: typeof fetch = fetch): NotifyTu
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       await response.body?.cancel();
-      if (response.status === 404 || response.status === 410) return false;
-      if (!response.ok) logError("push-refused", undefined, { service, status: response.status });
+      if (response.status === 404 || response.status === 410) {
+        pushNotifications.increment("gone");
+        return false;
+      }
+      if (response.ok) {
+        pushNotifications.increment("sent");
+      } else {
+        pushNotifications.increment("refused");
+        logError("push-refused", undefined, { service, status: response.status });
+      }
     } catch (error) {
+      pushNotifications.increment("failed");
       logError("push-failed", error, { service });
     }
     return true;
