@@ -15,6 +15,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { WebSocket } from "ws";
 import { z } from "zod";
+import { METRIC_CHECKS } from "../../../scripts/metricChecks.ts";
 import { loadPushKey, turnNotifier } from "./push.ts";
 import { type Peer, Room } from "./room.ts";
 import { RoomStore } from "./roomStore.ts";
@@ -494,4 +495,22 @@ test("serves every metric that the dashboard asks for", async () => {
   const served = new Set([...(await scrape()).keys()].map((series) => series.split("{")[0]));
   expect(asked.size).toBeGreaterThan(10);
   expect([...asked].filter((name) => !served.has(name))).toEqual([]);
+});
+
+// A query for a series that does not exist finds nothing, so a rename could blind an alert.
+test("serves every metric and error event that the daily alerts ask for", async () => {
+  const queries = METRIC_CHECKS.map((check) => check.query).join(" ");
+  const names = new Set(queries.match(/\b(gaggle|process|nodejs)_[a-z_]+/g));
+  const matchers = [...queries.matchAll(/event=~?"([^"]+)"/g)];
+  const events = matchers.flatMap((matcher) => matcher[1]?.split("|") ?? []);
+  const series = [...(await scrape()).keys()];
+  const served = new Set(series.map((each) => each.split("{")[0]));
+
+  expect(names.size).toBeGreaterThan(3);
+  expect([...names].filter((name) => !served.has(name))).toEqual([]);
+  expect(events.length).toBeGreaterThan(5);
+  const unknown = events.filter(
+    (event) => !series.includes(`gaggle_errors_total{event="${event}"}`),
+  );
+  expect(unknown).toEqual([]);
 });

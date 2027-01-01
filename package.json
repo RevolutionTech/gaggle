@@ -17,6 +17,7 @@
     "e2e": "pnpm build && playwright test",
     "previews": "node scripts/previews.ts",
     "stats": "node scripts/stats.ts",
+    "check-metrics": "node scripts/checkMetrics.ts",
     "error-position": "node scripts/errorPosition.ts"
   },
   "devDependencies": {

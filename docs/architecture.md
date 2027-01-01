@@ -202,7 +202,7 @@ To find the source lines, see [Deploying](deploying.md#browser-errors).
 The server counts load, failures, refused requests, and rooms and matches for each game.
 `metrics.ts` serves these in Prometheus's text format at `/metrics` on port 9091. That port is
 not in Fly's `http_service`, so it is private. Fly reads it every 15 seconds and keeps the
-values for about 15 days.
+values for about 15 days. A daily job checks them and sends [alerts](deploying.md#alerts).
 
 Metrics never contain names, text, drawings, seat tokens, push addresses, network addresses,
 room codes or match IDs. Every label comes from a fixed list, such as the game IDs. A new value

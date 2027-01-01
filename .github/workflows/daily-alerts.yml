@@ -1,0 +1,26 @@
+name: Daily alerts
+
+on:
+  schedule:
+    # In UTC: 9pm Pacific in winter and 10pm in summer. Not on the hour, because GitHub
+    # delays jobs then.
+    - cron: "7 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - run: node scripts/checkMetrics.ts
+        env:
+          FLY_METRICS_TOKEN: ${{ secrets.FLY_METRICS_TOKEN }}

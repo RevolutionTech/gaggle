@@ -46,7 +46,45 @@ Fly collects the server's metrics and shows them in Grafana at https://fly-metri
   is collecting.
 
 Fly currently charges nothing extra for this. It says that this can change, with notice. Checked
-January 2027 at https://docs.fly.io/monitoring/metrics. Fly's hosted Grafana has no alerting.
+January 2027 at https://docs.fly.io/monitoring/metrics. Fly's hosted Grafana has no alerting, so
+a GitHub job sends [alerts](#alerts).
+
+## Alerts
+
+The "Daily alerts" GitHub Actions job runs at 05:07 UTC, which is 9pm Pacific in winter and
+10pm in summer. It asks Fly's Prometheus about the last 26 hours, and fails if it finds a
+problem.
+
+| Check                                           | Problem when      |
+| ----------------------------------------------- | ----------------- |
+| Saves of rooms or daily totals that failed      | more than 0       |
+| Failed messages, requests and games             | more than 5       |
+| Browser errors                                  | more than 10      |
+| Memory that stayed high for 10 minutes          | more than 200 MiB |
+| Most open connections (Fly's soft limit is 800) | more than 700     |
+| Restarts, including deploys                     | more than 15      |
+| Reports from the server in the last 15 minutes  | none              |
+
+A day with no players is not a problem, because the server still reports zeros. A check with no
+data is a problem, because the server or Fly has stopped reporting.
+
+The job's log is public, so it shows a value only for a check with a problem.
+
+To set it up, give GitHub a token:
+
+    fly tokens create readonly --org personal --name "GitHub daily alerts" --expiry 8760h | gh secret set FLY_METRICS_TOKEN
+
+Then run the job once:
+
+    gh workflow run daily-alerts.yml
+
+- **Token:** it can read the whole Fly organisation, and lasts a year. When it expires, the job
+  fails and sends an email. That is the reminder to make a new one.
+- **Email:** GitHub emails the person who last changed the schedule, if their notification
+  settings email them about failed Actions runs (Settings → Notifications → Actions).
+- **Pauses:** GitHub turns scheduled jobs off in a public repository after 60 days with no
+  activity. Turn the job on again on its page in the Actions tab.
+- **Outages:** a daily check is not an outage alert. UptimeRobot watches `/healthz`.
 
 ## Daily totals
 
