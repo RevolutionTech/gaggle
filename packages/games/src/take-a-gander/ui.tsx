@@ -20,6 +20,7 @@ import {
   type Material,
   type Seat,
   sameWord,
+  type Tally,
   type View,
   wrongWords,
 } from "./shared.ts";
@@ -688,15 +689,8 @@ function Notes({ view, you, box }: Props & { box: BoxInfo }) {
   if (you === null || solved) return null;
   const notes = view.clues.slice(labelledAt).flatMap(({ word, tallies }, i) => {
     const tally = tallies?.find((entry) => entry.material === material);
-    if (!tally?.pickers.includes(you)) return [];
-    const { right, pickers } = tally;
-    const verdict =
-      right === pickers.length
-        ? { mark: "✓", means: "yes" }
-        : right === 0
-          ? { mark: "✗", means: "no" }
-          : { mark: "?", means: `${right} of ${pickers.length} right` };
-    return [{ word, key: i, ...verdict }];
+    const verdict = tally && verdictFor(tally, you);
+    return verdict ? [{ word, key: i, ...verdict }] : [];
   });
   const wrong = wrongWords(view.guesses, you, material);
   if (notes.length === 0 && wrong.length === 0) return null;
@@ -714,6 +708,18 @@ function Notes({ view, you, box }: Props & { box: BoxInfo }) {
       ))}
     </span>
   );
+}
+
+/** What a clue's tally says about your box of that material, if anything. */
+function verdictFor({ pickers, right, passers, missed }: Tally, you: PlayerId) {
+  if (pickers.includes(you)) {
+    if (right === pickers.length) return { mark: "✓", means: "yes" };
+    if (right === 0) return { mark: "✗", means: "no" };
+    return { mark: "?", means: `${right} of ${pickers.length} right` };
+  }
+  if (!passers.includes(you) || missed === 0) return null;
+  if (missed === passers.length) return { mark: "✓", means: "not picked, but yes" };
+  return { mark: "?", means: `not picked, ${missed} of ${passers.length} missed` };
 }
 
 function LastClue(props: Props) {
@@ -763,27 +769,28 @@ function ClueResult({ clue, ...props }: Props & { clue: Clue }) {
         <strong className="text-lg">{clue.word}</strong> ({countsText(clue.counts)}) from{" "}
         {clue.giver === you ? "you" : nameOf(clue.giver)}
       </p>
-      {clue.tallies &&
-        clue.counts.map(({ material }) => {
-          const tally = clue.tallies?.find((entry) => entry.material === material);
-          return (
-            <p key={material} className="flex items-center gap-2">
-              <Swatch material={material} className="size-6 shrink-0" />
-              <span className="min-w-0">
-                {tally ? (
-                  <>
-                    <strong>
-                      {MATERIAL_NAMES[material]}: {tally.right} of {tally.pickers.length} right
-                    </strong>{" "}
-                    ({tally.pickers.map(name).join(", ")})
-                  </>
-                ) : (
-                  `${MATERIAL_NAMES[material]}: nobody picked it`
-                )}
-              </span>
-            </p>
-          );
-        })}
+      {clue.tallies?.map(({ material, pickers, right, passers, missed }) => (
+        <p key={material} className="flex items-center gap-2">
+          <Swatch material={material} className="size-6 shrink-0" />
+          <span className="min-w-0">
+            {pickers.length > 0 ? (
+              <>
+                <strong>
+                  {MATERIAL_NAMES[material]}: {right} of {pickers.length} right
+                </strong>{" "}
+                ({pickers.map(name).join(", ")})
+              </>
+            ) : (
+              `${MATERIAL_NAMES[material]}: nobody picked it`
+            )}
+            {missed > 0 &&
+              `. ${missed} missed (${joinNames(
+                passers.map(name),
+                missed === passers.length ? "and" : "or",
+              )})`}
+          </span>
+        </p>
+      ))}
       {clue.boxes && (
         <p className="text-sm">It was about {joinNames(clue.boxes.map(({ word }) => word))}.</p>
       )}

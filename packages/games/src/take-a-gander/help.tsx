@@ -37,7 +37,11 @@ export function TakeAGanderHelp() {
         <li>
           Then all picks are revealed, with how many were right for each material, but not whose.
         </li>
-        <li>Your boxes keep a note of every clue you picked them for.</li>
+        <li>You also see how many boxes were missed: the clue was about them, but not picked.</li>
+        <li>
+          Your boxes keep a note of every clue you picked them for, and of every clue that may have
+          been about them though you did not.
+        </li>
       </HelpSection>
       <HelpSection title="Guessing your words">
         <li>
