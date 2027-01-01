@@ -1,6 +1,6 @@
 import { cleanText, type PlayerId } from "@gaggle/game-kit";
 import type { GameUiProps } from "@gaggle/game-kit/client";
-import { Button, TextField } from "@gaggle/game-kit/ui";
+import { Button, HighlightFrame, TextField } from "@gaggle/game-kit/ui";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { designOf } from "./designs.ts";
 import { boardWordIn } from "./matching.ts";
@@ -94,7 +94,8 @@ function Play(props: Props) {
               // biome-ignore lint/suspicious/noArrayIndexKey: a board is its position
               key={board}
               board={board}
-              className={canPlace ? "ring-4 ring-yellow" : open ? "" : "opacity-50"}
+              highlighted={canPlace}
+              className={open ? "" : "opacity-50"}
             >
               {placing && (
                 // Covers the whole board. The name comes later so that it stays on top.
@@ -317,10 +318,12 @@ function Groups({
 /** A surfboard on its side, with its number at the tail and its nose on the right. */
 function Board({
   board,
+  highlighted = false,
   className = "",
   children,
 }: {
   board: number;
+  highlighted?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -339,6 +342,12 @@ function Board({
       <div className="flex min-w-0 grow flex-col gap-1 rounded-xl border-2 border-navy bg-white px-3 py-2">
         {children}
       </div>
+      {highlighted && (
+        <HighlightFrame
+          color="yellow"
+          className="inset-0 rounded-l-[0.875rem] rounded-r-[calc(3rem-2px)_min(50%,calc(6rem-2px))] border-4"
+        />
+      )}
     </section>
   );
 }

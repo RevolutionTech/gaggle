@@ -1,3 +1,4 @@
+import { HighlightFrame } from "@gaggle/game-kit/ui";
 import type { CSSProperties, ReactNode } from "react";
 import type { Material } from "./shared.ts";
 
@@ -12,6 +13,14 @@ const CORNERS: Record<Material, string> = {
   wood: "rounded-sm",
   metal: "rounded-lg",
   plastic: "rounded-t-sm rounded-b-2xl",
+  cardboard: "rounded-none",
+};
+
+/** The corners inside a box's border, for a frame drawn there. */
+const INNER_CORNERS: Record<Material, string> = {
+  wood: "rounded-xs",
+  metal: "rounded-md",
+  plastic: "rounded-t-xs rounded-b-[0.875rem]",
   cardboard: "rounded-none",
 };
 
@@ -79,12 +88,13 @@ export function Box({
 }) {
   return (
     <span
-      className={`flex h-full w-full flex-col justify-center gap-1 border-2 border-navy px-2.5 py-3 ${CORNERS[material]} ${
-        selected ? "ring-4 ring-navy" : ""
-      }`}
+      className={`relative flex h-full w-full flex-col justify-center gap-1 border-2 border-navy px-2.5 py-3 ${CORNERS[material]}`}
       style={SURFACES[material]}
     >
       {children}
+      {selected && (
+        <HighlightFrame color="navy" className={`inset-0 border-4 ${INNER_CORNERS[material]}`} />
+      )}
     </span>
   );
 }

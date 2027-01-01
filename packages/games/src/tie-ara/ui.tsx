@@ -1,6 +1,6 @@
 import type { PlayerId } from "@gaggle/game-kit";
 import type { GameUiProps } from "@gaggle/game-kit/client";
-import { Button } from "@gaggle/game-kit/ui";
+import { Button, HighlightFrame } from "@gaggle/game-kit/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { LotIcon, lotName, tintOf } from "./art.tsx";
 import {
@@ -187,11 +187,12 @@ function Losing(props: Props) {
                     aria-label={lotName(won)}
                     aria-pressed={picked === i}
                     onClick={() => setPicked(picked === i ? null : i)}
-                    className={`flex w-full justify-center rounded-lg border-2 border-navy p-1.5 ${tintOf(won)} ${
-                      picked === i ? "ring-4 ring-navy" : ""
-                    }`}
+                    className={`relative flex w-full justify-center rounded-lg border-2 border-navy p-1.5 ${tintOf(won)}`}
                   >
                     <LotIcon lot={won} className="size-10" />
+                    {picked === i && (
+                      <HighlightFrame color="navy" className="inset-0 rounded-md border-4" />
+                    )}
                   </button>
                 </li>
               ),
@@ -340,9 +341,9 @@ function BidCards({
             aria-pressed={picked === index}
             disabled={!enabled || spent || blocked}
             onClick={() => onPick(index)}
-            className={`flex h-14 w-full rounded-md border-2 border-navy p-0.5 font-extrabold text-xl leading-tight transition motion-reduce:transition-none ${
+            className={`relative flex h-14 w-full rounded-md border-2 border-navy p-0.5 font-extrabold text-xl leading-tight ${
               spent || blocked ? "border-dashed bg-white opacity-50" : "bg-green"
-            } ${picked === index ? "-translate-y-1 ring-4 ring-navy" : ""}`}
+            }`}
           >
             {/* The inner frame makes it look like a banknote. */}
             <span
@@ -355,6 +356,9 @@ function BidCards({
                 <span className="font-medium text-xs">{spent ? "Used" : "Tied"}</span>
               )}
             </span>
+            {picked === index && (
+              <HighlightFrame color="navy" className="inset-0 rounded-sm border-4" />
+            )}
           </button>
         </li>
       ))}
