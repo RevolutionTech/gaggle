@@ -190,6 +190,26 @@ therefore creates no new series.
 Counters start again at zero when the server does. To add one, declare it with its fixed values
 in `metrics.ts`, render it there, and call `increment` where the event happens.
 
+## Daily totals
+
+Fly drops metrics after about 15 days, so `dailyTotals.ts` also keeps totals for ever in
+`DATA_DIR/daily-totals.json`. For each day and game it counts rooms created, matches started,
+finished and abandoned, the players who started them, and the length of finished matches. It
+counts matches, not people, and holds nothing about one player, room or match. Without
+`DATA_DIR`, nothing is written.
+
+- **Days are UTC.** Each event counts on the day it happens, so one match can start on one day
+  and finish on the next.
+- **Abandoned** means that a match started but the game's rules never ended it. The host ended
+  it early, the rules threw, its room expired, or a restart could not continue it.
+- **Saving** happens every minute and on shutdown. A crash loses at most a minute of counts. A
+  normal restart loses none.
+- **A damaged file** does not stop the server. It is renamed to `daily-totals.damaged-<ms>.json`
+  and counting starts again from nothing. If it cannot be renamed, it is left alone and the
+  new counts are not saved.
+
+To read the totals, see [Deploying](deploying.md#daily-totals).
+
 ## Capacity
 
 Measured in December 2026 with `apps/server/src/loadTest.ts`, in the production container

@@ -11,6 +11,7 @@ Read `docs/roadmap.md` to see what exists and what comes next.
 - `pnpm dev`: server on 8080 and web on 5173. Open http://localhost:5173.
 - `pnpm check`: lint, types and unit tests. Run before finishing any change.
 - `pnpm fix`: apply lint and format fixes.
+- `pnpm stats`: print the production server's daily totals.
 - `pnpm previews`: redraw each game's link preview image from its splash image and name.
 - `pnpm e2e`: build, then run browser tests. Run after changing sockets, rooms or UI flow.
   Where Playwright cannot download browsers, run
@@ -40,7 +41,8 @@ Create a new package only when there is code to put in it.
    `apps/server/src/log.ts`, which leaves out error messages because they can quote players.
    Metric labels come only from fixed lists.
 6. A change to `apps/server/src/savedRoom.ts` must still read files from the last deploy,
-   or bump its `version` and accept that open rooms end.
+   or bump its `version` and accept that open rooms end. `daily-totals.json` must stay readable
+   for ever, because its history cannot be rebuilt: a changed shape needs a migration.
 7. Production runs exactly one machine. Never add autoscaling or a second machine.
 
 ## Games

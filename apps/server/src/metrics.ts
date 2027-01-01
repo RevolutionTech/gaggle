@@ -91,6 +91,8 @@ const ERROR_EVENTS = [
   "room-discarded",
   "push-refused",
   "push-failed",
+  "totals-unreadable",
+  "totals-save-failed",
 ] as const;
 export type LoggedErrorEvent = (typeof ERROR_EVENTS)[number];
 

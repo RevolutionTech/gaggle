@@ -17,5 +17,6 @@ people, and stay on free tiers. This narrows decision 2, which ruled out all sta
 another company. The `prom-client` library is a dependency for a small text format. A database
 is more than counts need.
 
-**Consequences:** history lasts about two weeks. A restart loses up to 15 seconds of counts. We
+**Consequences:** the metrics' history lasts about two weeks, though the daily totals file of
+decision 2 lasts longer. A restart loses up to 15 seconds of counts. We
 can count matches, but not people.

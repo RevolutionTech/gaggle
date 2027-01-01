@@ -27,6 +27,9 @@ export const savedRoomSchema = z.object({
       /** Those who have not left it. */
       playing: z.array(playerIdSchema),
       state: z.unknown(),
+      /** Missing from files saved before there were daily totals, like `isFinished`. */
+      startedAt: z.number().optional(),
+      isFinished: z.boolean().optional(),
     })
     .nullable(),
 });

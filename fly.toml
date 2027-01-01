@@ -6,7 +6,8 @@ kill_signal = "SIGTERM"
 kill_timeout = "10s"
 
 # CI creates this volume. It holds the rooms that are open now, so that they survive a
-# restart. Snapshots stay off because Gaggle promises not to keep anything longer.
+# restart, and the daily totals. Snapshots stay off because they would keep copies of rooms,
+# with their seat tokens and game secrets, after the rooms are deleted.
 [mounts]
   source = "gaggle_data"
   destination = "/data"

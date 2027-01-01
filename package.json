@@ -15,7 +15,8 @@
     "typecheck": "pnpm -r typecheck && tsc --noEmit",
     "test": "vitest run",
     "e2e": "pnpm build && playwright test",
-    "previews": "node scripts/previews.ts"
+    "previews": "node scripts/previews.ts",
+    "stats": "node scripts/stats.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
