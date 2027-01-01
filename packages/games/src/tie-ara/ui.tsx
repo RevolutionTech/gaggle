@@ -76,6 +76,8 @@ function Bidding(props: Props) {
   // The last result says so too, until it is replaced.
   const sitsOutLater =
     view.sittingOut !== null && lot.kind === "fake" && !view.recent.some(tookCounterfeit);
+  const owesLater =
+    view.owesPiece !== null && !view.recent.some((result) => leftOwing(result, view.owesPiece));
 
   function title(): string {
     if (deciding) return isTie ? "You tied! Bid again" : "Place your bid";
@@ -136,6 +138,13 @@ function Bidding(props: Props) {
             ? "You still sit"
             : `${nameOf(view.sittingOut ?? "")} still sits`}{" "}
           out the next lot that isn't a fake.
+        </p>
+      )}
+      {owesLater && (
+        <p className="text-center">
+          {view.owesPiece === you
+            ? "You still give up the next jewelry you win."
+            : `${nameOf(view.owesPiece ?? "")} still gives up the next jewelry they win.`}
         </p>
       )}
       <Recent {...props} />
@@ -308,6 +317,9 @@ function worth(lot: Lot, owned: readonly Lot[] | null): string {
       return owned === null ? prize : `You have ${countOf(owned, "tiara")}. ${prize}`;
     }
     case "fake":
+      if (lot.fake === "stolen" && owned?.every(({ kind }) => kind === "fake")) {
+        return "Give up the next piece of jewelry you win.";
+      }
       return {
         glass: `Worth ${GLASS_POINTS} points.`,
         stolen: "Give up a piece of jewelry you have won.",
@@ -401,6 +413,9 @@ function Recent(props: Props) {
 const tookCounterfeit = ({ lot, taker }: Result) =>
   taker !== null && lot.kind === "fake" && lot.fake === "counterfeit";
 
+const leftOwing = ({ lot, taker }: Result, owesPiece: PlayerId | null) =>
+  taker !== null && taker === owesPiece && lot.kind === "fake" && lot.fake === "stolen";
+
 function outcome(props: Props, result: Result): string {
   const { lot, taker, lost } = result;
   const nameOf = nameFinder(props);
@@ -408,6 +423,12 @@ function outcome(props: Props, result: Result): string {
   const who = taker === props.you ? "You" : nameOf(taker);
   const took = `${who} ${lot.kind === "fake" ? "got stuck with" : "won"} ${inSentence(lot)}`;
   if (lost !== null) return `${took} and gave up ${inSentence(lost)}.`;
+  // After the last lot, there is nothing left to win.
+  if (leftOwing(result, props.view.owesPiece) && props.view.phase !== "over") {
+    return `${took}, so ${
+      taker === props.you ? "you give" : "they give"
+    } up the next jewelry ${taker === props.you ? "you" : "they"} win.`;
+  }
   // After the last lot, there is nothing left to sit out.
   return tookCounterfeit(result) && props.view.phase !== "over"
     ? `${took}, so ${taker === props.you ? "you sit" : "they sit"} out one real lot.`

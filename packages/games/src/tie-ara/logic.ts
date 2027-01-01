@@ -46,12 +46,14 @@ interface State {
   chooser: PlayerId | null;
   /** Stays set until they have missed a lot that is not a fake. */
   sittingOut: PlayerId | null;
+  /** Took stolen goods with no jewelry, and has yet to win a piece to give up. */
+  owesPiece: PlayerId | null;
   cutShort: boolean;
 }
 
 export const tieAra = defineGame<State, Action, View>({
   meta,
-  stateVersion: 3,
+  stateVersion: 4,
   actionSchema,
 
   setup: (players, ctx) => ({
@@ -73,6 +75,7 @@ export const tieAra = defineGame<State, Action, View>({
     recent: [],
     chooser: null,
     sittingOut: null,
+    owesPiece: null,
     cutShort: false,
   }),
 
@@ -116,6 +119,7 @@ export const tieAra = defineGame<State, Action, View>({
       })),
       bidders: phase === "bid" ? state.bidders : [],
       sittingOut: phase === "bid" ? state.sittingOut : null,
+      owesPiece: state.owesPiece,
       waiting: waiting(state),
       chooser: state.chooser,
       yourBid: viewer === null ? null : (bids[viewer] ?? null),
@@ -137,6 +141,7 @@ export const tieAra = defineGame<State, Action, View>({
       cards: without(state.cards, player),
       won: without(state.won, player),
       sittingOut: state.sittingOut === player ? null : state.sittingOut,
+      owesPiece: state.owesPiece === player ? null : state.owesPiece,
     };
     if (left.players.length < 2) return { ...left, phase: "over", chooser: null, cutShort: true };
     if (state.chooser === player) return nextLot({ ...left, step: state.step + 1 });
@@ -256,13 +261,15 @@ function settle(state: State, taker: PlayerId | null): State {
   };
   if (taker === null) return nextLot(settled);
   if (lot.kind !== "fake" || lot.fake === "glass") {
-    const won = { ...state.won, [taker]: [...(state.won[taker] ?? []), lot] };
-    return nextLot({ ...settled, won });
+    const pieces = [...(state.won[taker] ?? []), lot];
+    const kept = { ...settled, won: { ...state.won, [taker]: pieces } };
+    if (lot.kind === "fake" || state.owesPiece !== taker) return nextLot(kept);
+    return lose({ ...kept, owesPiece: null }, taker, pieces.length - 1);
   }
   if (lot.fake === "counterfeit") return nextLot({ ...settled, sittingOut: taker });
   const choosing: State = { ...settled, phase: "piece", chooser: taker };
   const [first, ...others] = losable(choosing, taker);
-  if (first === undefined) return nextLot(choosing);
+  if (first === undefined) return nextLot({ ...settled, owesPiece: taker });
   return others.length === 0 ? lose(choosing, taker, first) : choosing;
 }
 

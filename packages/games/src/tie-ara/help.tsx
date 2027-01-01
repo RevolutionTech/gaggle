@@ -74,7 +74,10 @@ export function TieAraHelp() {
       </HelpSection>
       <HelpSection title="Fakes">
         <li>A glass gem is worth {GLASS_POINTS} points.</li>
-        <li>Stolen goods make you give up a piece of jewelry you have won. You choose which.</li>
+        <li>
+          Stolen goods make you give up a piece of jewelry you have won. You choose which. If you
+          have none, you give up the next piece you win.
+        </li>
         <li>
           Counterfeit cash makes you sit out the next lot that isn't a fake, even if that is in a
           new round. Until then you still bid on fakes. You keep all your cards.

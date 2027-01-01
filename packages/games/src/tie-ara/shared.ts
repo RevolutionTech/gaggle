@@ -30,8 +30,9 @@ export const SECOND_MOST_TIARAS = 5;
 export const GLASS_POINTS = -5;
 
 /**
- * Glass costs points. Whoever takes stolen goods gives up a piece they have won, and whoever
- * takes counterfeit cash sits out the next lot that is not a fake.
+ * Glass costs points. Whoever takes stolen goods gives up a piece they have won, or the next one
+ * they win if they have none. Whoever takes counterfeit cash sits out the next lot that is not a
+ * fake.
  */
 export const FAKES = ["glass", "stolen", "counterfeit"] as const;
 
@@ -75,7 +76,7 @@ export interface Result {
   attempts: readonly Attempt[];
   /** Null if every tied player ran out of cards to break the tie with. */
   taker: PlayerId | null;
-  /** The piece that stolen goods cost their taker, once that is known. */
+  /** The piece that this lot's taker gave up for stolen goods, once that is known. */
   lost: Lot | null;
 }
 
@@ -107,6 +108,8 @@ export interface View {
   bidders: readonly PlayerId[];
   /** Who took counterfeit cash and has yet to miss a lot for it. They still bid on fakes. */
   sittingOut: PlayerId | null;
+  /** Who took stolen goods with no jewelry, and gives up the next piece they win. */
+  owesPiece: PlayerId | null;
   /** Who has not bid yet. */
   waiting: readonly PlayerId[];
   /** Who is choosing what to lose. */
