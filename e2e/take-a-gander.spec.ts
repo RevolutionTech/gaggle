@@ -64,8 +64,16 @@ test("three play a full game while a fourth watches", async ({ browser }) => {
   await ann.getByLabel("Your one-word clue").fill(words[1]?.[0] ?? "");
   await expect(ann.getByRole("alert")).toHaveText("That word is on a label you can see.");
   await ann.getByLabel("Your one-word clue").fill("zigzag");
+  await expect(ann.getByText(/^Everyone will be told: 1 [a-z]+$/)).toBeVisible();
   await ann.getByRole("button", { name: "Give clue for 1 box" }).click();
   await expect(heading(bob)).toHaveText("zigzag");
+  for (const page of [...players, watcher]) {
+    const counts = page.getByRole("list", { name: "Boxes in this clue" });
+    await expect(counts.getByRole("listitem")).toHaveText([/^1 (wood|metal|plastic|cardboard)$/]);
+  }
+  // Only the box made of that material can be picked.
+  await expect(yours(bob).getByRole("button")).toHaveCount(1);
+  await expect(yours(bob).getByText("Not in this clue")).toHaveCount(3);
   await yours(bob).getByRole("button").first().click();
   await bob.getByRole("button", { name: /^Pick / }).click();
   await expect(bob.getByText("Waiting for Cat…")).toBeVisible();

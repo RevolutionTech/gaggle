@@ -10,6 +10,7 @@ import {
   actionSchema,
   type BoxRef,
   type Clue,
+  countMaterials,
   EXTRA_WORDS,
   MATERIALS,
   type Material,
@@ -87,9 +88,9 @@ export const takeAGander = defineGame<State, Action, View>({
         return giveClue(state, action, player);
       case "pick": {
         if (state.phase !== "pick" || !waitingOn(state).includes(player)) return null;
-        const own = boxesOf(state, player).map(({ material }) => material);
+        const possible = pickable(state, player, state.clues.at(-1)?.boxes ?? []);
         const { materials } = action;
-        if (!allDifferent(materials) || materials.some((material) => !own.includes(material)))
+        if (!allDifferent(materials) || materials.some((material) => !possible.includes(material)))
           return null;
         return advance(
           withCurrent(state, (clue) => ({
@@ -108,6 +109,7 @@ export const takeAGander = defineGame<State, Action, View>({
       }
       case "edit":
         if (state.phase === "pick" && Object.hasOwn(currentPicks(state), player)) {
+          if (pickable(state, player, state.clues.at(-1)?.boxes ?? []).length === 0) return null;
           return withCurrent(state, (clue) => ({ ...clue, picks: without(clue.picks, player) }));
         }
         if (state.phase === "guess" && Object.hasOwn(state.guesses, player)) {
@@ -138,6 +140,7 @@ export const takeAGander = defineGame<State, Action, View>({
         return {
           giver: clue.giver,
           word: clue.word,
+          counts: countMaterials(clue.boxes),
           boxes: over || clue.giver === viewer ? clue.boxes : null,
           tallies: picking ? null : talliesOf(clue),
         };
@@ -216,6 +219,8 @@ function giveClue(
   // Refusing a player's own word as well would tell them that it is theirs.
   const visible = others.flatMap((id) => boxesOf(state, id));
   if (visible.some((box) => sameWord(box.word, word))) return null;
+  // Everyone hears the materials, so those with none of them have nothing to decide.
+  const skipped = others.filter((id) => pickable(state, id, boxes).length === 0);
   return {
     ...state,
     phase: "pick",
@@ -223,9 +228,18 @@ function giveClue(
     ...(own > 0
       ? { ownClues: { ...state.ownClues, [player]: own - 1 } }
       : { sharedClues: state.sharedClues - 1 }),
-    clues: [...state.clues, { giver: player, word, boxes, picks: {} }],
+    clues: [
+      ...state.clues,
+      { giver: player, word, boxes, picks: Object.fromEntries(skipped.map((id) => [id, []])) },
+    ],
   };
 }
+
+/** The materials a player has that a clue about these boxes includes. */
+const pickable = (state: State, player: PlayerId, boxes: readonly BoxRef[]) =>
+  boxesOf(state, player)
+    .map(({ material }) => material)
+    .filter((material) => boxes.some((box) => box.material === material));
 
 /** Moves on once nobody is left to wait for. */
 function advance(state: State): State {

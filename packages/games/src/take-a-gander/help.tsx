@@ -21,7 +21,10 @@ export function TakeAGanderHelp() {
           Think of one word that links some of the labels you can see. Tap those boxes, then type
           your clue. It cannot be a word on a label you can see.
         </li>
-        <li>Nobody else is told which boxes you tapped, or how many.</li>
+        <li>
+          Everyone is told your word and how many boxes of each material it is about, such as “snow:
+          1 metal, 2 wood”. Nobody is told whose boxes they are.
+        </li>
         <li>
           Some clues are only for you, and the rest are shared by everyone. Your own are used first.
         </li>
@@ -29,6 +32,7 @@ export function TakeAGanderHelp() {
       </HelpSection>
       <HelpSection title="Picking">
         <li>Everyone else secretly picks which of their own boxes the clue is about, if any.</li>
+        <li>Only boxes made of a material in the clue can be picked.</li>
         <li>
           Then all picks are revealed, with how many were right for each material, but not whose.
         </li>
@@ -45,7 +49,7 @@ export function TakeAGanderHelp() {
       <HelpExample>
         <p>
           Ann can see “Whale” on Bob's wood box and “Pirate” on Cat's wood box. She taps both and
-          gives the clue “ocean”.
+          gives the clue “ocean”. Everyone sees “ocean: 2 wood”.
         </p>
         <p>
           Bob, Cat and Dan all pick their wood boxes. Everyone sees “Wood: 2 of 3 right”, so one of

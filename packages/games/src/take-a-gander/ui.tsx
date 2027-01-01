@@ -8,6 +8,8 @@ import {
   type Box as BoxInfo,
   type BoxRef,
   type Clue,
+  type Count,
+  countMaterials,
   MAX_CLUE_LENGTH,
   type Material,
   type Seat,
@@ -133,6 +135,11 @@ function Giving(props: Props & { draft: Draft; setDraft(draft: Draft): void }) {
               {problem}
             </p>
           )}
+          {boxes.length > 0 && (
+            <p className="text-center">
+              Everyone will be told: <strong>{countsText(countMaterials(boxes))}</strong>
+            </p>
+          )}
           <Button type="submit" disabled={!online || !ready}>
             {boxes.length === 0
               ? "Tap the boxes it fits"
@@ -154,6 +161,8 @@ function Picking(props: Props & { clue: Clue }) {
   const yours = view.seats.find(({ player }) => player === you);
   const isGiver = clue.giver === you;
   const deciding = you !== null && view.waiting.includes(you);
+  const inClue = clue.counts.map(({ material }) => material);
+  const possible = yours?.boxes.some(({ material }) => inClue.includes(material)) ?? false;
   const chosen = deciding ? picked : (view.yourPicks ?? []);
 
   return (
@@ -164,19 +173,34 @@ function Picking(props: Props & { clue: Clue }) {
       >
         <p>{isGiver ? "Your clue" : `${nameOf(clue.giver)}'s clue`}</p>
         <h2 className="font-extrabold text-3xl">{clue.word}</h2>
+        <ul aria-label="Boxes in this clue" className="mt-2 flex flex-wrap justify-center gap-2">
+          {clue.counts.map((entry) => (
+            <li
+              key={entry.material}
+              className="flex items-center gap-2 rounded-full border-2 border-navy bg-white px-3 py-1 font-bold"
+            >
+              <Swatch material={entry.material} className="size-5 shrink-0" />
+              {countsText([entry])}
+            </li>
+          ))}
+        </ul>
       </div>
       {deciding ? (
         <p className="-my-2 text-center font-medium">
           Is it about any of your boxes? Tap each one it fits.
         </p>
       ) : (
-        <p className="-my-2 text-center">Waiting for {joinNames(view.waiting.map(nameOf))}…</p>
+        <p className="-my-2 text-center">
+          {!isGiver && yours && !possible && "None of your boxes are made of these. "}
+          Waiting for {joinNames(view.waiting.map(nameOf))}…
+        </p>
       )}
       {!isGiver && yours && (
         <>
           <YourBoxes
             {...props}
             picked={chosen}
+            inClue={inClue}
             onTap={
               deciding
                 ? (material) =>
@@ -198,9 +222,11 @@ function Picking(props: Props & { clue: Clue }) {
                 : `Pick ${joinNames(picked.map((material) => MATERIAL_NAMES[material].toLowerCase()))}`}
             </Button>
           ) : (
-            <Button variant="secondary" disabled={!online} onClick={() => act({ type: "edit" })}>
-              Change my answer
-            </Button>
+            possible && (
+              <Button variant="secondary" disabled={!online} onClick={() => act({ type: "edit" })}>
+                Change my answer
+              </Button>
+            )
           )}
         </>
       )}
@@ -411,9 +437,15 @@ function Market({
 
 function YourBoxes({
   picked = [],
+  inClue,
   onTap,
   ...props
-}: Props & { picked?: readonly Material[]; onTap?: ((material: Material) => void) | undefined }) {
+}: Props & {
+  picked?: readonly Material[];
+  /** While picking, the materials in the clue. The others cannot be picked. */
+  inClue?: readonly Material[];
+  onTap?: ((material: Material) => void) | undefined;
+}) {
   const { view, you } = props;
   const seat = view.seats.find(({ player }) => player === you);
   if (!seat) return null;
@@ -423,9 +455,13 @@ function YourBoxes({
       <ul aria-label="Your boxes" className="grid grid-cols-2 gap-3">
         {seat.boxes.map(({ material }) => {
           const isPicked = picked.includes(material);
+          const isOut = inClue !== undefined && !inClue.includes(material);
           const crate = (
             <Box material={material} selected={isPicked}>
               <Back material={material}>
+                {isOut && (
+                  <span className="rounded-full bg-white px-3 text-sm">Not in this clue</span>
+                )}
                 {isPicked && <strong className="rounded-full bg-white px-3">✓ Picked</strong>}
               </Back>
               <Notes {...props} material={material} />
@@ -433,7 +469,7 @@ function YourBoxes({
           );
           return (
             <li key={material}>
-              {onTap ? (
+              {onTap && !isOut ? (
                 <button
                   type="button"
                   aria-pressed={isPicked}
@@ -523,21 +559,30 @@ function ClueResult({ clue, ...props }: Props & { clue: Clue }) {
   return (
     <>
       <p>
-        <strong className="text-lg">{clue.word}</strong> from{" "}
+        <strong className="text-lg">{clue.word}</strong> ({countsText(clue.counts)}) from{" "}
         {clue.giver === you ? "you" : nameOf(clue.giver)}
       </p>
-      {clue.tallies?.length === 0 && <p>Nobody picked a box.</p>}
-      {clue.tallies?.map(({ material, pickers, right }) => (
-        <p key={material} className="flex items-center gap-2">
-          <Swatch material={material} className="size-6 shrink-0" />
-          <span className="min-w-0">
-            <strong>
-              {MATERIAL_NAMES[material]}: {right} of {pickers.length} right
-            </strong>{" "}
-            ({pickers.map(name).join(", ")})
-          </span>
-        </p>
-      ))}
+      {clue.tallies &&
+        clue.counts.map(({ material }) => {
+          const tally = clue.tallies?.find((entry) => entry.material === material);
+          return (
+            <p key={material} className="flex items-center gap-2">
+              <Swatch material={material} className="size-6 shrink-0" />
+              <span className="min-w-0">
+                {tally ? (
+                  <>
+                    <strong>
+                      {MATERIAL_NAMES[material]}: {tally.right} of {tally.pickers.length} right
+                    </strong>{" "}
+                    ({tally.pickers.map(name).join(", ")})
+                  </>
+                ) : (
+                  `${MATERIAL_NAMES[material]}: nobody picked it`
+                )}
+              </span>
+            </p>
+          );
+        })}
       {clue.boxes && (
         <p className="text-sm">
           It was about{" "}
@@ -569,6 +614,12 @@ function Intro({ title, children }: { title: string; children: ReactNode }) {
 
 const cluesText = (own: number, shared: number) =>
   [own > 0 && `${own} of your own`, shared > 0 && `${shared} shared`].filter(Boolean).join(" and ");
+
+/** Says a clue's materials, such as "1 metal, 2 wood". */
+const countsText = (counts: readonly Count[]) =>
+  counts
+    .map(({ material, count }) => `${count} ${MATERIAL_NAMES[material].toLowerCase()}`)
+    .join(", ");
 
 const isSame = (a: BoxRef, b: BoxRef) => a.player === b.player && a.material === b.material;
 

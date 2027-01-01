@@ -98,6 +98,19 @@ export interface Seat {
   boxes: readonly Box[];
 }
 
+/** How many of a clue's boxes are made of one material. */
+export interface Count {
+  material: Material;
+  count: number;
+}
+
+/** Counts boxes by material, leaving out materials that have none. */
+export const countMaterials = (boxes: readonly BoxRef[]): Count[] =>
+  MATERIALS.map((material) => ({
+    material,
+    count: boxes.filter((box) => box.material === material).length,
+  })).filter(({ count }) => count > 0);
+
 /** Who picked a kind of material, and how many of them were right. */
 export interface Tally {
   material: Material;
@@ -108,6 +121,8 @@ export interface Tally {
 export interface Clue {
   giver: PlayerId;
   word: string;
+  /** Everyone is told these along with the word. */
+  counts: readonly Count[];
   /** Only for the giver, until the game is over. */
   boxes: readonly BoxRef[] | null;
   /** Null while players are still picking. Leaves out material that nobody picked. */

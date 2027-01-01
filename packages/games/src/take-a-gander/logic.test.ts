@@ -143,15 +143,36 @@ test("a clue tells everyone how many picks of each material were right", () => {
   expect(match.awaiting).toEqual([]);
   expect(clue("ann", [BOB_WOOD, { player: "cat", material: "plastic" }])).toBe(true);
   expect(match.awaiting).toEqual(["bob", "cat"]);
-  expect(pick("bob", "wood", "metal")).toBe(true);
+  expect(pick("bob", "wood")).toBe(true);
   expect(view("cat").clues[0]).toMatchObject({ word: "zigzag", boxes: null, tallies: null });
   expect(pick("cat", "wood")).toBe(true);
   expect(view()).toMatchObject({ phase: "clue", waiting: [] });
   expect(view().clues[0]?.tallies).toEqual([
     { material: "wood", pickers: ["bob", "cat"], right: 1 },
-    { material: "metal", pickers: ["bob"], right: 0 },
   ]);
   expect(view().seats[0]).toMatchObject({ player: "ann", ownClues: 2 });
+});
+
+test("everyone is told how many boxes of each material a clue is about", () => {
+  clue("ann", [BOB_WOOD, CAT_WOOD, { player: "bob", material: "metal" }]);
+  const counts = [
+    { material: "wood", count: 2 },
+    { material: "metal", count: 1 },
+  ];
+  for (const viewer of ["ann", "bob", "cat", ""])
+    expect(view(viewer).clues[0]?.counts).toEqual(counts);
+  // Cat's other box is plastic, which is not in the clue.
+  expect(pick("cat", "plastic")).toBe(false);
+  expect(pick("cat", "wood")).toBe(true);
+});
+
+test("players with none of a clue's materials are not waited for", () => {
+  clue("cat", [BOB_WOOD]);
+  expect(match.awaiting).toEqual(["bob"]);
+  expect(view("ann").yourPicks).toEqual([]);
+  expect(act("ann", { type: "edit" })).toBe(false);
+  pick("bob", "wood");
+  expect(view().phase).toBe("clue");
 });
 
 test("anyone with a clue left may go next, but only one clue is given at a time", () => {
@@ -192,8 +213,9 @@ test("picks can be changed until everyone has picked", () => {
   expect(pick("bob", "plastic")).toBe(false);
   expect(pick("bob", "wood", "wood")).toBe(false);
   expect(act("bob", { type: "edit" })).toBe(false);
-  expect(pick("bob", "metal")).toBe(true);
-  expect(view("bob").yourPicks).toEqual(["metal"]);
+  expect(pick("bob", "metal")).toBe(false);
+  expect(pick("bob")).toBe(true);
+  expect(view("bob").yourPicks).toEqual([]);
   expect(pick("bob", "wood")).toBe(false);
   expect(act("bob", { type: "edit" })).toBe(true);
   expect(pick("bob", "wood")).toBe(true);
@@ -265,8 +287,7 @@ test("only the giver knows which boxes a clue is about", () => {
     match = takeAGander.restore(start, env);
     return [picking, waiting, after];
   };
-  // Nobody picked the wood on Cat's stall, so nothing says whether it should have been.
-  expect(seenAfter([BOB_WOOD], ["wood"])).toEqual(seenAfter([BOB_WOOD, CAT_WOOD], ["wood"]));
+  expect(seenAfter([BOB_WOOD], [])).toEqual(seenAfter([CAT_WOOD], []));
   clue("ann", [BOB_WOOD]);
   expect(view("ann").clues[0]?.boxes).toEqual([BOB_WOOD]);
   expect(view("cat").yourPicks).toBeNull();
