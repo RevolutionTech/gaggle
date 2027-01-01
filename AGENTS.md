@@ -12,6 +12,7 @@ Read `docs/roadmap.md` to see what exists and what comes next.
 - `pnpm check`: lint, types and unit tests. Run before finishing any change.
 - `pnpm fix`: apply lint and format fixes.
 - `pnpm stats`: print the production server's daily totals.
+- `pnpm check-metrics`: run the daily alert checks. Needs `FLY_METRICS_TOKEN`.
 - `pnpm error-position <release> <position>...`: find the source lines of a browser error.
 - `pnpm previews`: redraw each game's link preview image from its splash image and name.
 - `pnpm e2e`: build, then run browser tests. Run after changing sockets, rooms or UI flow.
