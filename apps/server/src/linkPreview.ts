@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import type { IncomingHttpHeaders } from "node:http";
 import { join } from "node:path";
 import { type GameMeta, playerCount, tabTitle } from "@gaggle/game-kit";
-import { roomCodeSchema } from "@gaggle/protocol";
+import { releaseSchema, roomCodeSchema } from "@gaggle/protocol";
 import type { HttpBindings } from "@hono/node-server";
 import type { Handler } from "hono";
 import { type AddressLimits, BEHIND_FLY, clientAddress } from "./limits.ts";
@@ -26,6 +26,7 @@ export function servePage(
   webRoot: string,
   rooms: RoomRegistry,
   limits: AddressLimits,
+  release: string | undefined,
 ): Handler<{ Bindings: HttpBindings }> {
   let page: string | undefined;
 
@@ -51,7 +52,10 @@ export function servePage(
 
   return async (c) => {
     // Kept once read. It is missing where the web app is not built, as in development.
-    page ??= await readFile(join(webRoot, "index.html"), "utf8").catch(() => undefined);
+    page ??= await readFile(join(webRoot, "index.html"), "utf8").then(
+      (built) => withRelease(built, release),
+      () => undefined,
+    );
     if (page === undefined) return c.notFound();
 
     const { headers, socket } = c.env.incoming;
@@ -64,6 +68,16 @@ export function servePage(
     c.header("Cache-Control", "no-cache");
     return c.html(html);
   };
+}
+
+/**
+ * Tells the page which commit it belongs to, for its error reports. Building the commit into
+ * the scripts would rename them on every deploy, so phones would download them again.
+ */
+function withRelease(page: string, release: string | undefined): string {
+  const commit = releaseSchema.safeParse(release);
+  if (!commit.success) return page;
+  return page.replace("</head>", `  <meta name="release" content="${commit.data}" />\n  </head>`);
 }
 
 function requestOrigin(headers: IncomingHttpHeaders): string {

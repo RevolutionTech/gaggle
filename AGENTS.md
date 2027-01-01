@@ -12,6 +12,7 @@ Read `docs/roadmap.md` to see what exists and what comes next.
 - `pnpm check`: lint, types and unit tests. Run before finishing any change.
 - `pnpm fix`: apply lint and format fixes.
 - `pnpm stats`: print the production server's daily totals.
+- `pnpm error-position <release> <position>...`: find the source lines of a browser error.
 - `pnpm previews`: redraw each game's link preview image from its splash image and name.
 - `pnpm e2e`: build, then run browser tests. Run after changing sockets, rooms or UI flow.
   Where Playwright cannot download browsers, run
@@ -37,9 +38,9 @@ Create a new package only when there is code to put in it.
 3. Validate every inbound message with a schema in `packages/protocol`. Bump
    `PROTOCOL_VERSION` when older clients would break.
 4. Assume any phone can disconnect at any moment, without a close event.
-5. Never log player names, text, drawings or secrets. Room codes are fine. Log with
-   `apps/server/src/log.ts`, which leaves out error messages because they can quote players.
-   Metric labels come only from fixed lists.
+5. Never log player names, text, drawings or secrets, and never send them in browser error
+   reports. Room codes are fine. Log with `apps/server/src/log.ts`, which leaves out error
+   messages because they can quote players. Metric labels come only from fixed lists.
 6. A change to `apps/server/src/savedRoom.ts` must still read files from the last deploy,
    or bump its `version` and accept that open rooms end. `daily-totals.json` must stay readable
    for ever, because its history cannot be rebuilt: a changed shape needs a migration.

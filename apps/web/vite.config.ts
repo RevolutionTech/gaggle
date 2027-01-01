@@ -1,4 +1,6 @@
-import { readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { PUSH_KEY_PATH, ROOMS_PATH, SOCKET_PATH } from "@gaggle/protocol";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -34,8 +36,30 @@ const emitPreviewImages: Plugin = {
   },
 };
 
+const SOURCE_MAPS = fileURLToPath(new URL("./sourcemaps/", import.meta.url));
+
+/** The server serves everything in the output folder, so no map may stay there. */
+const moveSourceMapsAway: Plugin = {
+  name: "move-source-maps-away",
+  apply: "build",
+  async writeBundle({ dir }) {
+    if (!dir) return;
+    await rm(SOURCE_MAPS, { recursive: true, force: true });
+    for (const file of await readdir(dir, { recursive: true })) {
+      if (!file.endsWith(".map")) continue;
+      const moved = join(SOURCE_MAPS, file);
+      await mkdir(dirname(moved), { recursive: true });
+      await rename(join(dir, file), moved);
+    }
+  },
+};
+
 export default defineConfig({
-  plugins: [keepGameLogicOnServer, emitPreviewImages, react(), tailwindcss()],
+  build: {
+    // Writes maps without pointing the scripts at them, which leaves the scripts unchanged.
+    sourcemap: "hidden",
+  },
+  plugins: [moveSourceMapsAway, keepGameLogicOnServer, emitPreviewImages, react(), tailwindcss()],
   server: {
     // Lets phones on the same network open the dev server.
     host: true,

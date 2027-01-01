@@ -160,6 +160,7 @@ limited by address. These are:
 | Open connections per address | 200                                              |
 | Messages per connection      | 100 at once, then 20 a second                    |
 | Open pages per room          | 40, though players with a seat can always return |
+| Browser errors per address   | 30 at once, then one every 10 seconds            |
 
 Wrong codes sent on sockets and in page requests count together. An address that runs out
 cannot enter any room until it slows down. For IPv6, a whole /64 network counts as one
@@ -177,6 +178,24 @@ that was deployed. Errors also have their type, code and stack, and the room, ga
 where there is one. Their messages are left out, because they can quote what a player typed.
 
 An error that nothing catches is logged as `crash` and stops the server, which Fly restarts.
+
+### Browser errors
+
+A production build reports errors that nothing catches in the page, including those from drawing
+it, to `POST /api/client-errors`. The server logs each one as `browser-error`.
+
+- **Sent:** the error's type, up to 10 positions in our own scripts, the room code if the page
+  is a room's, and the commit of the page.
+- **Never sent or logged:** the error's message, the page's address, names, or anything a player
+  typed. The request carries no `Referer`, and nothing else about it is logged.
+- **Skipped:** errors from elsewhere, such as browser extensions. A rejected promise with no
+  stack or no error cannot be placed, so it is sent without positions.
+- **Limits:** each page load sends at most 5 reports, and each error once. The server accepts
+  only JSON, which other sites cannot make a browser send to us.
+- **The commit** is not built into the scripts, because that would rename them on every deploy.
+  The server adds it to the page in a `release` meta tag.
+
+To find the source lines, see [Deploying](deploying.md#browser-errors).
 
 ## Metrics
 
@@ -237,4 +256,6 @@ therefore the limit that is reached first.
 
 - `apps/web` builds to static files. Hashed assets are cached forever; the HTML
   is always revalidated, so a reload picks up a new version.
+- The web build writes source maps, then moves them to `apps/web/sourcemaps`, so the server
+  never serves them. CI keeps those of each push to `main` for 90 days.
 - `apps/server` bundles to one file, so the production image has no `node_modules`.

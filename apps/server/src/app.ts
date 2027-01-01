@@ -1,4 +1,10 @@
-import { createRoomRequestSchema, PUSH_KEY_PATH, ROOMS_PATH } from "@gaggle/protocol";
+import {
+  CLIENT_ERRORS_PATH,
+  clientErrorSchema,
+  createRoomRequestSchema,
+  PUSH_KEY_PATH,
+  ROOMS_PATH,
+} from "@gaggle/protocol";
 import type { HttpBindings } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
@@ -6,7 +12,7 @@ import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { type AddressLimits, clientAddress } from "./limits.ts";
 import { servePage } from "./linkPreview.ts";
-import { logError } from "./log.ts";
+import { release as deployedRelease, logError } from "./log.ts";
 import { roomsRejected } from "./metrics.ts";
 import type { RoomRegistry } from "./rooms.ts";
 
@@ -15,6 +21,7 @@ export function createApp(
   rooms: RoomRegistry,
   limits: AddressLimits,
   pushKey: string,
+  release = deployedRelease,
 ): Hono<{ Bindings: HttpBindings }> {
   const app = new Hono<{ Bindings: HttpBindings }>();
 
@@ -47,6 +54,29 @@ export function createApp(
     return c.json({ error: "Too many rooms" }, 503);
   });
 
+  app.post(
+    CLIENT_ERRORS_PATH,
+    async (c, next) => {
+      const { headers, socket } = c.env.incoming;
+      if (!limits.browserError.take(clientAddress(headers, socket.remoteAddress))) {
+        return c.body(null, 429);
+      }
+      // Another site can make its visitors' browsers post plain text here without asking.
+      // For JSON the browser asks first, and we never allow it.
+      const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
+      if (type !== "application/json") return c.body(null, 415);
+      return next();
+    },
+    bodyLimit({ maxSize: 4 * 1024 }),
+    async (c) => {
+      const report = clientErrorSchema.safeParse(await c.req.json().catch(() => null));
+      if (!report.success) return c.body(null, 400);
+      const { type, release: pageRelease, room, positions } = report.data;
+      logError("browser-error", undefined, { error: type, pageRelease, room, positions });
+      return c.body(null, 204);
+    },
+  );
+
   // Vite puts a content hash in these file names, so they never change.
   app.use(
     "/assets/*",
@@ -58,7 +88,7 @@ export function createApp(
   // A missing asset must be a 404, not the HTML page served below.
   app.all("/assets/*", (c) => c.notFound());
 
-  const page = servePage(webRoot, rooms, limits);
+  const page = servePage(webRoot, rooms, limits, release);
   // Ahead of the static files, which would otherwise send the page as it was built.
   app.get("/", page);
   app.get("/index.html", page);

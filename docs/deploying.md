@@ -59,6 +59,17 @@ for them. With flyctl signed in, run in the repo folder:
 Volume snapshots are off, so losing the volume loses the whole history. Save a copy now and
 then.
 
+## Browser errors
+
+Errors in players' browsers appear in `fly logs` as `browser-error`. Each has positions in the
+built scripts, such as `/assets/index-abc123.js:1:2345`. With `gh` signed in, turn them into
+source lines with the line's `pageRelease`:
+
+    pnpm error-position <pageRelease> <position>...
+
+This downloads the source maps that CI kept for that commit. The repository is public, so anyone
+signed in to GitHub can download them too. They show nothing that the repository does not.
+
 ## Cost
 
 Fly's Free plan includes $5 of usage a month. Going over moves the account to a
