@@ -1,7 +1,7 @@
 import type { GameUiProps } from "@gaggle/game-kit/client";
 import { Button, Countdown, HighlightFrame, useTimeUp } from "@gaggle/game-kit/ui";
 import { type ReactNode, useEffect, useState } from "react";
-import { Flag, KindIcon, Lock, PassportCover } from "./art.tsx";
+import { ArrowHead, Flag, KindIcon, Lock, PassportCover } from "./art.tsx";
 import { attractionAt } from "./countries.ts";
 import {
   type Action,
@@ -70,7 +70,7 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
         <div aria-live="polite">
           <h2 className="font-extrabold text-3xl">{headline()}</h2>
           {step && last ? (
-            <Journey steps={last.steps} at={replayed ?? 0} />
+            <Journey steps={last.steps} countries={countries} at={replayed ?? 0} />
           ) : (
             <p className="font-medium">{note()}</p>
           )}
@@ -200,8 +200,12 @@ export function AroundTheWord({ view, you, players, online, endsAt, act }: Props
     if (!yourTurn) return null;
     return (
       <Panel label="Your word">
-        <div className="flex min-h-11 items-center justify-center">
-          {word ? <Journey steps={steps} /> : <p>Tap letters to spell a word.</p>}
+        <div className="flex min-h-16.5 items-center justify-center">
+          {word ? (
+            <Journey steps={steps} countries={countries} />
+          ) : (
+            <p>Tap letters to spell a word.</p>
+          )}
         </div>
         {isUnlisted && (
           <p role="status" className="text-center">
@@ -343,33 +347,71 @@ function useReplay({ turns, last }: View): number | null {
   return isReplaying ? done : null;
 }
 
-const MARKS: Record<Effect, string> = {
+const MARKS: Record<Exclude<Effect, "stay">, string> = {
   claim: "claims it",
   lock: "locks it",
   blocked: "already locked",
-  stay: "same country",
 };
 
-/** A word, with what each letter does underneath. `at` points out one letter. */
-function Journey({ steps, at }: { steps: readonly Step[]; at?: number }) {
+/**
+ * A word, with the route it takes above each letter and what the letter does underneath.
+ * `at` points out one letter.
+ */
+function Journey({
+  steps,
+  countries,
+  at,
+}: {
+  steps: readonly Step[];
+  countries: readonly string[];
+  at?: number;
+}) {
   return (
     <ol className="flex flex-wrap justify-center gap-1">
-      {steps.map(({ letter, effect }, i) => (
-        <li
-          // biome-ignore lint/suspicious/noArrayIndexKey: letters repeat, and never move
-          key={i}
-          aria-label={`${letter.toUpperCase()}: ${MARKS[effect]}`}
-          className={`flex h-11 w-7 flex-col items-center rounded-md border-2 ${i === at ? "border-navy" : "border-transparent"} ${effect === "claim" ? "bg-yellow" : effect === "lock" ? "bg-teal" : ""}`}
-        >
-          <span className="font-extrabold text-lg uppercase leading-6">{letter}</span>
-          <span aria-hidden="true" className="flex h-4 items-center font-bold text-sm leading-4">
-            {effect === "lock" && <Lock className="mr-px size-3" />}
-            {effect === "claim" && "+"}
-            {POINTS[effect] || "·"}
-          </span>
-        </li>
-      ))}
+      {steps.map(({ letter, home, effect }, i) => {
+        const country = countries[home] ?? "";
+        return (
+          <li
+            // biome-ignore lint/suspicious/noArrayIndexKey: letters repeat, and never move
+            key={i}
+            aria-label={`${letter.toUpperCase()}: ${effect === "stay" ? `still in ${country}` : `${country}, ${MARKS[effect]}`}`}
+            className="flex w-7 flex-col gap-0.5"
+          >
+            <span aria-hidden="true" className="relative flex h-5 items-center justify-center">
+              {effect === "stay" ? (
+                <Stay isEnd={steps[i + 1]?.effect !== "stay"} />
+              ) : (
+                <Flag country={country} className="h-[15px]" />
+              )}
+            </span>
+            <span
+              className={`flex h-11 flex-col items-center rounded-md border-2 ${i === at ? "border-navy" : "border-transparent"} ${effect === "claim" ? "bg-yellow" : effect === "lock" ? "bg-teal" : ""}`}
+            >
+              <span className="font-extrabold text-lg uppercase leading-6">{letter}</span>
+              <span
+                aria-hidden="true"
+                className="flex h-4 items-center font-bold text-sm leading-4"
+              >
+                {effect === "lock" && <Lock className="mr-px size-3" />}
+                {effect === "claim" && "+"}
+                {POINTS[effect] || "·"}
+              </span>
+            </span>
+          </li>
+        );
+      })}
     </ol>
+  );
+}
+
+/** One letter's length of the line that shows the route staying in a country. */
+function Stay({ isEnd }: { isEnd: boolean }) {
+  return (
+    <>
+      {/* Reaches back over the gap to touch the outline of a flag in the letter before. */}
+      <span className={`absolute -left-1.5 h-0.5 bg-navy ${isEnd ? "right-px" : "right-0"}`} />
+      {isEnd && <ArrowHead className="absolute right-0" />}
+    </>
   );
 }
 

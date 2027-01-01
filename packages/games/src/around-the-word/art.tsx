@@ -93,6 +93,26 @@ export function PassportCover({ className = "" }: { className?: string }) {
   );
 }
 
+/** The view box is cropped to the drawing, so that its lines are 2px wide like the route's. */
+export function ArrowHead({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="8 5 8 14"
+      width={8}
+      height={14}
+      aria-hidden="true"
+      className={`text-navy ${className}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="m9 18 6-6-6-6" />
+    </svg>
+  );
+}
+
 export function Lock({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="2 2 20 20" aria-hidden="true" className={className} fill={NAVY}>
@@ -112,7 +132,7 @@ const FLAGS: Record<string, string> = {
   Mexico: mexico,
 };
 
-/** Decorative, because the country's name is always beside it. */
+/** Decorative, so whatever shows it must also give the country's name as text. */
 export function Flag({ country, className = "" }: { country: string; className?: string }) {
   return (
     <img

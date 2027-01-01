@@ -2,7 +2,7 @@ import type { Credit } from "@gaggle/game-kit/client";
 
 export const credits: readonly Credit[] = [
   {
-    art: "Museum, castle and water",
+    art: "Museum, castle, water and arrowhead",
     author: "Lucide Contributors",
     source: "Lucide",
     url: "https://lucide.dev",

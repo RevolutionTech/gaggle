@@ -174,6 +174,38 @@ test("the others vote on an unlisted word, and a word is replayed", async ({ bro
   await expect(heading(next)).toHaveText("Your turn");
 });
 
+test("the path of a word names the countries it crosses into", async ({ browser }) => {
+  const pages = await room(browser, "Bob");
+  const [ann] = pages as [Page];
+  await ann.getByRole("button", { name: `Start ${GAME}` }).click();
+  const page = await current(pages);
+  await ready(page).click();
+  await expect(tiles(page)).toHaveCount(26);
+
+  // Your own country is listed first.
+  const [own, other] = (await page.getByRole("region", { name: /^(?!Your word)/ }).all()) as [
+    Locator,
+    Locator,
+  ];
+  const nameOf = async (country: Locator) =>
+    ((await country.getAttribute("aria-label")) ?? "").split(",")[0] as string;
+  const lettersOf = async (country: Locator) =>
+    (await tiles(country).evaluateAll((all) => all.map((e) => e.ariaLabel ?? ""))).map((label) =>
+      label.charAt(0),
+    );
+  const [home, abroad] = [await nameOf(own), await nameOf(other)];
+  const [first, second] = (await lettersOf(other)) as [string, string];
+  const [third] = (await lettersOf(own)) as [string];
+
+  await type(page, `${first}${second}${third}`);
+
+  const path = page.getByRole("region", { name: "Your word" }).getByRole("listitem");
+  await expect(path).toHaveCount(3);
+  await expect(path.nth(0)).toHaveAccessibleName(`${first}: ${abroad}, claims it`);
+  await expect(path.nth(1)).toHaveAccessibleName(`${second}: still in ${abroad}`);
+  await expect(path.nth(2)).toHaveAccessibleName(`${third}: ${home}, locks it`);
+});
+
 test("a word on screen when time runs out can still be accepted", async ({ browser }) => {
   const pages = await room(browser, "Bob");
   const [ann, bob] = pages as [Page, Page];
