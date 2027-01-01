@@ -11,7 +11,7 @@ export const meta: GameMeta = {
   maxPlayers: 8,
 };
 
-export const ROUNDS = 4;
+export const ROUNDS = 3;
 export const HAND_SIZE = 5;
 
 const position = z.number().int().min(0);

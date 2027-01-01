@@ -226,7 +226,7 @@ function next(state: State): State {
   const objects = state.table?.objects ?? [];
   if (state.revealed < objects.length) return { ...state, revealed: state.revealed + 1 };
   // The last round stays on the table, so that its answers can still be seen.
-  if (state.round === ROUNDS) return { ...state, phase: "over" };
+  if (state.round >= ROUNDS) return { ...state, phase: "over" };
   const points = pointsWith(
     state,
     objects.map(({ player }) => reveal(state, player)),

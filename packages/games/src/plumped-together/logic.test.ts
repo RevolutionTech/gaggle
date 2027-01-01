@@ -130,7 +130,7 @@ test("reveals one object at a time, with a point each for the guesser and the ow
   expect(view().decoy).not.toBeNull();
 });
 
-test("players keep their hands, and a game lasts four rounds even after being saved", () => {
+test("players keep their hands, and a game lasts three rounds even after being saved", () => {
   const seen = new Set<string>();
   for (let round = 1; round <= ROUNDS; round++) {
     expect(view()).toMatchObject({ phase: "bring", round, table: null, yourObject: null });
@@ -154,7 +154,7 @@ test("players keep their hands, and a game lasts four rounds even after being sa
   }
   expect(match.isOver).toBe(true);
   // Everyone was right about 3 others, and 3 others were right about them.
-  expect(scores()).toEqual({ ann: 24, bob: 24, cat: 24, dan: 24 });
+  expect(scores()).toEqual({ ann: 18, bob: 18, cat: 18, dan: 18 });
   expect(view()).toMatchObject({ cutShort: false, round: ROUNDS });
   expect(view().reveals).toHaveLength(PLAYERS.length);
 });
@@ -234,4 +234,15 @@ test("the game ends when fewer than three are left, without giving away answers"
   match.removePlayer("cat");
   expect(match.isOver).toBe(true);
   expect(view()).toMatchObject({ cutShort: true, reveals: [], decoy: null });
+});
+
+test("a saved match from when games had more rounds ends after its current one", () => {
+  const saved = JSON.parse(JSON.stringify(match.save()));
+  saved.state.round = ROUNDS + 1;
+  match = plumpedTogether.restore(saved, env);
+  bringAll();
+  for (const player of PLAYERS) finish(player);
+  for (const _ of PLAYERS) next();
+  next();
+  expect(match.isOver).toBe(true);
 });

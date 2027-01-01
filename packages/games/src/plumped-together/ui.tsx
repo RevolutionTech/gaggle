@@ -308,7 +308,7 @@ function Unpack(props: Props) {
         <Button disabled={!online} onClick={() => act({ type: "next" })}>
           {upNext
             ? `Reveal ${upNext.player === you ? "your" : `${nameOf(upNext.player)}'s`} “${upNext.object}”`
-            : view.round === ROUNDS
+            : view.round >= ROUNDS
               ? "See who won"
               : `Start round ${view.round + 1}`}
         </Button>

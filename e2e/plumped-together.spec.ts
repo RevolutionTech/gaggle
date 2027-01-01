@@ -34,10 +34,10 @@ test("three play a full game while a fourth watches", async ({ browser }) => {
   await watcher.getByRole("button", { name: "Join", exact: true }).click();
   await expect(heading(watcher)).toHaveText("Everyone is packing");
 
-  for (let round = 1; round <= 4; round++) {
+  for (let round = 1; round <= 3; round++) {
     const secrets: string[] = [];
     for (const [i, page] of players.entries()) {
-      await expect(page.getByText(`Round ${round} of 4`)).toBeVisible();
+      await expect(page.getByText(`Round ${round} of 3`)).toBeVisible();
       await expect(hand(page)).toHaveCount(5);
       const card = page.getByRole("region", { name: "Your category" });
       secrets.push((await card.locator("p").last().textContent()) ?? "");
@@ -93,7 +93,7 @@ test("three play a full game while a fourth watches", async ({ browser }) => {
     await ann.getByRole("button", { name: /^Reveal Cat's “/ }).click();
     await expect(watcher.getByText("The ants' decoy was")).toBeVisible();
     await expectFits(ann);
-    const next = round === 4 ? "See who won" : `Start round ${round + 1}`;
+    const next = round === 3 ? "See who won" : `Start round ${round + 1}`;
     await ann.getByRole("button", { name: next }).click();
   }
 
@@ -102,8 +102,8 @@ test("three play a full game while a fourth watches", async ({ browser }) => {
     await expect(heading(page)).toHaveText("Ann wins!");
   }
   const scores = watcher.getByRole("list", { name: "Scores" }).getByRole("listitem");
-  await expect(scores).toHaveText(["Ann8 points", "Bob4 points", "Cat4 points"]);
+  await expect(scores).toHaveText(["Ann6 points", "Bob3 points", "Cat3 points"]);
   await expectFits(ann);
   await ann.getByRole("button", { name: "Play again" }).click();
-  await expect(ann.getByText("Round 1 of 4")).toBeVisible();
+  await expect(ann.getByText("Round 1 of 3")).toBeVisible();
 });
